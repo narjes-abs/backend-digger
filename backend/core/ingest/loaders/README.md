@@ -1,0 +1,1 @@
+One loader per input channel (json, latex, text, pdf first; swagger/postman, curl examples, git-repo scrape later). Every loader returns the same Document shape: text plus metadata (source, type, location).

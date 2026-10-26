@@ -1,0 +1,65 @@
+{
+  "now": "2026-10-20T09:00:00Z",
+  "areas": [
+    {
+      "area": "ingest",
+      "label": "Ingest",
+      "file": "ingest.log",
+      "briefing": {
+        "text": "4 errors in 7 days; the last run lost 3 files (pdf_encrypted, parse_failed, disk_full).",
+        "log": {
+          "area": "ingest",
+          "line": 5
+        }
+      }
+    },
+    {
+      "area": "retrieval",
+      "label": "Retrieval",
+      "file": "retrieval.log",
+      "briefing": {
+        "text": "10 questions found no chunk above the threshold; 2 vector store timeouts.",
+        "log": {
+          "area": "retrieval",
+          "line": 121
+        }
+      }
+    },
+    {
+      "area": "agent",
+      "label": "Agent",
+      "file": "agent.log",
+      "briefing": {
+        "text": "3 errors: tool timeouts and one provider rate limit; median answer 2.0 s.",
+        "log": {
+          "area": "agent",
+          "line": 115
+        }
+      }
+    },
+    {
+      "area": "api",
+      "label": "API",
+      "file": "api.log",
+      "briefing": {
+        "text": "1 server error and 4 rejected requests in 7 days.",
+        "log": {
+          "area": "api",
+          "line": 133
+        }
+      }
+    },
+    {
+      "area": "guards",
+      "label": "Guards",
+      "file": "guards.log",
+      "briefing": {
+        "text": "3 prompts blocked by the injection filter; the filter model was down once.",
+        "log": {
+          "area": "guards",
+          "line": 49
+        }
+      }
+    }
+  ]
+}

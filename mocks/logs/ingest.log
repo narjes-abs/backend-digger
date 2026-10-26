@@ -1,0 +1,160 @@
+2026-10-14T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-15T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-15T10:42:00.000Z INFO  [ingest] run started name="Uploaded files" files=1 kind=upload
+2026-10-15T10:42:01.000Z INFO  [ingest] file=notes.docx stage=received
+2026-10-15T10:42:02.000Z ERROR [ingest] file=notes.docx stage=loading failed: unsupported file type .docx code=unsupported_type
+2026-10-15T10:42:03.000Z WARN  [ingest] run finished files=1 chunks=0 failed=1
+2026-10-16T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-17T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-17T06:00:03.000Z WARN  [ingest] source stale name="Runbooks & guides" age_days=8 code=stale_source
+2026-10-17T07:50:00.000Z INFO  [ingest] fetch swagger url=https://shop.example.com/openapi.json status=200 bytes=184220
+2026-10-17T07:50:04.000Z INFO  [ingest] run started name="Payments (Postman)" files=8 kind=reindex
+2026-10-17T07:50:13.000Z INFO  [ingest] file=payments.postman.json stage=received
+2026-10-17T07:50:14.000Z INFO  [ingest] file=payments.postman.json stage=loading ok
+2026-10-17T07:50:15.000Z INFO  [ingest] file=payments.postman.json stage=chunking chunks=35
+2026-10-17T07:50:17.000Z INFO  [ingest] file=payments.postman.json stage=embedding chunks=35 batches=2
+2026-10-17T07:50:18.000Z INFO  [ingest] file=payments.postman.json stage=saving ok
+2026-10-17T07:50:21.000Z INFO  [ingest] file=refunds.postman.json stage=received
+2026-10-17T07:50:22.000Z INFO  [ingest] file=refunds.postman.json stage=loading ok
+2026-10-17T07:50:23.000Z INFO  [ingest] file=refunds.postman.json stage=chunking chunks=64
+2026-10-17T07:50:25.000Z INFO  [ingest] file=refunds.postman.json stage=embedding chunks=64 batches=2
+2026-10-17T07:50:26.000Z INFO  [ingest] file=refunds.postman.json stage=saving ok
+2026-10-17T07:50:30.000Z INFO  [ingest] file=chargebacks.postman.json stage=received
+2026-10-17T07:50:31.000Z INFO  [ingest] file=chargebacks.postman.json stage=loading ok
+2026-10-17T07:50:32.000Z INFO  [ingest] file=chargebacks.postman.json stage=chunking chunks=52
+2026-10-17T07:50:34.000Z INFO  [ingest] file=chargebacks.postman.json stage=embedding chunks=52 batches=2
+2026-10-17T07:50:35.000Z INFO  [ingest] file=chargebacks.postman.json stage=saving ok
+2026-10-17T07:50:37.000Z INFO  [ingest] file=payment-methods.postman.json stage=received
+2026-10-17T07:50:38.000Z INFO  [ingest] file=payment-methods.postman.json stage=loading ok
+2026-10-17T07:50:39.000Z INFO  [ingest] file=payment-methods.postman.json stage=chunking chunks=32
+2026-10-17T07:50:41.000Z INFO  [ingest] file=payment-methods.postman.json stage=embedding chunks=32 batches=1
+2026-10-17T07:50:42.000Z INFO  [ingest] file=payment-methods.postman.json stage=saving ok
+2026-10-17T07:50:46.000Z INFO  [ingest] file=saved-cards.postman.json stage=received
+2026-10-17T07:50:47.000Z INFO  [ingest] file=saved-cards.postman.json stage=loading ok
+2026-10-17T07:50:48.000Z INFO  [ingest] file=saved-cards.postman.json stage=chunking chunks=46
+2026-10-17T07:50:50.000Z INFO  [ingest] file=saved-cards.postman.json stage=embedding chunks=46 batches=2
+2026-10-17T07:50:51.000Z INFO  [ingest] file=saved-cards.postman.json stage=saving ok
+2026-10-17T07:50:53.000Z INFO  [ingest] file=payouts.postman.json stage=received
+2026-10-17T07:50:54.000Z INFO  [ingest] file=payouts.postman.json stage=loading ok
+2026-10-17T07:50:55.000Z INFO  [ingest] file=payouts.postman.json stage=chunking chunks=47
+2026-10-17T07:50:57.000Z INFO  [ingest] file=payouts.postman.json stage=embedding chunks=47 batches=2
+2026-10-17T07:50:58.000Z INFO  [ingest] file=payouts.postman.json stage=saving ok
+2026-10-17T07:51:01.000Z INFO  [ingest] file=webhook-signing.postman.json stage=received
+2026-10-17T07:51:02.000Z INFO  [ingest] file=webhook-signing.postman.json stage=loading ok
+2026-10-17T07:51:03.000Z INFO  [ingest] file=webhook-signing.postman.json stage=chunking chunks=52
+2026-10-17T07:51:05.000Z INFO  [ingest] file=webhook-signing.postman.json stage=embedding chunks=52 batches=2
+2026-10-17T07:51:06.000Z INFO  [ingest] file=webhook-signing.postman.json stage=saving ok
+2026-10-17T07:51:08.000Z INFO  [ingest] file=test-cards.postman.json stage=received
+2026-10-17T07:51:09.000Z INFO  [ingest] file=test-cards.postman.json stage=loading ok
+2026-10-17T07:51:10.000Z INFO  [ingest] file=test-cards.postman.json stage=chunking chunks=45
+2026-10-17T07:51:12.000Z INFO  [ingest] file=test-cards.postman.json stage=embedding chunks=45 batches=2
+2026-10-17T07:51:13.000Z INFO  [ingest] file=test-cards.postman.json stage=saving ok
+2026-10-17T07:51:16.000Z INFO  [ingest] run finished files=8 chunks=373 failed=0
+2026-10-18T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-18T06:00:03.000Z WARN  [ingest] source stale name="Runbooks & guides" age_days=9 code=stale_source
+2026-10-18T08:05:00.000Z INFO  [ingest] git clone repo=https://git.example.com/shop/checkout-service.git depth=1 ok
+2026-10-18T08:06:00.000Z WARN  [ingest] skipped 2 binary files in repo (png, ico) code=skipped_binary
+2026-10-18T08:06:04.000Z INFO  [ingest] run started name="checkout-service (git)" files=6 kind=reindex
+2026-10-18T08:06:11.000Z INFO  [ingest] file=README.md stage=received
+2026-10-18T08:06:12.000Z INFO  [ingest] file=README.md stage=loading ok
+2026-10-18T08:06:13.000Z INFO  [ingest] file=README.md stage=chunking chunks=50
+2026-10-18T08:06:15.000Z INFO  [ingest] file=README.md stage=embedding chunks=50 batches=2
+2026-10-18T08:06:16.000Z INFO  [ingest] file=README.md stage=saving ok
+2026-10-18T08:06:20.000Z INFO  [ingest] file=docs/checkout-flow.md stage=received
+2026-10-18T08:06:21.000Z INFO  [ingest] file=docs/checkout-flow.md stage=loading ok
+2026-10-18T08:06:22.000Z INFO  [ingest] file=docs/checkout-flow.md stage=chunking chunks=26
+2026-10-18T08:06:24.000Z INFO  [ingest] file=docs/checkout-flow.md stage=embedding chunks=26 batches=1
+2026-10-18T08:06:25.000Z INFO  [ingest] file=docs/checkout-flow.md stage=saving ok
+2026-10-18T08:06:29.000Z INFO  [ingest] file=docs/pricing-rules.md stage=received
+2026-10-18T08:06:30.000Z INFO  [ingest] file=docs/pricing-rules.md stage=loading ok
+2026-10-18T08:06:31.000Z INFO  [ingest] file=docs/pricing-rules.md stage=chunking chunks=45
+2026-10-18T08:06:33.000Z INFO  [ingest] file=docs/pricing-rules.md stage=embedding chunks=45 batches=2
+2026-10-18T08:06:34.000Z INFO  [ingest] file=docs/pricing-rules.md stage=saving ok
+2026-10-18T08:06:38.000Z INFO  [ingest] file=src/handlers/checkout.py stage=received
+2026-10-18T08:06:39.000Z INFO  [ingest] file=src/handlers/checkout.py stage=loading ok
+2026-10-18T08:06:40.000Z INFO  [ingest] file=src/handlers/checkout.py stage=chunking chunks=18
+2026-10-18T08:06:42.000Z INFO  [ingest] file=src/handlers/checkout.py stage=embedding chunks=18 batches=1
+2026-10-18T08:06:43.000Z INFO  [ingest] file=src/handlers/checkout.py stage=saving ok
+2026-10-18T08:06:46.000Z INFO  [ingest] file=docs/errors.md stage=received
+2026-10-18T08:06:47.000Z INFO  [ingest] file=docs/errors.md stage=loading ok
+2026-10-18T08:06:48.000Z INFO  [ingest] file=docs/errors.md stage=chunking chunks=25
+2026-10-18T08:06:50.000Z INFO  [ingest] file=docs/errors.md stage=embedding chunks=25 batches=1
+2026-10-18T08:06:51.000Z INFO  [ingest] file=docs/errors.md stage=saving ok
+2026-10-18T08:06:54.000Z INFO  [ingest] file=openapi/checkout.yaml stage=received
+2026-10-18T08:06:55.000Z INFO  [ingest] file=openapi/checkout.yaml stage=loading ok
+2026-10-18T08:06:56.000Z INFO  [ingest] file=openapi/checkout.yaml stage=chunking chunks=34
+2026-10-18T08:06:58.000Z INFO  [ingest] file=openapi/checkout.yaml stage=embedding chunks=34 batches=2
+2026-10-18T08:06:59.000Z INFO  [ingest] file=openapi/checkout.yaml stage=saving ok
+2026-10-18T08:07:02.000Z INFO  [ingest] run finished files=6 chunks=198 failed=0
+2026-10-19T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-19T06:00:02.000Z WARN  [ingest] source stale name="Customers API (Swagger)" age_days=8 code=stale_source
+2026-10-19T06:00:03.000Z WARN  [ingest] source stale name="Runbooks & guides" age_days=10 code=stale_source
+2026-10-19T13:57:00.000Z INFO  [ingest] fetch swagger url=https://shop.example.com/openapi.json status=200 bytes=186012
+2026-10-19T14:05:00.000Z INFO  [ingest] run started name="Shop API (Swagger) + Uploaded files" files=14 kind=reindex
+2026-10-19T14:05:09.000Z INFO  [ingest] file=orders.json stage=received
+2026-10-19T14:05:10.000Z INFO  [ingest] file=orders.json stage=loading ok
+2026-10-19T14:05:11.000Z INFO  [ingest] file=orders.json stage=chunking chunks=34
+2026-10-19T14:05:13.000Z INFO  [ingest] file=orders.json stage=embedding chunks=34 batches=2
+2026-10-19T14:05:14.000Z INFO  [ingest] file=orders.json stage=saving ok
+2026-10-19T14:05:18.000Z INFO  [ingest] file=order-items.json stage=received
+2026-10-19T14:05:19.000Z INFO  [ingest] file=order-items.json stage=loading ok
+2026-10-19T14:05:20.000Z INFO  [ingest] file=order-items.json stage=chunking chunks=64
+2026-10-19T14:05:22.000Z INFO  [ingest] file=order-items.json stage=embedding chunks=64 batches=2
+2026-10-19T14:05:23.000Z INFO  [ingest] file=order-items.json stage=saving ok
+2026-10-19T14:05:25.000Z INFO  [ingest] file=carts.json stage=received
+2026-10-19T14:05:26.000Z INFO  [ingest] file=carts.json stage=loading ok
+2026-10-19T14:05:27.000Z INFO  [ingest] file=carts.json stage=chunking chunks=63
+2026-10-19T14:05:29.000Z INFO  [ingest] file=carts.json stage=embedding chunks=63 batches=2
+2026-10-19T14:05:30.000Z INFO  [ingest] file=carts.json stage=saving ok
+2026-10-19T14:05:34.000Z INFO  [ingest] file=checkout.json stage=received
+2026-10-19T14:05:35.000Z INFO  [ingest] file=checkout.json stage=loading ok
+2026-10-19T14:05:36.000Z INFO  [ingest] file=checkout.json stage=chunking chunks=30
+2026-10-19T14:05:38.000Z INFO  [ingest] file=checkout.json stage=embedding chunks=30 batches=1
+2026-10-19T14:05:39.000Z INFO  [ingest] file=checkout.json stage=saving ok
+2026-10-19T14:05:43.000Z INFO  [ingest] file=products.json stage=received
+2026-10-19T14:05:44.000Z INFO  [ingest] file=products.json stage=chunking chunks=50
+2026-10-19T14:05:46.000Z INFO  [ingest] file=products.json stage=embedding chunks=50 batches=3
+2026-10-19T14:05:48.000Z ERROR [ingest] file=products.json stage=saving failed: Disk full while writing the document record code=disk_full
+2026-10-19T14:05:52.000Z INFO  [ingest] file=categories.json stage=received
+2026-10-19T14:05:53.000Z INFO  [ingest] file=categories.json stage=loading ok
+2026-10-19T14:05:54.000Z INFO  [ingest] file=categories.json stage=chunking chunks=57
+2026-10-19T14:05:56.000Z INFO  [ingest] file=categories.json stage=embedding chunks=57 batches=2
+2026-10-19T14:05:57.000Z INFO  [ingest] file=categories.json stage=saving ok
+2026-10-19T14:06:00.000Z INFO  [ingest] file=shipping.json stage=received
+2026-10-19T14:06:01.000Z INFO  [ingest] file=shipping.json stage=loading ok
+2026-10-19T14:06:02.000Z INFO  [ingest] file=shipping.json stage=chunking chunks=25
+2026-10-19T14:06:04.000Z INFO  [ingest] file=shipping.json stage=embedding chunks=25 batches=1
+2026-10-19T14:06:05.000Z INFO  [ingest] file=shipping.json stage=saving ok
+2026-10-19T14:06:09.000Z INFO  [ingest] file=discounts.json stage=received
+2026-10-19T14:06:10.000Z INFO  [ingest] file=discounts.json stage=loading ok
+2026-10-19T14:06:11.000Z INFO  [ingest] file=discounts.json stage=chunking chunks=16
+2026-10-19T14:06:13.000Z INFO  [ingest] file=discounts.json stage=embedding chunks=16 batches=1
+2026-10-19T14:06:14.000Z INFO  [ingest] file=discounts.json stage=saving ok
+2026-10-19T14:06:16.000Z INFO  [ingest] file=inventory.json stage=received
+2026-10-19T14:06:17.000Z INFO  [ingest] file=inventory.json stage=loading ok
+2026-10-19T14:06:18.000Z INFO  [ingest] file=inventory.json stage=chunking chunks=44
+2026-10-19T14:06:20.000Z INFO  [ingest] file=inventory.json stage=embedding chunks=44 batches=2
+2026-10-19T14:06:21.000Z INFO  [ingest] file=inventory.json stage=saving ok
+2026-10-19T14:06:25.000Z INFO  [ingest] file=orders-v1-legacy.json stage=received
+2026-10-19T14:06:26.000Z ERROR [ingest] file=orders-v1-legacy.json stage=loading failed: Invalid JSON at line 212: unexpected token code=parse_failed
+2026-10-19T14:06:32.000Z INFO  [ingest] file=returns.json stage=received
+2026-10-19T14:06:33.000Z INFO  [ingest] file=returns.json stage=loading ok
+2026-10-19T14:06:34.000Z INFO  [ingest] file=returns.json stage=chunking chunks=16
+2026-10-19T14:06:36.000Z INFO  [ingest] file=returns.json stage=embedding chunks=16 batches=1
+2026-10-19T14:06:37.000Z INFO  [ingest] file=returns.json stage=saving ok
+2026-10-19T14:06:40.000Z INFO  [ingest] file=webhooks.json stage=received
+2026-10-19T14:06:41.000Z INFO  [ingest] file=webhooks.json stage=loading ok
+2026-10-19T14:06:42.000Z INFO  [ingest] file=webhooks.json stage=chunking chunks=56
+2026-10-19T14:06:44.000Z INFO  [ingest] file=webhooks.json stage=embedding chunks=56 batches=2
+2026-10-19T14:06:45.000Z INFO  [ingest] file=webhooks.json stage=saving ok
+2026-10-19T14:06:49.000Z INFO  [ingest] file=refund-policy.txt stage=received
+2026-10-19T14:06:50.000Z INFO  [ingest] file=refund-policy.txt stage=loading ok
+2026-10-19T14:06:51.000Z INFO  [ingest] file=refund-policy.txt stage=chunking chunks=17
+2026-10-19T14:06:53.000Z INFO  [ingest] file=refund-policy.txt stage=embedding chunks=17 batches=1
+2026-10-19T14:06:54.000Z INFO  [ingest] file=refund-policy.txt stage=saving ok
+2026-10-19T14:06:57.000Z INFO  [ingest] file=settlement-guide.pdf stage=received
+2026-10-19T14:06:58.000Z ERROR [ingest] file=settlement-guide.pdf stage=loading failed: PDF is password protected code=pdf_encrypted
+2026-10-19T14:07:05.000Z WARN  [ingest] run finished files=14 chunks=422 failed=3
+2026-10-20T06:00:01.000Z DEBUG [ingest] scheduler tick, nothing queued
+2026-10-20T06:00:02.000Z WARN  [ingest] source stale name="Customers API (Swagger)" age_days=9 code=stale_source
+2026-10-20T06:00:03.000Z WARN  [ingest] source stale name="Runbooks & guides" age_days=11 code=stale_source

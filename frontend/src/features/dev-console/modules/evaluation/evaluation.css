@@ -1,0 +1,121 @@
+.eval-note { margin: 0 0 12px; font-size: 13px; font-weight: 300; color: var(--text-muted); }
+.eval-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.eval-toolbar .dc-field { min-width: 180px; }
+.eval-msg { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: var(--radius-card); font-size: 13px; }
+.eval-msg--bad { color: var(--bad-text); border-color: var(--bad); }
+.eval-msg--ok { color: var(--ok-text); border-color: var(--ok); }
+.eval-mono { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.eval-num { text-align: right; font-variant-numeric: tabular-nums; }
+.eval-faint-cell { color: var(--text-faint); cursor: help; }
+
+/* test set */
+.eval-ts td { vertical-align: top; }
+.eval-ts .dc-input { width: 100%; box-sizing: border-box; }
+.eval-ts textarea.dc-input { min-height: 56px; resize: vertical; font: inherit; }
+.eval-ts__id { width: 80px; }
+.eval-ts__apis { min-width: 170px; }
+.eval-ts__q { min-width: 240px; }
+.eval-ts__ref summary { cursor: pointer; font-size: 12px; color: var(--text-muted); }
+.eval-ts__ref textarea { margin-top: 6px; }
+.eval-ts__err { margin: 4px 0 0; font-size: 12px; color: var(--bad-text); }
+.eval-ts tr[data-invalid='true'] td { background: var(--row-highlight); }
+
+/* new run */
+.eval-form { display: grid; gap: 12px; margin-bottom: 16px; }
+.eval-form__row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.eval-fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; border: 1px solid var(--rule); border-radius: var(--radius-card); padding: 6px 12px; margin: 0; font-size: 13px; }
+.eval-fieldset legend { font-size: 12px; color: var(--text-muted); padding: 0 4px; }
+.eval-check { display: inline-flex; align-items: center; gap: 6px; }
+.eval-check input { accent-color: var(--accent); }
+.eval-check[data-disabled='true'] { opacity: 0.6; }
+.eval-progress { display: grid; gap: 4px; margin-bottom: 16px; }
+.eval-progress__bar { height: 10px; border-radius: 5px; background: var(--chart-grid); overflow: hidden; }
+.eval-progress__bar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }
+.eval-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.eval-runrow[data-selected='true'] td { background: var(--row-highlight); }
+
+/* metric tiles */
+.eval-group { margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.eval-tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 8px; }
+.eval-tile { border: 1px solid var(--rule); border-left-width: 4px; border-radius: var(--radius-card); padding: 10px 12px; background: var(--surface-glass); }
+.eval-tile[data-status='good'] { border-left-color: var(--ok); }
+.eval-tile[data-status='warn'] { border-left-color: var(--warn); }
+.eval-tile[data-status='bad'] { border-left-color: var(--bad); }
+.eval-tile[data-status='none'] { border-left-color: var(--edge-strong); }
+.eval-tile__label { font-size: 12px; color: var(--text-muted); }
+.eval-tile__value { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.eval-tile[data-status='good'] .eval-tile__value { color: var(--ok-text); }
+.eval-tile[data-status='warn'] .eval-tile__value { color: var(--warn-text); }
+.eval-tile[data-status='bad'] .eval-tile__value { color: var(--bad-text); }
+.eval-tile__target { font-size: 11px; color: var(--text-faint); }
+.eval-tile__state { font-size: 11px; font-weight: 600; }
+.eval-weak { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.eval-weak li { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); font-weight: 300; }
+.eval-weak li:last-child { border-bottom: 0; }
+.eval-weak b { font-weight: 600; }
+
+/* heat table */
+.eval-heat td, .eval-heat th { text-align: center; }
+.eval-heat td:first-child, .eval-heat th:first-child { text-align: left; }
+.eval-heat td[data-status] { font-variant-numeric: tabular-nums; font-weight: 600; }
+.eval-heat td[data-status='good'] { background: color-mix(in srgb, var(--ok) 24%, transparent); }
+.eval-heat td[data-status='warn'] { background: color-mix(in srgb, var(--warn) 24%, transparent); }
+.eval-heat td[data-status='bad'] { background: color-mix(in srgb, var(--bad) 28%, transparent); }
+.eval-heat td[data-status='none'] { color: var(--text-faint); cursor: help; }
+.eval-qrow { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); margin-bottom: 8px; }
+.eval-qrow > summary { cursor: pointer; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.eval-qrow__body { display: grid; gap: 10px; padding: 4px 12px 12px; font-weight: 300; }
+.eval-qrow__body h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.eval-qrow__body p { margin: 0; overflow-wrap: anywhere; }
+
+/* compare */
+.eval-verdict { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--ok); border-radius: var(--radius-card); background: var(--row-highlight); font-size: 15px; font-weight: 600; color: var(--ok-text); }
+.eval-delta--good { color: var(--ok-text); font-weight: 600; }
+.eval-delta--bad { color: var(--bad-text); font-weight: 600; }
+.eval-delta--tie { color: var(--text-muted); }
+.eval-win td { background: var(--row-highlight); }
+
+/* charts */
+.eval-target { stroke: var(--ok); stroke-width: 1; stroke-dasharray: 5 4; }
+.eval-target-label { fill: var(--ok-text); }
+.eval-line { stroke: var(--chart-1); }
+.eval-dot { fill: var(--chart-1); }
+.eval-best-ring { stroke: var(--ok); }
+.eval-bar-a, .eval-sw-a { fill: var(--chart-1); background: var(--chart-1); }
+.eval-bar-b, .eval-sw-b { fill: var(--chart-2); background: var(--chart-2); }
+.eval-trends { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+
+.eval-ts__tools { min-width: 180px; }
+.eval-ts__tools summary { cursor: pointer; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.eval-ts__tools textarea { margin-top: 6px; }
+.eval-tools summary { cursor: pointer; font-size: 13px; }
+.eval-tools__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 6px; }
+.eval-tools ul { margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+.eval-msg--warn { color: var(--warn-text); border-color: var(--warn); font-weight: 600; }
+
+/* multi-run compare */
+.dc-btn[aria-pressed='true'] { border-color: var(--accent-strong); background: var(--row-highlight); font-weight: 600; }
+.eval-pick { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 280px; overflow: auto; }
+.eval-pick li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: var(--radius-card); font-size: 13px; }
+.eval-pick li[data-selected='true'] { background: var(--row-highlight); border-color: var(--accent-strong); }
+.eval-pick label { display: grid; gap: 2px; flex: 1; cursor: pointer; }
+.eval-pick input { accent-color: var(--accent); margin-top: 3px; }
+.eval-pick__meta { font-weight: 300; color: var(--text-muted); font-size: 12px; }
+.eval-winner { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--ok); border-radius: var(--radius-card); background: var(--row-highlight); display: grid; gap: 4px; }
+.eval-winner--none { border-color: var(--warn); }
+.eval-winner__title { font-size: 18px; font-weight: 600; color: var(--ok-text); }
+.eval-winner--none .eval-winner__title { color: var(--warn-text); }
+.eval-winner__meta { font-size: 13px; font-weight: 300; color: var(--text-muted); }
+.eval-gbar--1, .eval-sw--1 { fill: var(--chart-1); background: var(--chart-1); }
+.eval-gbar--2, .eval-sw--2 { fill: var(--chart-2); background: var(--chart-2); }
+.eval-gbar--3, .eval-sw--3 { fill: var(--chart-3); background: var(--chart-3); }
+.eval-gbar--4, .eval-sw--4 { fill: var(--chart-4); background: var(--chart-4); }
+.eval-gbar--5, .eval-sw--5 { fill: var(--chart-5); background: var(--chart-5); }
+.eval-gbar--6, .eval-sw--6 { fill: var(--chart-6); background: var(--chart-6); }
+.eval-gbar--dim { opacity: 0.55; }
+.eval-gbar--win { stroke: var(--text); stroke-width: 1.5; }
+/* runs 7-10 reuse a colour: a dashed outline / inset ring tells them apart */
+.eval-gbar--alt { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 2; }
+.eval-sw--alt { box-shadow: inset 0 0 0 2px var(--surface-raised); outline: 1px dashed var(--text); }
+.eval-best { background: var(--row-highlight); font-weight: 600; color: var(--ok-text); }
+.eval-many-win th, .eval-many-win td { background: var(--row-highlight); }

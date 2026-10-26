@@ -1,0 +1,9 @@
+.overview-attention { list-style: none; margin: 0; padding: 0; display: grid; }
+.overview-attention li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-weight: 300; }
+.overview-attention li:last-child { border-bottom: 0; }
+.overview-attention__text { flex: 1 1 260px; min-width: 0; }
+.overview-attention__links { display: flex; gap: 12px; flex-wrap: wrap; }
+.overview-kpi__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.overview-note { margin: 8px 0 0; font-size: 12px; color: var(--text-faint); font-weight: 400; }
+.overview-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.overview-kpi__delta { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }

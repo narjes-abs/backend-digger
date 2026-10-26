@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+.env
+.DS_Store
+node_modules/
+data/raw/
+data/processed/
+graphify-out/cache/
+.taste-skill/
+design/reference/
+# graphify interpreter path (machine-specific, rewritten each run)
+graphify-out/.graphify_python
+
+# runtime data owned by the backend
+data/db/*
+!data/db/README.md
+data/logs/
+data/failed/
+data/mock/
+
+# Claude Code local setup
+.claude/

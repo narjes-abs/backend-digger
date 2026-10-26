@@ -1,0 +1,1262 @@
+{
+  "name": "many",
+  "question": "Which APIs does checkout with a saved card touch, across all our sources?",
+  "events": [
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 1,
+      "type": "status",
+      "data": {
+        "stage": "retrieving",
+        "label": "Searching 7 kinds of sources"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 2,
+      "type": "status",
+      "data": {
+        "stage": "thinking",
+        "label": "Comparing 31 candidate matches"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 3,
+      "type": "result",
+      "data": {
+        "id": "r1",
+        "api_key": "POST /checkout/sessions",
+        "group": "swagger_postman",
+        "method": "POST",
+        "path": "/checkout/sessions",
+        "title": "Create checkout session",
+        "score": 0.93,
+        "match_reason": "Matched on 'checkout' in path and summary, and 'saved card' in the request body.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-09-30",
+        "evidence": [
+          {
+            "kind": "spec",
+            "source": "openapi/shop-api.yaml",
+            "location": "paths./checkout/sessions.post",
+            "snippet": "Creates a checkout session for a cart. Accepts payment_method_id to pay with a saved card."
+          },
+          {
+            "kind": "chunk",
+            "source": "Shop API changelog",
+            "location": "page 4",
+            "snippet": "Checkout sessions now accept a saved payment method; 3-D Secure is triggered when the bank asks."
+          }
+        ],
+        "conflict": "Swagger says v2 of the request body; the git route still validates v1.",
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            },
+            {
+              "name": "Idempotency-Key",
+              "required": true,
+              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
+              "note": "Same key returns the same result for 24 hours"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "cart_id",
+                "type": "string",
+                "required": true,
+                "note": "Cart to pay for"
+              },
+              {
+                "name": "payment_method_id",
+                "type": "string",
+                "required": false,
+                "note": "Saved card to use"
+              },
+              {
+                "name": "return_url",
+                "type": "string",
+                "required": false,
+                "note": "Where to go after 3-D Secure"
+              }
+            ],
+            "example": {
+              "cart_id": "cart_1042",
+              "payment_method_id": "pm_88f1",
+              "return_url": "https://shop.example.com/checkout/done"
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 201,
+            "description": "Session created",
+            "example": {
+              "id": "cs_7710",
+              "status": "open",
+              "amount": 4990,
+              "currency": "EUR"
+            }
+          },
+          {
+            "status": 400,
+            "description": "Cart is empty or the body is invalid",
+            "example": {
+              "error": "invalid_request",
+              "message": "cart_id is required"
+            }
+          },
+          {
+            "status": 409,
+            "description": "Idempotency key reused with a different body",
+            "example": {
+              "error": "idempotency_conflict"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
+      "type": "result",
+      "data": {
+        "id": "r2",
+        "api_key": "GET /customers/{id}/payment-methods",
+        "group": "swagger_postman",
+        "method": "GET",
+        "path": "/customers/{id}/payment-methods",
+        "title": "List saved payment methods",
+        "score": 0.88,
+        "match_reason": "Matched on 'saved card' in summary: lists the cards a customer has stored.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-08-12",
+        "evidence": [
+          {
+            "kind": "spec",
+            "source": "openapi/shop-api.yaml",
+            "location": "paths./customers/{id}/payment-methods.get",
+            "snippet": "Returns the saved cards of a customer, with brand, last four digits and expiry."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            }
+          ],
+          "query": [
+            {
+              "name": "type",
+              "type": "string",
+              "required": false,
+              "note": "Filter, for example \"card\""
+            },
+            {
+              "name": "limit",
+              "type": "integer",
+              "required": false,
+              "note": "Default 10"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Saved payment methods",
+            "example": {
+              "data": [
+                {
+                  "id": "pm_88f1",
+                  "brand": "visa",
+                  "last4": "4242",
+                  "exp_month": 9,
+                  "exp_year": 2029
+                }
+              ]
+            }
+          },
+          {
+            "status": 404,
+            "description": "Unknown customer",
+            "example": {
+              "error": "not_found"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
+      "type": "result",
+      "data": {
+        "id": "r3",
+        "api_key": "POST /checkout/sessions",
+        "group": "git_scrape",
+        "method": "POST",
+        "path": "/checkout/sessions",
+        "title": "Create checkout session",
+        "score": 0.86,
+        "match_reason": "Matched on 'checkout' in path and summary, and 'saved card' in the request body.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "web"
+        ],
+        "last_updated": "2026-09-21",
+        "evidence": [
+          {
+            "kind": "code",
+            "source": "services/checkout/src/routes/sessions.ts",
+            "location": "line 18",
+            "snippet": "router.post('/checkout/sessions', validateV1Body, createSession)"
+          }
+        ],
+        "conflict": "Git route validates the v1 body; Swagger describes v2.",
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            },
+            {
+              "name": "Idempotency-Key",
+              "required": true,
+              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
+              "note": "Same key returns the same result for 24 hours"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "cart_id",
+                "type": "string",
+                "required": true,
+                "note": "Cart to pay for"
+              },
+              {
+                "name": "payment_method_id",
+                "type": "string",
+                "required": false,
+                "note": "Saved card to use"
+              },
+              {
+                "name": "return_url",
+                "type": "string",
+                "required": false,
+                "note": "Where to go after 3-D Secure"
+              }
+            ],
+            "example": {
+              "cart_id": "cart_1042",
+              "payment_method_id": "pm_88f1",
+              "return_url": "https://shop.example.com/checkout/done"
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 201,
+            "description": "Session created",
+            "example": {
+              "id": "cs_7710",
+              "status": "open",
+              "amount": 4990,
+              "currency": "EUR"
+            }
+          },
+          {
+            "status": 400,
+            "description": "Cart is empty or the body is invalid",
+            "example": {
+              "error": "invalid_request",
+              "message": "cart_id is required"
+            }
+          },
+          {
+            "status": 409,
+            "description": "Idempotency key reused with a different body",
+            "example": {
+              "error": "idempotency_conflict"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 6,
+      "type": "result",
+      "data": {
+        "id": "r4",
+        "api_key": "POST /payments/charge",
+        "group": "git_scrape",
+        "method": "POST",
+        "path": "/payments/charge",
+        "title": "Charge a saved card",
+        "score": 0.84,
+        "match_reason": "Matched on 'charge' and 'payment_method_id' in the route handler.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "web"
+        ],
+        "last_updated": "2026-09-18",
+        "evidence": [
+          {
+            "kind": "code",
+            "source": "services/payments/src/routes/charge.ts",
+            "location": "line 42",
+            "snippet": "router.post('/payments/charge', requireAuth, chargeSavedCard)"
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            },
+            {
+              "name": "Idempotency-Key",
+              "required": true,
+              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
+              "note": "Same key returns the same result for 24 hours"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "session_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "payment_method_id",
+                "type": "string",
+                "required": true,
+                "note": "Saved card"
+              }
+            ],
+            "example": {
+              "session_id": "cs_7710",
+              "payment_method_id": "pm_88f1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 7,
+      "type": "result",
+      "data": {
+        "id": "r5",
+        "api_key": "GET /orders/{id}",
+        "group": "docs",
+        "method": "GET",
+        "path": "/orders/{id}",
+        "title": "Get order status",
+        "score": 0.71,
+        "match_reason": "Matched on 'order confirmation' in the checkout guide.",
+        "team": "Orders",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-07-02",
+        "evidence": [
+          {
+            "kind": "chunk",
+            "source": "checkout-guide.pdf",
+            "location": "page 7",
+            "snippet": "Poll GET /orders/{id} until the status is \"paid\"."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            }
+          ],
+          "query": [
+            {
+              "name": "expand",
+              "type": "string",
+              "required": false,
+              "note": "For example \"items\""
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "The order",
+            "example": {
+              "id": "ord_3301",
+              "status": "paid",
+              "total": 4990
+            }
+          },
+          {
+            "status": 404,
+            "description": "Order not found",
+            "example": {
+              "error": "not_found"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 8,
+      "type": "result",
+      "data": {
+        "id": "r6",
+        "api_key": "POST /fraud/score",
+        "group": "confluence",
+        "method": "POST",
+        "path": "/fraud/score",
+        "title": "Score a payment for fraud risk",
+        "score": 0.67,
+        "match_reason": "Matched on 'saved card' in the fraud-check runbook.",
+        "team": "Risk",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-06-14",
+        "evidence": [
+          {
+            "kind": "chunk",
+            "source": "Confluence: Fraud checks at checkout",
+            "location": "section 2",
+            "snippet": "Every saved-card payment above 200 EUR is scored by POST /fraud/score before the charge."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "payment_method_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "amount",
+                "type": "integer",
+                "required": true,
+                "note": "Minor units"
+              }
+            ],
+            "example": {
+              "payment_method_id": "pm_88f1",
+              "amount": 24900
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Risk score between 0 and 1",
+            "example": {
+              "score": 0.07,
+              "decision": "allow"
+            }
+          },
+          {
+            "status": 422,
+            "description": "Amount missing or not a number",
+            "example": {
+              "error": "unprocessable"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "result",
+      "data": {
+        "id": "r7",
+        "api_key": "POST /cards/{id}/verify",
+        "group": "jira",
+        "method": "POST",
+        "path": "/cards/{id}/verify",
+        "title": "Verify a saved card before first use",
+        "score": 0.58,
+        "match_reason": "Matched on ticket SHOP-482, still in progress.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "mobile"
+        ],
+        "evidence": [
+          {
+            "kind": "chunk",
+            "source": "SHOP-482",
+            "location": "description",
+            "snippet": "Add a verification call before a newly saved card is charged for the first time."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "cvc",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "example": {
+              "cvc": "123"
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Card verified",
+            "example": {
+              "verified": true
+            }
+          },
+          {
+            "status": 400,
+            "description": "Verification failed",
+            "example": {
+              "error": "verification_failed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 10,
+      "type": "result",
+      "data": {
+        "id": "r8",
+        "api_key": "GET /tokens/{id}",
+        "group": "service_catalog",
+        "method": "GET",
+        "path": "/tokens/{id}",
+        "title": "Resolve a card token",
+        "score": 0.54,
+        "match_reason": "Matched on 'card token' in the service description of vault-service.",
+        "team": "Platform",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-05-20",
+        "evidence": [
+          {
+            "kind": "chunk",
+            "source": "Service catalogue: vault-service",
+            "location": "entry",
+            "snippet": "Stores card tokens. Exposes GET /tokens/{id} to payment services only."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "X-Service-Key",
+              "required": true,
+              "example": "YOUR_SERVICE_KEY",
+              "note": "Internal services only"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Token details",
+            "example": {
+              "id": "tok_19",
+              "brand": "visa",
+              "last4": "4242"
+            }
+          },
+          {
+            "status": 403,
+            "description": "Caller is not a payment service",
+            "example": {
+              "error": "forbidden"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 11,
+      "type": "result",
+      "data": {
+        "id": "r9",
+        "api_key": "POST /v1/charges",
+        "group": "swagger_postman",
+        "method": "POST",
+        "path": "/v1/charges",
+        "title": "Legacy charge endpoint",
+        "score": 0.49,
+        "match_reason": "Matched on 'charge' in path; replaced by POST /payments/charge.",
+        "team": "Payments",
+        "status": "deprecated",
+        "platforms": [
+          "web"
+        ],
+        "last_updated": "2025-11-03",
+        "evidence": [
+          {
+            "kind": "spec",
+            "source": "openapi/legacy-api.yaml",
+            "location": "paths./v1/charges.post",
+            "snippet": "Deprecated: use POST /payments/charge. Removal planned for 2027."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "card_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "amount",
+                "type": "integer",
+                "required": true
+              }
+            ],
+            "example": {
+              "card_id": "pm_88f1",
+              "amount": 4990
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Charged (deprecated, use POST /payments/charge)",
+            "example": {
+              "id": "ch_01",
+              "paid": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 12,
+      "type": "result",
+      "data": {
+        "id": "r10",
+        "api_key": "POST /notifications/receipt",
+        "group": "api_gateway",
+        "method": "POST",
+        "path": "/notifications/receipt",
+        "title": "Send payment receipt",
+        "score": 0.41,
+        "match_reason": "Matched on 'receipt' in the gateway route table.",
+        "team": "Messaging",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-04-09",
+        "evidence": [
+          {
+            "kind": "chunk",
+            "source": "Gateway routes",
+            "location": "row 31",
+            "snippet": "POST /notifications/receipt, forwarded to messaging-service."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "order_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "email",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "example": {
+              "order_id": "ord_3301",
+              "email": "customer@example.com"
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 202,
+            "description": "Receipt queued",
+            "example": {
+              "queued": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 13,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 14,
+      "type": "answer",
+      "data": {
+        "kind": "search",
+        "headline": "Nine APIs touch saved-card checkout; the core flow is the session call plus the charge.",
+        "confidence": "strong",
+        "numbered": false,
+        "items": [
+          {
+            "label": "Create session",
+            "api_key": "POST /checkout/sessions",
+            "detail": "core of the flow; Swagger and git differ",
+            "missing": false,
+            "result_id": "r1",
+            "status": "active"
+          },
+          {
+            "label": "List cards",
+            "api_key": "GET /customers/{id}/payment-methods",
+            "detail": "shows the stored cards",
+            "missing": false,
+            "result_id": "r2",
+            "status": "active"
+          },
+          {
+            "label": "Charge",
+            "api_key": "POST /payments/charge",
+            "detail": "charges the chosen card",
+            "missing": false,
+            "result_id": "r4",
+            "status": "active"
+          },
+          {
+            "label": "Order status",
+            "api_key": "GET /orders/{id}",
+            "detail": "reads the order for the confirmation page",
+            "missing": false,
+            "result_id": "r5",
+            "status": "active"
+          },
+          {
+            "label": "Legacy charge",
+            "api_key": "POST /v1/charges",
+            "detail": "old charge call",
+            "missing": false,
+            "status": "deprecated",
+            "replaced_by": "POST /payments/charge",
+            "result_id": "r9"
+          }
+        ],
+        "more_count": 5,
+        "warnings": [
+          "POST /checkout/sessions differs between Swagger and git.",
+          "POST /v1/charges is deprecated."
+        ],
+        "not_covered": [],
+        "choices": [],
+        "sources": [
+          "swagger_postman",
+          "git_scrape",
+          "docs",
+          "jira"
+        ],
+        "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 15,
+      "type": "token",
+      "data": {
+        "text": "I found nine "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 16,
+      "type": "token",
+      "data": {
+        "text": "APIs (ten matches) "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 17,
+      "type": "token",
+      "data": {
+        "text": "across seven kinds "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 18,
+      "type": "token",
+      "data": {
+        "text": "of sources. The "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 19,
+      "type": "token",
+      "data": {
+        "text": "core flow is "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 20,
+      "type": "token",
+      "data": {
+        "text": "POST /checkout/sessions followed "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 21,
+      "type": "token",
+      "data": {
+        "text": "by POST /payments/charge, "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 22,
+      "type": "token",
+      "data": {
+        "text": "with GET /customers/{id}/payment-methods "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 23,
+      "type": "token",
+      "data": {
+        "text": "listing the saved "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 24,
+      "type": "token",
+      "data": {
+        "text": "cards. Be careful "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 25,
+      "type": "token",
+      "data": {
+        "text": "with two things: "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 26,
+      "type": "token",
+      "data": {
+        "text": "POST /checkout/sessions differs "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 27,
+      "type": "token",
+      "data": {
+        "text": "between Swagger and "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 28,
+      "type": "token",
+      "data": {
+        "text": "git, and POST "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 29,
+      "type": "token",
+      "data": {
+        "text": "/v1/charges is deprecated."
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 30,
+      "type": "done",
+      "data": {
+        "message_id": "m1",
+        "usage": {
+          "input_tokens": 1840,
+          "output_tokens": 160
+        },
+        "follow_ups": [
+          "Which sources disagree about POST /checkout/sessions?",
+          "What replaces POST /v1/charges?",
+          "Which APIs are mobile only?"
+        ],
+        "coverage": [
+          {
+            "source": "Swagger / Postman",
+            "indexed_at": "indexed 2 days ago, 14 specs"
+          },
+          {
+            "source": "Git repositories",
+            "indexed_at": "scraped yesterday, 4 repos"
+          },
+          {
+            "source": "Uploaded docs",
+            "indexed_at": "updated 6 days ago, 23 files"
+          },
+          {
+            "source": "Confluence",
+            "indexed_at": "synced 3 days ago, 2 spaces"
+          },
+          {
+            "source": "Jira",
+            "indexed_at": "synced today, 1 project"
+          },
+          {
+            "source": "Service catalogue",
+            "indexed_at": "synced 5 days ago"
+          },
+          {
+            "source": "API gateway",
+            "indexed_at": "synced yesterday"
+          }
+        ]
+      }
+    }
+  ],
+  "focused_reply": [
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 1,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 2,
+      "type": "answer",
+      "data": {
+        "kind": "question",
+        "headline": "Swagger and git disagree on the shape of this call; check with the owning team.",
+        "confidence": "strong",
+        "numbered": false,
+        "items": [],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [],
+        "choices": [],
+        "sources": [
+          "swagger_postman",
+          "git_scrape"
+        ],
+        "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 3,
+      "type": "token",
+      "data": {
+        "text": "This is one "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
+      "type": "token",
+      "data": {
+        "text": "of the ten "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
+      "type": "token",
+      "data": {
+        "text": "results. Its source "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 6,
+      "type": "token",
+      "data": {
+        "text": "and match score "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 7,
+      "type": "token",
+      "data": {
+        "text": "are shown in "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 8,
+      "type": "token",
+      "data": {
+        "text": "the panel, and "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "token",
+      "data": {
+        "text": "the other nine "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 10,
+      "type": "token",
+      "data": {
+        "text": "stay in context. "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 11,
+      "type": "token",
+      "data": {
+        "text": "If you want "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 12,
+      "type": "token",
+      "data": {
+        "text": "to compare it "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 13,
+      "type": "token",
+      "data": {
+        "text": "with the copy "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 14,
+      "type": "token",
+      "data": {
+        "text": "found in another "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 15,
+      "type": "token",
+      "data": {
+        "text": "source, ask about "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 16,
+      "type": "token",
+      "data": {
+        "text": "the difference directly."
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 17,
+      "type": "done",
+      "data": {
+        "message_id": "m2",
+        "usage": {
+          "input_tokens": 1840,
+          "output_tokens": 160
+        }
+      }
+    }
+  ]
+}

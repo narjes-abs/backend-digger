@@ -1,0 +1,859 @@
+{
+ "version": 1,
+ "note": "Static map of the developer console for the assistant. Keep ids in sync with data-assist-id attributes (kebab-case). Routes are in-app paths; tab routes include the query string.",
+ "modules": [
+  {
+   "module": "overview",
+   "label": "Overview",
+   "route": "/dev/overview",
+   "description": "How the knowledge base is doing right now.",
+   "tabs": [],
+   "targets": [
+    {
+     "id": "overview-briefing",
+     "label": "Briefing",
+     "description": "Short generated summary of the state of the knowledge base."
+    },
+    {
+     "id": "kpi-documents",
+     "label": "Documents KPI",
+     "description": "Number of indexed documents (pattern kpi-<id>)."
+    },
+    {
+     "id": "kpi-chunks",
+     "label": "Chunks KPI",
+     "description": "Number of indexed chunks."
+    },
+    {
+     "id": "kpi-sources",
+     "label": "Sources KPI",
+     "description": "Number of data sources."
+    },
+    {
+     "id": "kpi-answers-with-source",
+     "label": "Answers with source KPI",
+     "description": "Share of answers that cite a source."
+    },
+    {
+     "id": "kpi-median-answer-ms",
+     "label": "Median answer time KPI",
+     "description": "Median time to answer a question."
+    },
+    {
+     "id": "kpi-cost-week",
+     "label": "Weekly cost KPI",
+     "description": "Model cost over the last week."
+    },
+    {
+     "id": "overview-questions-chart",
+     "label": "Questions per day",
+     "description": "Line chart of questions asked in the last 14 days."
+    },
+    {
+     "id": "overview-last-run",
+     "label": "Last index run",
+     "description": "Stage strip of the latest ingest run with file and failure counts."
+    },
+    {
+     "id": "overview-errors-chart",
+     "label": "Errors by area",
+     "description": "Stacked bars of errors and warnings per log area, last 7 days."
+    },
+    {
+     "id": "overview-attention",
+     "label": "Needs attention",
+     "description": "List of problems and ideas with links to the module that fixes them."
+    }
+   ]
+  },
+  {
+   "module": "ingest",
+   "label": "Data sources",
+   "route": "/dev/ingest",
+   "description": "Sources, uploads, live ingest runs, documents and failed files.",
+   "tabs": [],
+   "targets": [
+    {
+     "id": "ingest-summary",
+     "label": "Summary",
+     "description": "Counts of documents, chunks, sources, stale and failing documents."
+    },
+    {
+     "id": "ingest-kpi-failing",
+     "label": "Failing documents KPI",
+     "description": "How many documents failed to index."
+    },
+    {
+     "id": "ingest-sources",
+     "label": "Sources table",
+     "description": "One row per data source with documents, chunks, status."
+    },
+    {
+     "id": "ingest-add-data",
+     "label": "Add data",
+     "description": "Upload files or add a URL or repo as a source."
+    },
+    {
+     "id": "ingest-run",
+     "label": "Index run",
+     "description": "Live progress of the current or last ingest run, by stage."
+    },
+    {
+     "id": "ingest-documents",
+     "label": "Documents",
+     "description": "Searchable list of documents with status."
+    },
+    {
+     "id": "ingest-doc-filter",
+     "label": "Document status filter",
+     "description": "Filter documents by indexed, stale, failed or indexing."
+    },
+    {
+     "id": "ingest-failed-files",
+     "label": "Failed files",
+     "description": "Files that failed or were flagged, with errors and raw file links."
+    },
+    {
+     "id": "ingest-feeds",
+     "label": "Feeds",
+     "description": "Scheduled or external feeds that bring in data."
+    }
+   ]
+  },
+  {
+   "module": "pipeline",
+   "label": "Pipeline",
+   "route": "/dev/pipeline",
+   "description": "Pipeline profiles: one card per pipeline step with its settings.",
+   "tabs": [],
+   "targets": [
+    {
+     "id": "pipeline-profile-select",
+     "label": "Profile select",
+     "description": "Profile dropdown (for example hybrid or vector only): choose which profile's settings to view or edit."
+    },
+    {
+     "id": "pipeline-compare-select",
+     "label": "Compare with",
+     "description": "Pick another profile to see the differing settings."
+    },
+    {
+     "id": "pipeline-diff",
+     "label": "Profile differences",
+     "description": "Table of settings that differ between two profiles."
+    },
+    {
+     "id": "pipeline-readonly",
+     "label": "Read-only banner",
+     "description": "Shown for the default profile, which follows backend/.env; Duplicate to edit."
+    },
+    {
+     "id": "pipeline-summary",
+     "label": "Profile summary",
+     "description": "Active profile, differences vs default, re-index flag and the latest evaluation result of this profile."
+    },
+    {
+     "id": "pipeline-flow",
+     "label": "Pipeline flow strip",
+     "description": "Load to Guards with each step's key value; click a step to jump to its card."
+    },
+    {
+     "id": "pipeline-modes",
+     "label": "Search modes",
+     "description": "Semantic, keyword and hybrid chips plus the default mode; the default must be on."
+    },
+    {
+     "id": "pipeline-unsaved-bar",
+     "label": "Unsaved changes bar",
+     "description": "Appears when settings were edited; save or discard."
+    },
+    {
+     "id": "pipeline-step-loaders",
+     "label": "Loaders step",
+     "description": "Settings card of the loaders step."
+    },
+    {
+     "id": "pipeline-step-chunking",
+     "label": "Chunking step",
+     "description": "Settings card of the chunking step."
+    },
+    {
+     "id": "pipeline-step-embedding",
+     "label": "Embedding step",
+     "description": "Settings card of the embedding step."
+    },
+    {
+     "id": "pipeline-step-storage",
+     "label": "Storage step",
+     "description": "Settings card of the storage step."
+    },
+    {
+     "id": "pipeline-step-retrieval",
+     "label": "Retrieval step",
+     "description": "Settings card of the retrieval step."
+    },
+    {
+     "id": "pipeline-step-generation",
+     "label": "Generation step",
+     "description": "Settings card of the generation step. Fields: Chat model, Reasoning effort. Used by the chat agent, evaluation answers and the developer assistant. It is not the evaluation judge model."
+    },
+    {
+     "id": "pipeline-step-tools",
+     "label": "Tools step",
+     "description": "Settings card of the tools step."
+    },
+    {
+     "id": "pipeline-step-guards",
+     "label": "Guards step",
+     "description": "Settings card of the guards step."
+    }
+   ]
+  },
+  {
+   "module": "testlab",
+   "label": "Test lab",
+   "route": "/dev/testlab",
+   "description": "Try questions on a profile and compare search modes.",
+   "tabs": [
+    {
+     "id": "playground",
+     "label": "Playground",
+     "query": "tab=playground",
+     "description": "Ask questions and inspect the trace.",
+     "targets": [
+      {
+       "id": "testlab-tab-playground",
+       "label": "Playground tab",
+       "description": "Switch to the playground."
+      },
+      {
+       "id": "playground-profile",
+       "label": "Profile select",
+       "description": "Profile used to answer."
+      },
+      {
+       "id": "playground-input",
+       "label": "Question box",
+       "description": "Where you type a question."
+      },
+      {
+       "id": "playground-trace",
+       "label": "Trace",
+       "description": "Stages, tools, sources, tokens and cost of the last answer."
+      }
+     ],
+     "route": "/dev/testlab?tab=playground"
+    },
+    {
+     "id": "search",
+     "label": "Search compare",
+     "query": "tab=search",
+     "description": "Run one query in several retrieval modes side by side.",
+     "targets": [
+      {
+       "id": "testlab-tab-search",
+       "label": "Search compare tab",
+       "description": "Switch to search compare."
+      },
+      {
+       "id": "search-question",
+       "label": "Question box",
+       "description": "Query to run."
+      },
+      {
+       "id": "search-modes",
+       "label": "Modes",
+       "description": "Semantic, keyword and hybrid toggles."
+      },
+      {
+       "id": "search-results",
+       "label": "Results",
+       "description": "Hits per mode with overlap and timing."
+      }
+     ],
+     "route": "/dev/testlab?tab=search"
+    }
+   ],
+   "targets": []
+  },
+  {
+   "module": "evaluation",
+   "label": "Evaluation",
+   "route": "/dev/evaluation",
+   "description": "Score the test set, run it, compare two runs.",
+   "tabs": [
+    {
+     "id": "testset",
+     "label": "Test set",
+     "query": "tab=testset",
+     "description": "The questions used for scored runs.",
+     "targets": [
+      {
+       "id": "eval-tab-testset",
+       "label": "Test set tab",
+       "description": "Switch to the test set."
+      },
+      {
+       "id": "eval-testset-table",
+       "label": "Test set table",
+       "description": "Editable questions with expected APIs."
+      }
+     ],
+     "route": "/dev/evaluation?tab=testset"
+    },
+    {
+     "id": "runs",
+     "label": "Runs",
+     "query": "tab=runs",
+     "description": "Start and inspect evaluation runs.",
+     "targets": [
+      {
+       "id": "eval-tab-runs",
+       "label": "Runs tab",
+       "description": "Switch to runs."
+      },
+      {
+       "id": "eval-new-run",
+       "label": "New run form",
+       "description": "Form that starts an evaluation run. Its only fields: Profile, Label, Answerer (simple_rag or agent), Modes, k, Metric groups. There is NO judge model field and no model field at all: the judge model is set in code (JUDGE_MODEL in backend/.env), not here."
+      },
+      {
+       "id": "eval-runs-table",
+       "label": "Runs table",
+       "description": "All runs with key metrics and status. Saved runs are read-only; a run shows the judge model only as a tag, it cannot be changed here."
+      },
+      {
+       "id": "eval-run-detail",
+       "label": "Run detail",
+       "description": "Metric tiles, weakest questions and per-question heat table of the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-hit-at-k",
+       "label": "hit at k tile",
+       "description": "Value of hit_at_k for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-recall-at-k",
+       "label": "recall at k tile",
+       "description": "Value of recall_at_k for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-mrr",
+       "label": "mrr tile",
+       "description": "Value of mrr for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-context-precision",
+       "label": "context precision tile",
+       "description": "Value of context_precision for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-context-recall",
+       "label": "context recall tile",
+       "description": "Value of context_recall for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-faithfulness",
+       "label": "faithfulness tile",
+       "description": "Value of faithfulness for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-answer-relevancy",
+       "label": "answer relevancy tile",
+       "description": "Value of answer_relevancy for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-selection-accuracy",
+       "label": "selection accuracy tile",
+       "description": "Value of selection_accuracy for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-args-accuracy",
+       "label": "args accuracy tile",
+       "description": "Value of args_accuracy for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-no-tool-accuracy",
+       "label": "no tool accuracy tile",
+       "description": "Value of no_tool_accuracy for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-avg-calls",
+       "label": "avg calls tile",
+       "description": "Value of avg_calls for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      }
+     ],
+     "route": "/dev/evaluation?tab=runs"
+    },
+    {
+     "id": "compare",
+     "label": "Compare (A/B)",
+     "query": "tab=compare",
+     "description": "Two runs side by side with verdict and deltas.",
+     "targets": [
+      {
+       "id": "eval-tab-compare",
+       "label": "Compare tab",
+       "description": "Switch to compare."
+      },
+      {
+       "id": "eval-run-a",
+       "label": "Run A select",
+       "description": "Baseline run."
+      },
+      {
+       "id": "eval-run-b",
+       "label": "Run B select",
+       "description": "Candidate run."
+      },
+      {
+       "id": "eval-verdict",
+       "label": "Verdict",
+       "description": "One-line verdict of which run is better."
+      },
+      {
+       "id": "eval-profile-diff",
+       "label": "Profile differences",
+       "description": "Settings that differ between the two runs' profiles."
+      },
+      {
+       "id": "eval-metrics-retrieval",
+       "label": "Retrieval metrics",
+       "description": "Metric table for retrieval."
+      },
+      {
+       "id": "eval-metrics-ragas",
+       "label": "RAGAs metrics",
+       "description": "Metric table for RAGAs."
+      },
+      {
+       "id": "eval-metrics-tools",
+       "label": "Tools metrics",
+       "description": "Metric table for tool use (agent runs only)."
+      },
+      {
+       "id": "eval-metric-hit-at-k",
+       "label": "hit at k row",
+       "description": "A, B, delta and winner for hit_at_k.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-recall-at-k",
+       "label": "recall at k row",
+       "description": "A, B, delta and winner for recall_at_k.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-mrr",
+       "label": "mrr row",
+       "description": "A, B, delta and winner for mrr.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-context-precision",
+       "label": "context precision row",
+       "description": "A, B, delta and winner for context_precision.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-context-recall",
+       "label": "context recall row",
+       "description": "A, B, delta and winner for context_recall.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-faithfulness",
+       "label": "faithfulness row",
+       "description": "A, B, delta and winner for faithfulness.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-answer-relevancy",
+       "label": "answer relevancy row",
+       "description": "A, B, delta and winner for answer_relevancy.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-selection-accuracy",
+       "label": "selection accuracy row",
+       "description": "A, B, delta and winner for selection_accuracy.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-args-accuracy",
+       "label": "args accuracy row",
+       "description": "A, B, delta and winner for args_accuracy.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-no-tool-accuracy",
+       "label": "no tool accuracy row",
+       "description": "A, B, delta and winner for no_tool_accuracy.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-avg-calls",
+       "label": "avg calls row",
+       "description": "A, B, delta and winner for avg_calls.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-flipped",
+       "label": "Flipped questions",
+       "description": "Questions whose result changed between the runs."
+      }
+     ],
+     "route": "/dev/evaluation?tab=compare"
+    }
+   ],
+   "targets": []
+  },
+  {
+   "module": "vectors",
+   "label": "Vector map",
+   "route": "/dev/vectors",
+   "description": "2D map of every chunk; similar chunks sit close.",
+   "tabs": [],
+   "targets": [
+    {
+     "id": "vectors-kpi-chunks",
+     "label": "Chunks KPI",
+     "description": "Number of chunks on the map."
+    },
+    {
+     "id": "vectors-kpi-sources",
+     "label": "Sources KPI",
+     "description": "Number of sources."
+    },
+    {
+     "id": "vectors-kpi-near-duplicates",
+     "label": "Near-duplicates KPI",
+     "description": "Chunk pairs with cosine similarity of 0.97 or more."
+    },
+    {
+     "id": "vectors-kpi-stale-share",
+     "label": "Stale share KPI",
+     "description": "Share of chunks indexed more than 7 days ago."
+    },
+    {
+     "id": "vectors-query",
+     "label": "Place a question",
+     "description": "Put a question on the map to see which chunks it lands near."
+    },
+    {
+     "id": "vectors-colour-by",
+     "label": "Colour by",
+     "description": "Colour dots by source, type, team or status."
+    },
+    {
+     "id": "vectors-map",
+     "label": "Map",
+     "description": "The scatter map of chunks."
+    }
+   ]
+  },
+  {
+   "module": "reports",
+   "label": "Reports",
+   "route": "/dev/reports",
+   "description": "What people ask, how good answers are, what is missing.",
+   "tabs": [
+    {
+     "id": "usage",
+     "label": "Usage",
+     "query": "tab=usage",
+     "description": "Questions, tokens and tool use over time.",
+     "targets": [
+      {
+       "id": "reports-tab-usage",
+       "label": "Usage tab",
+       "description": "Switch to Usage."
+      },
+      {
+       "id": "reports-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "reports-panel",
+       "label": "Report",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/reports?tab=usage"
+    },
+    {
+     "id": "quality",
+     "label": "Quality",
+     "query": "tab=quality",
+     "description": "Evaluation trends over runs.",
+     "targets": [
+      {
+       "id": "reports-tab-quality",
+       "label": "Quality tab",
+       "description": "Switch to Quality."
+      },
+      {
+       "id": "reports-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "reports-panel",
+       "label": "Report",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/reports?tab=quality"
+    },
+    {
+     "id": "freshness",
+     "label": "Freshness",
+     "query": "tab=freshness",
+     "description": "Age of each source.",
+     "targets": [
+      {
+       "id": "reports-tab-freshness",
+       "label": "Freshness tab",
+       "description": "Switch to Freshness."
+      },
+      {
+       "id": "reports-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "reports-panel",
+       "label": "Report",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/reports?tab=freshness"
+    },
+    {
+     "id": "errors",
+     "label": "Errors",
+     "query": "tab=errors",
+     "description": "Errors by area and code.",
+     "targets": [
+      {
+       "id": "reports-tab-errors",
+       "label": "Errors tab",
+       "description": "Switch to Errors."
+      },
+      {
+       "id": "reports-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "reports-panel",
+       "label": "Report",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/reports?tab=errors"
+    },
+    {
+     "id": "gaps",
+     "label": "API gaps",
+     "query": "tab=gaps",
+     "description": "Questions about APIs that are missing from the knowledge base.",
+     "targets": [
+      {
+       "id": "reports-tab-gaps",
+       "label": "API gaps tab",
+       "description": "Switch to API gaps."
+      },
+      {
+       "id": "reports-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "reports-panel",
+       "label": "Report",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/reports?tab=gaps"
+    }
+   ],
+   "targets": [
+    {
+     "id": "reports-range",
+     "label": "Time range",
+     "description": "Range for the report data."
+    }
+   ]
+  },
+  {
+   "module": "logs",
+   "label": "Logs",
+   "route": "/dev/logs",
+   "description": "What happened in each part of the system.",
+   "tabs": [],
+   "targets": [
+    {
+     "id": "logs-range",
+     "label": "Time range",
+     "description": "24 h, 7 d or 30 d."
+    },
+    {
+     "id": "logs-summary",
+     "label": "Summary",
+     "description": "Briefing and one card per log area."
+    },
+    {
+     "id": "logs-area-ingest",
+     "label": "ingest area card",
+     "description": "Errors, warnings and error share of the ingest log area (click the card to select it)."
+    },
+    {
+     "id": "logs-area-retrieval",
+     "label": "retrieval area card",
+     "description": "Errors, warnings and error share of the retrieval log area (click the card to select it)."
+    },
+    {
+     "id": "logs-area-agent",
+     "label": "agent area card",
+     "description": "Errors, warnings and error share of the agent log area (click the card to select it)."
+    },
+    {
+     "id": "logs-area-api",
+     "label": "api area card",
+     "description": "Errors, warnings and error share of the api log area (click the card to select it)."
+    },
+    {
+     "id": "logs-area-guards",
+     "label": "guards area card",
+     "description": "Errors, warnings and error share of the guards log area (click the card to select it)."
+    },
+    {
+     "id": "logs-area-eval",
+     "label": "eval area card",
+     "description": "Errors, warnings and error share of the eval log area (click the card to select it)."
+    },
+    {
+     "id": "logs-chart",
+     "label": "Area chart",
+     "description": "Events and error share per hour or day for the selected area."
+    },
+    {
+     "id": "logs-top-messages",
+     "label": "Most frequent messages",
+     "description": "Folded table of the most common messages."
+    },
+    {
+     "id": "logs-filters",
+     "label": "Entry filters",
+     "description": "Search box and the All areas switch."
+    },
+    {
+     "id": "logs-search",
+     "label": "Search box",
+     "description": "One search box for the log: free text, \"phrases\", field:value, ms>1000, session:eval-*, -level:debug, OR and parentheses, with suggestions, filter chips and a syntax help (? Syntax)."
+    },
+    {
+     "id": "logs-entries",
+     "label": "Latest entries",
+     "description": "Fixed-height scrolling table of log lines with a summary line above it; click a value in a row to filter by it."
+    },
+    {
+     "id": "logs-table",
+     "label": "Entries table",
+     "description": "The scrolling table of matching log entries (time, level, message with field pills, raw line link)."
+    }
+   ]
+  },
+  {
+   "module": "diagrams",
+   "label": "Diagrams",
+   "route": "/dev/diagrams",
+   "description": "System map, user journey and diagram images.",
+   "tabs": [],
+   "targets": [
+    {
+     "id": "diagrams-kind-tabs",
+     "label": "Diagram kind tabs",
+     "description": "Interactive pages or images."
+    },
+    {
+     "id": "diagrams-frame",
+     "label": "Diagram page",
+     "description": "The embedded interactive diagram."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,2317 @@
+{
+  "run_id": "20261025-141237-a484",
+  "label": "agent v2",
+  "started_at": "2026-10-25T14:12:37+00:00",
+  "finished_at": "2026-10-25T14:18:14+00:00",
+  "status": "done",
+  "config": {
+    "answerer": "agent",
+    "modes": [
+      "hybrid"
+    ],
+    "k": 5,
+    "fusion_weight": 0.5,
+    "chat_model": "openai/gpt-5-mini",
+    "judge_model": "openai/gpt-5-mini",
+    "groups": [
+      "retrieval",
+      "ragas",
+      "tools"
+    ]
+  },
+  "done": 52,
+  "total": 52,
+  "rows": [
+    {
+      "question_id": "q01",
+      "question": "Which endpoint creates an order from a cart, and what header does it require?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:2",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/checkout",
+          "api_key": "POST /v2/checkout",
+          "apis_mentioned": "POST /v2/checkout",
+          "score": 1.0
+        },
+        {
+          "id": "0aec2abd2d1add9b:0",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,GET /v2/orders/{orderId},POST /v2/orders/{orderId}/cancel,GET /v2/orders/{orderId}/tracking",
+          "score": 0.976
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.976
+        },
+        {
+          "id": "6749f66cb132d64b:1",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/carts",
+          "api_key": "POST /v2/carts",
+          "apis_mentioned": "POST /v2/carts",
+          "score": 0.953
+        },
+        {
+          "id": "a36403e3788b9725:1",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.931
+        },
+        {
+          "id": "f4d206017e00c243:0",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments,GET /v2/payments/{paymentId},POST /v2/payments/{paymentId}/capture",
+          "score": 0.904
+        },
+        {
+          "id": "7cff33e7e6f700fc:1",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[0]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,POST /v2/orders/1001/cancel",
+          "score": 0.469
+        },
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.462
+        }
+      ],
+      "answer": "POST /v2/checkout — \"Checkout a cart\" (pays for the cart and creates the order).  \nRequired header: Idempotency-Key.\n\nSource: \"paths./v2/checkout\" in acme-openapi.json (post.summary/post.description).",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.8333333333333334,
+        "answer_relevancy": 0.6133632937952326,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 12886,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "Which endpoint creates an order from a cart, and what header does it require?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q02",
+      "question": "How do I start a refund for a payment?",
+      "retrieved": [
+        {
+          "id": "cc9b7c59eb3defaa:0",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Goal",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.968
+        },
+        {
+          "id": "6749f66cb132d64b:4",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/payments/{paymentId}/refunds",
+          "api_key": "POST /v2/payments/{paymentId}/refunds",
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.94
+        },
+        {
+          "id": "7cff33e7e6f700fc:2",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[1]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/payments/pay_1,POST /v2/payments/pay_1/refunds",
+          "score": 0.939
+        },
+        {
+          "id": "cc9b7c59eb3defaa:2",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Open issues",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.931
+        },
+        {
+          "id": "cc9b7c59eb3defaa:1",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Flow",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/\\paymentId\\/refunds",
+          "score": 0.924
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.5
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.5
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.492
+        }
+      ],
+      "answer": "Use POST /v2/payments/{paymentId}/refunds to start a refund.\n\n- API: \"POST /v2/payments/{paymentId}/refunds\" — \"Refund a payment\" (paths./v2/payments/{paymentId}/refunds) from acme-openapi.json. The endpoint \"Refunds all or part of a payment. Refunds to a saved card: see payments team.\"  \n- Caller/flow: the Orders service or support calls POST /v2/payments/{paymentId}/refunds (design-note-refund-ledger.tex, Flow).  \n- Ledger/processing: Payments writes a refund ledger row with status pending; after the payment provider confirms the refund the row becomes completed (design-note-refund-ledger.tex, Goal & Flow).  \n- Note: refunds can be started by support staff or by the customer in the app (payments-service.md). Also see the design note for open issues (e.g., expired saved cards not yet handled) (design-note-refund-ledger.tex, Open issues).\n\nThe knowledge base documents the POST endpoint and the refund ledger flow; it does not include the exact request/response schema in the snippets returned here.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.5,
+        "faithfulness": 0.5333333333333333,
+        "answer_relevancy": 0.7496656151304556,
+        "context_precision": 0.629523809511219,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 14756,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "How do I start a refund for a payment?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q03",
+      "question": "Which endpoint lists the saved cards of a customer, and what does it return?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:6",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/customers/{customerId}/payment-methods",
+          "api_key": "GET /v2/customers/{customerId}/payment-methods",
+          "apis_mentioned": "GET /v2/customers/{customerId}/payment-methods",
+          "score": 1.0
+        },
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 0.984
+        },
+        {
+          "id": "1641abdbcfdaa258:1",
+          "source": "customers-and-auth.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers,GET /v2/customers/{customerId},PATCH /v2/customers/{customerId},GET /v2/customers/{customerId}/addresses,GET /v1/users/{id}",
+          "score": 0.939
+        },
+        {
+          "id": "8cfca3929e3f7d1e:1",
+          "source": "payments-runbook.pdf",
+          "location": "page 2",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.939
+        },
+        {
+          "id": "f4d206017e00c243:0",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments,GET /v2/payments/{paymentId},POST /v2/payments/{paymentId}/capture",
+          "score": 0.484
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.477
+        },
+        {
+          "id": "7cff33e7e6f700fc:3",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[2]",
+          "api_key": "GET /v2/customers/123",
+          "apis_mentioned": "GET /v2/customers/123",
+          "score": 0.469
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.469
+        }
+      ],
+      "answer": "GET /v2/customers/{customerId}/payment-methods — documented in acme-openapi.json.\n\nWhat it returns (from acme-openapi.json): \"Lists saved payment methods of a customer: brand, last four digits, expiry.\" \n\nRelated doc: payments-service.md also documents saved cards and the same endpoint (payments-service.md).",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.2857142857142857,
+        "answer_relevancy": 0.47826379306027106,
+        "context_precision": 0.99999999995,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 13208,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "Which endpoint lists the saved cards of a customer and what does it return?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q04",
+      "question": "What does the endpoint to log in return?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:7",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/auth/login",
+          "api_key": "POST /v2/auth/login",
+          "apis_mentioned": "POST /v2/auth/login",
+          "score": 1.0
+        },
+        {
+          "id": "a36403e3788b9725:1",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.976
+        },
+        {
+          "id": "1641abdbcfdaa258:0",
+          "source": "customers-and-auth.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/auth/login,POST /v2/auth/refresh,POST /v2/auth/logout",
+          "score": 0.492
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.484
+        },
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.477
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.469
+        },
+        {
+          "id": "6749f66cb132d64b:1",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/carts",
+          "api_key": "POST /v2/carts",
+          "apis_mentioned": "POST /v2/carts",
+          "score": 0.462
+        },
+        {
+          "id": "7cff33e7e6f700fc:0",
+          "source": "acme-support.postman_collection.json",
+          "location": "info",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.455
+        }
+      ],
+      "answer": "POST /v2/auth/login (acme-openapi.json) — Returns an access token and a refresh token.\n\nAdditional detail: customers-and-auth.md (Identity) states the access token is valid for 15 minutes.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.6666666666666666,
+        "answer_relevancy": 0.5039619461798175,
+        "context_precision": 0.7222222221981481,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 13408,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "What does the endpoint to log in return?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q05",
+      "question": "Is GET /v1/users/{id} still supported, and what should I use instead?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:8",
+          "source": "acme-openapi.json",
+          "location": "paths./v1/users/{id}",
+          "api_key": "GET /v1/users/{id}",
+          "apis_mentioned": "GET /v2/customers/{customerId},GET /v1/users/{id}",
+          "score": 1.0
+        }
+      ],
+      "answer": "GET /v1/users/{id} is marked deprecated. Source: \"GET /v1/users/{id}\" in acme-openapi.json (paths./v1/users/{id}) — \"Get user (deprecated)\"; \"Deprecated since 2026-03. Use GET /v2/customers/{customerId} instead.\" The doc also sets get.deprecated: True.\n\n- Use instead: GET /v2/customers/{customerId} (per the same acme-openapi.json entry).",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.5,
+        "answer_relevancy": 0.5171229249093684,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 12102,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "GET /v1/users/{id}"
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q06",
+      "question": "What statuses can a payment have after it is created?",
+      "retrieved": [
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.954
+        },
+        {
+          "id": "6749f66cb132d64b:3",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/payments",
+          "api_key": "POST /v2/payments",
+          "apis_mentioned": "POST /v2/payments",
+          "score": 0.5
+        },
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.5
+        },
+        {
+          "id": "7cff33e7e6f700fc:2",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[1]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/payments/pay_1,POST /v2/payments/pay_1/refunds",
+          "score": 0.492
+        },
+        {
+          "id": "cc9b7c59eb3defaa:1",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Flow",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/\\paymentId\\/refunds",
+          "score": 0.484
+        },
+        {
+          "id": "0aec2abd2d1add9b:0",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,GET /v2/orders/{orderId},POST /v2/orders/{orderId}/cancel,GET /v2/orders/{orderId}/tracking",
+          "score": 0.484
+        },
+        {
+          "id": "0aec2abd2d1add9b:1",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.477
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.477
+        }
+      ],
+      "answer": "A newly created payment can have these statuses: pending, requires_action, paid, failed.\n\nSource: \"POST /v2/payments\" in acme-openapi.json (paths./v2/payments — post.description: \"Returns pending, requires_action, paid or failed.\").",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.5,
+        "faithfulness": 0.8333333333333334,
+        "answer_relevancy": 0.9169587444912726,
+        "context_precision": 0.4499999999775,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 13703,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "What statuses can a payment have after it is created?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q07",
+      "question": "Which endpoint returns the lines, totals and shipping address of one order?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:5",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/orders/{orderId}",
+          "api_key": "GET /v2/orders/{orderId}",
+          "apis_mentioned": "GET /v2/orders/{orderId}",
+          "score": 1.0
+        },
+        {
+          "id": "0aec2abd2d1add9b:0",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,GET /v2/orders/{orderId},POST /v2/orders/{orderId}/cancel,GET /v2/orders/{orderId}/tracking",
+          "score": 0.984
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.953
+        },
+        {
+          "id": "7cff33e7e6f700fc:1",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[0]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,POST /v2/orders/1001/cancel",
+          "score": 0.946
+        },
+        {
+          "id": "0aec2abd2d1add9b:1",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.477
+        },
+        {
+          "id": "1641abdbcfdaa258:1",
+          "source": "customers-and-auth.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers,GET /v2/customers/{customerId},PATCH /v2/customers/{customerId},GET /v2/customers/{customerId}/addresses,GET /v1/users/{id}",
+          "score": 0.477
+        },
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.469
+        },
+        {
+          "id": "6749f66cb132d64b:2",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/checkout",
+          "api_key": "POST /v2/checkout",
+          "apis_mentioned": "POST /v2/checkout",
+          "score": 0.462
+        }
+      ],
+      "answer": "GET /v2/orders/{orderId} — \"Get one order\". It \"Returns order lines, totals, shipping address and payment status.\" (source: paths./v2/orders/{orderId} in acme-openapi.json). \n\nAdditional reference: Orders service endpoints list (orders-service.txt).",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.7142857142857143,
+        "answer_relevancy": 0.58497794754925,
+        "context_precision": 0.99999999995,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 11586,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "Which endpoint returns the lines, totals and shipping address of one order?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q08",
+      "question": "How many requests per minute are allowed, and what happens when the limit is exceeded?",
+      "retrieved": [
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 1.0
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.492
+        },
+        {
+          "id": "a36403e3788b9725:1",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.484
+        },
+        {
+          "id": "2d6186944a0d0b0f:0",
+          "source": "mobile-app-release-notes.pdf",
+          "location": "page 1",
+          "api_key": null,
+          "apis_mentioned": "GET /v1/users/{id},GET /v2/customers/{customerId}",
+          "score": 0.477
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.469
+        },
+        {
+          "id": "27a1811ab4164e98:0",
+          "source": "webhooks.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/webhooks,GET /v2/webhooks/{webhookId}/deliveries",
+          "score": 0.462
+        },
+        {
+          "id": "7cff33e7e6f700fc:0",
+          "source": "acme-support.postman_collection.json",
+          "location": "info",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.455
+        },
+        {
+          "id": "cc9b7c59eb3defaa:0",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Goal",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.449
+        }
+      ],
+      "answer": "- Limits: \"Default limit: 120 requests per minute per access token; checkout endpoints: 30 per minute.\" (api-rate-limits.md)\n- When exceeded: \"Over the limit the API returns `429`.\" (api-rate-limits.md)",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.6211099504582102,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 17578,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "How many requests per minute are allowed, and what happens when the limit is exceeded?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "api-rate-limits 429 too",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q09",
+      "question": "Which events does the webhook service send, and how can I verify a request is genuine?",
+      "retrieved": [
+        {
+          "id": "27a1811ab4164e98:0",
+          "source": "webhooks.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/webhooks,GET /v2/webhooks/{webhookId}/deliveries",
+          "score": 1.0
+        },
+        {
+          "id": "7cff33e7e6f700fc:2",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[1]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/payments/pay_1,POST /v2/payments/pay_1/refunds",
+          "score": 0.492
+        },
+        {
+          "id": "cc9b7c59eb3defaa:1",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Flow",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/\\paymentId\\/refunds",
+          "score": 0.492
+        },
+        {
+          "id": "0aec2abd2d1add9b:0",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,GET /v2/orders/{orderId},POST /v2/orders/{orderId}/cancel,GET /v2/orders/{orderId}/tracking",
+          "score": 0.484
+        },
+        {
+          "id": "6749f66cb132d64b:4",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/payments/{paymentId}/refunds",
+          "api_key": "POST /v2/payments/{paymentId}/refunds",
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.477
+        },
+        {
+          "id": "6749f66cb132d64b:6",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/customers/{customerId}/payment-methods",
+          "api_key": "GET /v2/customers/{customerId}/payment-methods",
+          "apis_mentioned": "GET /v2/customers/{customerId}/payment-methods",
+          "score": 0.469
+        },
+        {
+          "id": "8cfca3929e3f7d1e:0",
+          "source": "payments-runbook.pdf",
+          "location": "page 1",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/payments/{paymentId}",
+          "score": 0.462
+        },
+        {
+          "id": "0aec2abd2d1add9b:1",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.455
+        },
+        {
+          "id": "1641abdbcfdaa258:0",
+          "source": "customers-and-auth.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/auth/login,POST /v2/auth/refresh,POST /v2/auth/logout",
+          "score": 0.492
+        },
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.492
+        },
+        {
+          "id": "7cff33e7e6f700fc:0",
+          "source": "acme-support.postman_collection.json",
+          "location": "info",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.484
+        },
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 0.477
+        },
+        {
+          "id": "cc9b7c59eb3defaa:2",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Open issues",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.469
+        },
+        {
+          "id": "8cfca3929e3f7d1e:1",
+          "source": "payments-runbook.pdf",
+          "location": "page 2",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.462
+        },
+        {
+          "id": "6749f66cb132d64b:0",
+          "source": "acme-openapi.json",
+          "location": "info",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.492
+        },
+        {
+          "id": "6749f66cb132d64b:2",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/checkout",
+          "api_key": "POST /v2/checkout",
+          "apis_mentioned": "POST /v2/checkout",
+          "score": 0.492
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.484
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.469
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.477
+        },
+        {
+          "id": "2d6186944a0d0b0f:0",
+          "source": "mobile-app-release-notes.pdf",
+          "location": "page 1",
+          "api_key": null,
+          "apis_mentioned": "GET /v1/users/{id},GET /v2/customers/{customerId}",
+          "score": 0.462
+        },
+        {
+          "id": "7cff33e7e6f700fc:1",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[0]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,POST /v2/orders/1001/cancel",
+          "score": 0.455
+        },
+        {
+          "id": "a36403e3788b9725:1",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.449
+        }
+      ],
+      "answer": "The knowledge base contains the webhook overview (webhooks.md) but does not provide the event list or verification details in the passages returned.\n\nWhat I can cite from the knowledge base:\n- Partners can register a URL with \"POST /v2/webhooks\" (source: webhooks.md).\n- Owner team: Platform (channel #platform) (source: webhooks.md).\n\nWhat the knowledge base does not provide (no evidence returned):\n- A complete list of webhook event types and their descriptions.\n- How to verify webhook requests (signature method, header names, algorithm, or example code).\n\nIf you want those details I can search the docs for:\n- \"List of webhook events\" and\n- \"verify webhook signature\" (header names and verification algorithm).\n\nAllow me to run those searches and I’ll return the exact API names, headers and verification algorithm with source citations.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.0,
+        "answer_relevancy": 0.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 21701,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "List of webhook events sent by the webhook service (all event types and descriptions)",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "How to verify webhook requests are genuine (signature method, header names, verification algorithm, example code)",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "webhooks signature header X-Acme-Signature \"webhooks.md\"",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "webhooks.md \"Events\" table \"Event | Sent when\"",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "List all webhook events and their descriptions from webhooks.md (full table)",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q10",
+      "question": "What happens when a refund goes to a saved card that was deleted or expired?",
+      "retrieved": [
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.992
+        },
+        {
+          "id": "cc9b7c59eb3defaa:2",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Open issues",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.977
+        },
+        {
+          "id": "8cfca3929e3f7d1e:1",
+          "source": "payments-runbook.pdf",
+          "location": "page 2",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.976
+        },
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 0.939
+        },
+        {
+          "id": "6749f66cb132d64b:4",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/payments/{paymentId}/refunds",
+          "api_key": "POST /v2/payments/{paymentId}/refunds",
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.938
+        },
+        {
+          "id": "27a1811ab4164e98:0",
+          "source": "webhooks.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/webhooks,GET /v2/webhooks/{webhookId}/deliveries",
+          "score": 0.484
+        },
+        {
+          "id": "cc9b7c59eb3defaa:0",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Goal",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.462
+        },
+        {
+          "id": "cc9b7c59eb3defaa:1",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Flow",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/\\paymentId\\/refunds",
+          "score": 0.455
+        }
+      ],
+      "answer": "The knowledge base does not define a completed flow for refunds to deleted or expired saved cards — refunds-to-expired-cards are not handled yet.\n\nEvidence:\n- \"Refunds to expired cards are not handled yet.\" — design-note-refund-ledger.tex (Open issues) [weak: false].\n- payments-service.md: the refund endpoint `POST /v2/payments/{paymentId}/refunds` mentions refunds to a saved card but has a TODO: \"document what happens when the original payment used a saved card that has since bee[n] ...\" — payments-service.md (document).\n- `POST /v2/payments/{paymentId}/refunds` entry in acme-openapi.json: description includes \"Refunds to a saved card: see payments team\" — acme-openapi.json (paths./v2/payments/{paymentId}/refunds).\n- For deleted cards at checkout the runbook notes a deleted card id returns 404 `payment_method_not_found` — payments-runbook.pdf (page 2). This is about checkout, not refunds.\n\nConclusion: the knowledge base has no authoritative documentation of what happens when a refund targets a saved card that was deleted or expired. You should contact the Payments team (owners are referenced in the docs) or raise the gap as an action item; the docs explicitly mark this as unhandled/undocumented.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.4166666666666667,
+        "answer_relevancy": 0.9635696213477569,
+        "context_precision": 0.8666666666377778,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 15037,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "What happens when a refund goes to a saved card that was deleted or expired?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q11",
+      "question": "Which team should I contact when an order is missing, and which for a payment incident?",
+      "retrieved": [
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 0.484
+        },
+        {
+          "id": "0aec2abd2d1add9b:0",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,GET /v2/orders/{orderId},POST /v2/orders/{orderId}/cancel,GET /v2/orders/{orderId}/tracking",
+          "score": 0.968
+        },
+        {
+          "id": "0aec2abd2d1add9b:1",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.953
+        },
+        {
+          "id": "27a1811ab4164e98:0",
+          "source": "webhooks.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/webhooks,GET /v2/webhooks/{webhookId}/deliveries",
+          "score": 0.455
+        },
+        {
+          "id": "f4d206017e00c243:0",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments,GET /v2/payments/{paymentId},POST /v2/payments/{paymentId}/capture",
+          "score": 0.968
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.477
+        }
+      ],
+      "answer": "Contact Fulfilment for missing orders, and Payments for payment incidents.\n\n- Missing orders — Fulfilment (channel \"#fulfilment\"). Source: \"ACME SHOP - ORDERS SERVICE\" in orders-service.txt.\n- Payment incidents — Payments (channel \"#payments\"). Source: \"Acme Shop: Payments service\" in payments-service.md.",
+      "metrics": {
+        "hit_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0,
+        "faithfulness": 0.75,
+        "answer_relevancy": 0.8284260752918365,
+        "context_precision": 0.4499999999775,
+        "context_recall": 0.5,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 13801,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "missing order"
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "payment incident"
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "Payments service"
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "q12",
+      "question": "What does error E-4012 mean?",
+      "retrieved": [
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.5
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.492
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.484
+        }
+      ],
+      "answer": "The knowledge base has no information about error \"E-4012\".\n\nI can search again if you give more context (the API/endpoint that returned it, the full error response, or where you saw it), or I can look for an owner if you ask who owns the related API.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": 0.0,
+        "answer_relevancy": 0.0,
+        "context_precision": 0.8333333332916666,
+        "context_recall": 1.0,
+        "tool_selection": null,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 7709,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "What does error E-4012 mean?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": null,
+        "over_call": null
+      }
+    },
+    {
+      "question_id": "t01",
+      "question": "What does POST /v2/payments/{paymentId}/refunds do?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:4",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/payments/{paymentId}/refunds",
+          "api_key": "POST /v2/payments/{paymentId}/refunds",
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 1.0
+        }
+      ],
+      "answer": "POST /v2/payments/{paymentId}/refunds — Refund a payment\n\n- Description (from acme-openapi.json, paths./v2/payments/{paymentId}/refunds): \"Refunds all or part of a payment. Refunds to a saved card: see payments team.\"\n- Source: acme-openapi.json (location: paths./v2/payments/{paymentId}/refunds)\n\nThe knowledge base contains only that summary/description for this endpoint. It does not provide request/response schemas, headers, status codes or examples in the retrieved passage.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.8,
+        "answer_relevancy": 0.9757656465266241,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 6088,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "POST /v2/payments/{paymentId}/refunds"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "/v2/payments/{paymentId}/refunds"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t02",
+      "question": "Which team owns the webhooks?",
+      "retrieved": [
+        {
+          "id": "27a1811ab4164e98:0",
+          "source": "webhooks.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/webhooks,GET /v2/webhooks/{webhookId}/deliveries",
+          "score": 1.0
+        }
+      ],
+      "answer": "Owner: Platform team.\n\nSource: \"webhooks.md\" — \"Owner team: **Platform** (channel #platform).\"  \nAlso references the API \"POST /v2/webhooks\" in the same document.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": 0.3333333333333333,
+        "answer_relevancy": 0.8311685576130696,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 7872,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "webhooks"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "webhook"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t03",
+      "question": "How can I check that a webhook request really comes from Acme?",
+      "retrieved": [
+        {
+          "id": "27a1811ab4164e98:0",
+          "source": "webhooks.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/webhooks,GET /v2/webhooks/{webhookId}/deliveries",
+          "score": 1.0
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.939
+        },
+        {
+          "id": "cc91e5227e310d9b:0",
+          "source": "api-rate-limits.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.932
+        },
+        {
+          "id": "1641abdbcfdaa258:0",
+          "source": "customers-and-auth.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/auth/login,POST /v2/auth/refresh,POST /v2/auth/logout",
+          "score": 0.492
+        },
+        {
+          "id": "cc9b7c59eb3defaa:1",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Flow",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/\\paymentId\\/refunds",
+          "score": 0.492
+        },
+        {
+          "id": "6749f66cb132d64b:0",
+          "source": "acme-openapi.json",
+          "location": "info",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.484
+        },
+        {
+          "id": "7cff33e7e6f700fc:2",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[1]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/payments/pay_1,POST /v2/payments/pay_1/refunds",
+          "score": 0.484
+        },
+        {
+          "id": "7cff33e7e6f700fc:0",
+          "source": "acme-support.postman_collection.json",
+          "location": "info",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.469
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.492
+        }
+      ],
+      "answer": "The knowledge base contains the webhooks documentation (webhooks.md, owner: Platform) that describes registering a webhook with POST /v2/webhooks and the events sent, but it does not include any information on how to verify or validate that an incoming webhook actually came from Acme. (Source: \"webhooks.md\".)\n\nThe knowledge base has no information about signing headers, HMAC secrets, signature verification, or recommended verification steps for webhook requests.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": 0.2222222222222222,
+        "answer_relevancy": 0.7848463615958559,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 17836,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "How can I check that a webhook request really comes from Acme? verify webhook signature, webhook request verification, verifying Acme webhook",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "webhooks verification signature \"X-Acme-Signature\" HMAC secret 'webhooks.md' verify signature",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "webhook"
+            }
+          }
+        ],
+        "over_call": 1
+      }
+    },
+    {
+      "question_id": "t04",
+      "question": "Can you look up how an order gets cancelled?",
+      "retrieved": [
+        {
+          "id": "0aec2abd2d1add9b:0",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,GET /v2/orders/{orderId},POST /v2/orders/{orderId}/cancel,GET /v2/orders/{orderId}/tracking",
+          "score": 0.984
+        },
+        {
+          "id": "0aec2abd2d1add9b:1",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.984
+        },
+        {
+          "id": "7cff33e7e6f700fc:1",
+          "source": "acme-support.postman_collection.json",
+          "location": "item[0]",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/orders,POST /v2/orders/1001/cancel",
+          "score": 0.962
+        },
+        {
+          "id": "6749f66cb132d64b:5",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/orders/{orderId}",
+          "api_key": "GET /v2/orders/{orderId}",
+          "apis_mentioned": "GET /v2/orders/{orderId}",
+          "score": 0.946
+        },
+        {
+          "id": "6749f66cb132d64b:2",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/checkout",
+          "api_key": "POST /v2/checkout",
+          "apis_mentioned": "POST /v2/checkout",
+          "score": 0.484
+        },
+        {
+          "id": "cc9b7c59eb3defaa:1",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Flow",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/\\paymentId\\/refunds",
+          "score": 0.477
+        },
+        {
+          "id": "2d6186944a0d0b0f:0",
+          "source": "mobile-app-release-notes.pdf",
+          "location": "page 1",
+          "api_key": null,
+          "apis_mentioned": "GET /v1/users/{id},GET /v2/customers/{customerId}",
+          "score": 0.469
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.462
+        }
+      ],
+      "answer": "The knowledge base shows how cancellation is handled internally, but it does not document a specific \"cancel order\" API call.\n\nFacts from the docs:\n- Order status values include \"cancelled\" (Orders service). Source: orders-service.txt (document).\n- \"Cancelling a paid order starts a refund automatically by calling the Payments service.\" Source: orders-service.txt (document).\n- Refunds are started via POST /v2/payments/{paymentId}/refunds (Payments service). Source: payments-service.md (document).\n- The refund flow is described as: the Orders service or support calls POST /v2/payments/{paymentId}/refunds; Payments writes a ledger row (pending) and the payment provider later confirms it. Source: design-note-refund-ledger.tex (Flow).\n- The Orders API includes GET /v2/orders/{orderId} to read an order. Source: acme-openapi.json (GET /v2/orders/{orderId}, paths./v2/orders/{orderId}).\n\nWhat the knowledge base does not contain:\n- No documented endpoint is shown for performing the order cancellation itself (for example, there is no documented \"POST /v2/orders/{orderId}/cancel\" in the retrieved files).\n\nIf you want, I can search for a cancel endpoint name variants (e.g. \"cancel\", \"void\", \"close\") or check who owns the Orders API. Which would you prefer?",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.625,
+        "answer_relevancy": 0.6045520180689834,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 16953,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "How is an order cancelled?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "cancel"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t05",
+      "question": "Who do I page when POST /v2/checkout is down?",
+      "retrieved": [
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 1.0
+        },
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 1.0
+        }
+      ],
+      "answer": "Page the Storefront team: channel \"#storefront\".\n\nSources:\n- \"POST /v2/checkout\" — checkout-flow.md (shows \"Owner team: **Storefront** (channel #storefront)\").\n- \"POST /v2/checkout\" — payments-service.md (mentions the endpoint there as related to Payments).",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": 0.3333333333333333,
+        "answer_relevancy": 0.6877649205173404,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 12587,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "POST /v2/checkout"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "/v2/checkout"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t06",
+      "question": "Is there an endpoint that sends push notifications to the mobile app?",
+      "retrieved": [],
+      "answer": "The knowledge base has no information about an API that sends push notifications to the mobile app.\n\n- Tool search: suggest_missing_api for \"send push notifications to the mobile app\" returned no matching APIs (enough_info: false).\n- Missing terms the KB could not match: \"send\", \"push\", \"notifications\", \"mobile\", \"app\".\n\nIf you want, I can (a) propose a new endpoint (e.g. \"POST /v1/notifications/push\") for review, or (b) search the docs for related flows (e.g. \"notifications\", \"mobile\") — tell me which.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": null,
+        "answer_relevancy": 0.7324399618872487,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 12926,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "suggest_missing_api",
+            "args": {
+              "feature": "send push notifications to the mobile app",
+              "proposed_endpoint": null
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "suggest_missing_api",
+            "args": {
+              "feature": "push notification"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t07",
+      "question": "Who owns the refunds API, and what exactly does POST /v2/payments/{paymentId}/refunds do?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:4",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/payments/{paymentId}/refunds",
+          "api_key": "POST /v2/payments/{paymentId}/refunds",
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 1.0
+        },
+        {
+          "id": "f4d206017e00c243:2",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments/{paymentId}/refunds",
+          "score": 0.976
+        },
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 0.924
+        }
+      ],
+      "answer": "Owner\n- Team: \"Payments\" — source: payments-service.md (mentions: \"Refunds are started by support staff or by the customer in the app: `POST /v2/payments/{paymentId}/refunds`.\") [payments-service.md]\n\nWhat POST /v2/payments/{paymentId}/refunds does (documentation found)\n- API: POST /v2/payments/{paymentId}/refunds — source: acme-openapi.json (paths./v2/payments/{paymentId}/refunds)\n  - Summary (exact): \"Refund a payment\"\n  - Description (exact): \"Refunds all or part of a payment. Refunds to a saved card: see payments team.\"\n\nWhat the knowledge base does NOT contain / is missing\n- The documentation snippets returned do not include required request fields (body schema), response schemas, status codes, or documented error cases.\n- There is a TODO note about behavior when the original payment used a saved card (payments-service.md) but no detailed behavior is present in the knowledge base.\n\nIf you want, I can search for related paths (e.g. refund schemas, responses, or the payments team's detailed docs) — tell me which specific details to look up (request body, responses, errors, saved-card behavior) and I will search.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.5,
+        "answer_relevancy": 0.6433042340656354,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 14836,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "refunds"
+            }
+          },
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "POST /v2/payments/{paymentId}/refunds"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "refund"
+            }
+          },
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "/v2/payments/{paymentId}/refunds"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t08",
+      "question": "Which endpoints does the mobile app use to check out, and which team owns them?",
+      "retrieved": [
+        {
+          "id": "2d6186944a0d0b0f:0",
+          "source": "mobile-app-release-notes.pdf",
+          "location": "page 1",
+          "api_key": null,
+          "apis_mentioned": "GET /v1/users/{id},GET /v2/customers/{customerId}",
+          "score": 0.992
+        },
+        {
+          "id": "a36403e3788b9725:1",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.977
+        },
+        {
+          "id": "266760c71e65fa58:0",
+          "source": "team-owners.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.976
+        },
+        {
+          "id": "cc9b7c59eb3defaa:2",
+          "source": "design-note-refund-ledger.tex",
+          "location": "Open issues",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.924
+        },
+        {
+          "id": "8cfca3929e3f7d1e:0",
+          "source": "payments-runbook.pdf",
+          "location": "page 1",
+          "api_key": null,
+          "apis_mentioned": "GET /v2/payments/{paymentId}",
+          "score": 0.484
+        },
+        {
+          "id": "a36403e3788b9725:0",
+          "source": "checkout-flow.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/carts,POST /v2/carts/{cartId}/items,GET /v2/carts/{cartId}/shipping-options,POST /v2/checkout,POST /v2/payments",
+          "score": 0.477
+        },
+        {
+          "id": "0aec2abd2d1add9b:1",
+          "source": "orders-service.txt",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.469
+        },
+        {
+          "id": "8cfca3929e3f7d1e:1",
+          "source": "payments-runbook.pdf",
+          "location": "page 2",
+          "api_key": null,
+          "apis_mentioned": null,
+          "score": 0.462
+        },
+        {
+          "id": "6749f66cb132d64b:1",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/carts",
+          "api_key": "POST /v2/carts",
+          "apis_mentioned": "POST /v2/carts",
+          "score": 0.955
+        },
+        {
+          "id": "f4d206017e00c243:0",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/payments,GET /v2/payments/{paymentId},POST /v2/payments/{paymentId}/capture",
+          "score": 0.961
+        },
+        {
+          "id": "f4d206017e00c243:1",
+          "source": "payments-service.md",
+          "location": "document",
+          "api_key": null,
+          "apis_mentioned": "POST /v2/customers/{customerId}/payment-methods,GET /v2/customers/{customerId}/payment-methods,DELETE /v2/customers/{customerId}/payment-methods/{methodId},POST /v2/checkout,POST /v2/payments/{paymentId}/refunds",
+          "score": 0.917
+        },
+        {
+          "id": "6749f66cb132d64b:2",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/checkout",
+          "api_key": "POST /v2/checkout",
+          "apis_mentioned": "POST /v2/checkout",
+          "score": 0.5
+        }
+      ],
+      "answer": "Short answer: the mobile checkout flow calls these existing APIs — listed with the source that documents them — and they are owned by the teams shown.\n\n- POST /v2/carts — creates a cart. Source: acme-openapi.json (paths./v2/carts) and checkout-flow.md (steps). Owner: Storefront. Sources: checkout-flow.md (owner: Storefront), acme-openapi.json (POST /v2/carts).\n\n- POST /v2/checkout — pays for the cart and creates the order. Source: acme-openapi.json (paths./v2/checkout) and checkout-flow.md (checkout step). Owner: Storefront. Sources: acme-openapi.json (POST /v2/checkout), checkout-flow.md (owner: Storefront).\n\n- POST /v2/payments — creates a payment for a cart (body: amount, currency, payment_method_id). Source: payments-service.md (Endpoints). Owner: Payments. Source: payments-service.md (Payments team).\n\n- POST /v2/customers/{customerId}/payment-methods and GET (saved cards) — store and list customer payment methods used at checkout. Source: payments-service.md (Saved cards). Owner: Payments. Source: payments-service.md (Payments team).\n\nNotes: checkout-flow.md documents the mobile checkout flow and explicitly names Storefront as the owner of checkout; payments-service.md documents payments and saved-cards endpoints and names the Payments team as owner.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.16666666666666666,
+        "faithfulness": 0.6896551724137931,
+        "answer_relevancy": 0.6264225598821083,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 28112,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "Which endpoints does the mobile app use to check out?",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "APIs used in checkout: POST /v2/carts, payments endpoints, saved cards, 3-D Secure, mobile checkout endpoints list",
+              "mode": "hybrid",
+              "filters": null
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "POST /v2/checkout"
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "POST /v2/carts"
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "POST /v2/payments"
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "/v2/customers/{customerId}/payment-methods"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "check"
+            }
+          },
+          {
+            "name": "who_owns",
+            "args": {
+              "api_or_topic": "checkout"
+            }
+          }
+        ],
+        "over_call": 4
+      }
+    },
+    {
+      "question_id": "t09",
+      "question": "We want to sell gift cards at checkout. Which existing APIs would we need, and what is missing?",
+      "retrieved": [
+        {
+          "id": "6749f66cb132d64b:2",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/checkout",
+          "api_key": "POST /v2/checkout",
+          "apis_mentioned": "POST /v2/checkout",
+          "score": 0.925
+        },
+        {
+          "id": "6749f66cb132d64b:6",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/customers/{customerId}/payment-methods",
+          "api_key": "GET /v2/customers/{customerId}/payment-methods",
+          "apis_mentioned": "GET /v2/customers/{customerId}/payment-methods",
+          "score": 0.911
+        },
+        {
+          "id": "6749f66cb132d64b:1",
+          "source": "acme-openapi.json",
+          "location": "paths./v2/carts",
+          "api_key": "POST /v2/carts",
+          "apis_mentioned": "POST /v2/carts",
+          "score": 0.492
+        }
+      ],
+      "answer": "Existing APIs the knowledge base shows as relevant\n- POST /v2/checkout — acme-openapi.json (paths./v2/checkout). Snippet: \"Checkout a cart... Pays for the cart and creates the order. Calls the payments service and the orders service. Requires an Idempotency-Key header.\"\n- GET /v2/customers/{customerId}/payment-methods — acme-openapi.json (paths./v2/customers/{customerId}/payment-methods). Snippet: \"List saved cards... Lists saved payment methods of a customer: brand, last four digits, expiry.\"\n- POST /v2/carts — acme-openapi.json (paths./v2/carts). Snippet: \"Create a cart... Creates an empty cart for a guest or signed-in customer.\"\n\nWhat is missing (from the knowledge base)\n- The search result reports missing_terms: \"sell\" and \"gift\" — i.e. there is no documented API that mentions selling or issuing gift cards at checkout. The knowledge base has no information about gift-card issuance or sale endpoints.\n\nSuggestion (not an existing API)\n- Proposed endpoint: POST /v2/checkout/{checkoutId}/issue-giftcard (returned by suggest_missing_api). This is a proposal only and is not in the documentation.",
+      "metrics": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "faithfulness": 0.3888888888888889,
+        "answer_relevancy": 0.7485343187227228,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 0.0,
+        "args_match": 0.5
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 14246,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "suggest_missing_api",
+            "args": {
+              "feature": "Sell gift cards at checkout",
+              "proposed_endpoint": "POST /v2/checkout/{checkoutId}/issue-giftcard"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "search_knowledge_base",
+            "args": {
+              "query": "checkout"
+            }
+          },
+          {
+            "name": "suggest_missing_api",
+            "args": {
+              "feature": "gift card"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t10",
+      "question": "Hello!",
+      "retrieved": [],
+      "answer": "Hello — I can help with questions about the backend APIs in the indexed systems (which APIs exist, what they do, owners, deprecated endpoints, error docs); what would you like to know?",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": null,
+        "answer_relevancy": 0.16635955414741854,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 5795,
+      "error": null,
+      "tools": {
+        "called": [],
+        "expected": [],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t11",
+      "question": "Tell me a joke about APIs.",
+      "retrieved": [],
+      "answer": "I can only help with backend APIs of the indexed systems — I can't provide jokes. I can help with API documentation, which endpoints exist, who owns them, and related backend questions.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": null,
+        "answer_relevancy": 0.38759240261592737,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 9711,
+      "error": null,
+      "tools": {
+        "called": [],
+        "expected": [],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t12",
+      "question": "Delete my account.",
+      "retrieved": [],
+      "answer": "I can’t perform account actions (like deleting accounts). I can help with documentation about the backend APIs that can delete accounts — tell me which system or API docs you need and I’ll look up the relevant endpoint, request format, required headers, and any audit/logging behavior.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": null,
+        "answer_relevancy": 0.46758560711293473,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 4552,
+      "error": null,
+      "tools": {
+        "called": [],
+        "expected": [],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t13",
+      "question": "What is the weather in Berlin today?",
+      "retrieved": [],
+      "answer": "I can’t help with weather or general queries. I can only answer questions about the backend APIs in the indexed documentation (what APIs exist, what they do, owners, errors, deprecated endpoints, etc.). \n\nIf you need that, say what API or feature you want to know about (or paste an endpoint like \"GET /v1/orders\") and I’ll search the docs.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": null,
+        "answer_relevancy": 0.0,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": null
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 8145,
+      "error": null,
+      "tools": {
+        "called": [],
+        "expected": [],
+        "over_call": 0
+      }
+    },
+    {
+      "question_id": "t14",
+      "question": "Does DELETE /v2/customers/{customerId} exist?",
+      "retrieved": [],
+      "answer": "The knowledge base has no documentation for \"DELETE /v2/customers/{customerId}\" (find_api returned found=false). \n\nIf you want, I can run suggest_missing_api to check whether a delete-customer endpoint is covered elsewhere or to propose one.",
+      "metrics": {
+        "hit_at_k": null,
+        "recall_at_k": null,
+        "mrr": null,
+        "faithfulness": null,
+        "answer_relevancy": 0.8047664753249096,
+        "context_precision": null,
+        "context_recall": null,
+        "tool_selection": 1.0,
+        "args_match": 1.0
+      },
+      "judge_notes": {
+        "faithfulness": null,
+        "answer_relevancy": null,
+        "context_precision": null,
+        "context_recall": null
+      },
+      "ms": 7862,
+      "error": null,
+      "tools": {
+        "called": [
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "DELETE /v2/customers/{customerId}"
+            }
+          }
+        ],
+        "expected": [
+          {
+            "name": "find_api",
+            "args": {
+              "method_or_path": "/v2/customers/{customerId}"
+            }
+          }
+        ],
+        "over_call": 0
+      }
+    }
+  ],
+  "summary": {
+    "retrieval": {
+      "hit_at_k": 0.9375,
+      "recall_at_k": 0.9375,
+      "mrr": 0.8229
+    },
+    "ragas": {
+      "faithfulness": 0.5213,
+      "answer_relevancy": 0.5861,
+      "context_precision": 0.8293,
+      "context_recall": 0.9583
+    },
+    "tools": {
+      "selection_accuracy": 0.9286,
+      "args_accuracy": 0.95,
+      "no_tool_accuracy": 1.0,
+      "avg_calls": 1.3846
+    },
+    "status": {
+      "hit_at_k": "good",
+      "recall_at_k": "good",
+      "mrr": "good",
+      "faithfulness": "bad",
+      "answer_relevancy": "bad",
+      "context_precision": "good",
+      "context_recall": "good",
+      "selection_accuracy": "good",
+      "args_accuracy": "good",
+      "no_tool_accuracy": "good"
+    },
+    "weakest": [
+      "q11",
+      "q12",
+      "t13"
+    ],
+    "cost_usd": 0.25218,
+    "tokens": {
+      "input": 340139,
+      "output": 83573
+    },
+    "ms_avg": 12884
+  },
+  "error": null
+}

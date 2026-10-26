@@ -1,0 +1,637 @@
+{
+  "name": "suggest",
+  "question": "Which API confirms a checkout with a saved card and a CVC re-check?",
+  "events": [
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 1,
+      "type": "status",
+      "data": {
+        "stage": "retrieving",
+        "label": "Searching API descriptions, repos and docs"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 2,
+      "type": "status",
+      "data": {
+        "stage": "thinking",
+        "label": "No strong match, checking the design brief"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 3,
+      "type": "result",
+      "data": {
+        "id": "r1",
+        "api_key": "GET /customers/{id}/payment-methods",
+        "group": "swagger_postman",
+        "method": "GET",
+        "path": "/customers/{id}/payment-methods",
+        "title": "List saved payment methods",
+        "score": 0.31,
+        "match_reason": "Weak match on 'card': it lists cards but does not confirm a payment.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "last_updated": "2026-08-12",
+        "evidence": [
+          {
+            "kind": "spec",
+            "source": "openapi/shop-api.yaml",
+            "location": "paths./customers/{id}/payment-methods.get",
+            "snippet": "Returns the saved cards of a customer, with brand, last four digits and expiry."
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            }
+          ],
+          "query": [
+            {
+              "name": "type",
+              "type": "string",
+              "required": false,
+              "note": "Filter, for example \"card\""
+            },
+            {
+              "name": "limit",
+              "type": "integer",
+              "required": false,
+              "note": "Default 10"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Saved payment methods",
+            "example": {
+              "data": [
+                {
+                  "id": "pm_88f1",
+                  "brand": "visa",
+                  "last4": "4242",
+                  "exp_month": 9,
+                  "exp_year": 2029
+                }
+              ]
+            }
+          },
+          {
+            "status": 404,
+            "description": "Unknown customer",
+            "example": {
+              "error": "not_found"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
+      "type": "result",
+      "data": {
+        "id": "r2",
+        "api_key": "POST /payments/charge",
+        "group": "git_scrape",
+        "method": "POST",
+        "path": "/payments/charge",
+        "title": "Charge a saved card",
+        "score": 0.27,
+        "match_reason": "Weak match on 'charge': it needs a full card, not a saved one.",
+        "team": "Payments",
+        "status": "active",
+        "platforms": [
+          "web"
+        ],
+        "last_updated": "2026-09-18",
+        "evidence": [
+          {
+            "kind": "code",
+            "source": "services/payments/src/routes/charge.ts",
+            "location": "line 42",
+            "snippet": "router.post('/payments/charge', requireAuth, chargeSavedCard)"
+          }
+        ],
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            },
+            {
+              "name": "Idempotency-Key",
+              "required": true,
+              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
+              "note": "Same key returns the same result for 24 hours"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "session_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "payment_method_id",
+                "type": "string",
+                "required": true,
+                "note": "Saved card"
+              }
+            ],
+            "example": {
+              "session_id": "cs_7710",
+              "payment_method_id": "pm_88f1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
+      "type": "result",
+      "data": {
+        "id": "r3",
+        "api_key": "POST /checkout/saved-card/confirm",
+        "group": "suggested",
+        "method": "POST",
+        "path": "/checkout/saved-card/confirm",
+        "title": "Confirm checkout with a saved card",
+        "score": 0.62,
+        "match_reason": "No existing API confirms an order with a stored card and a CVC re-check.",
+        "status": "active",
+        "platforms": [
+          "web",
+          "mobile"
+        ],
+        "evidence": [
+          {
+            "kind": "chunk",
+            "source": "Checkout redesign brief",
+            "location": "page 2",
+            "snippet": "Returning customers should confirm with a saved card and only re-enter the CVC."
+          }
+        ],
+        "suggestion": {
+          "enough_info": true,
+          "why": "The brief asks for CVC re-entry on saved cards, and no found API accepts a CVC for a stored card.",
+          "near": [
+            "r1",
+            "r2"
+          ]
+        },
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "required": true,
+              "example": "Bearer YOUR_TOKEN",
+              "note": "Customer access token"
+            },
+            {
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            },
+            {
+              "name": "Idempotency-Key",
+              "required": true,
+              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
+              "note": "Same key returns the same result for 24 hours"
+            }
+          ],
+          "body": {
+            "content_type": "application/json",
+            "fields": [
+              {
+                "name": "session_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "payment_method_id",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "cvc",
+                "type": "string",
+                "required": true,
+                "note": "Re-entered by the customer"
+              }
+            ],
+            "example": {
+              "session_id": "cs_7710",
+              "payment_method_id": "pm_88f1",
+              "cvc": "123"
+            }
+          }
+        },
+        "responses": [
+          {
+            "status": 200,
+            "description": "Order confirmed",
+            "example": {
+              "order_id": "ord_3301",
+              "status": "paid"
+            }
+          },
+          {
+            "status": 402,
+            "description": "CVC check failed",
+            "example": {
+              "error": "cvc_check_failed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 6,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 7,
+      "type": "answer",
+      "data": {
+        "kind": "how_to",
+        "headline": "No existing API confirms a saved card with its CVC; a new one is suggested.",
+        "confidence": "weak",
+        "numbered": true,
+        "items": [
+          {
+            "label": "List cards",
+            "api_key": "GET /customers/{id}/payment-methods",
+            "detail": "lets the customer pick a stored card",
+            "missing": false,
+            "result_id": "r1",
+            "status": "active"
+          },
+          {
+            "label": "Confirm with CVC",
+            "api_key": "POST /checkout/saved-card/confirm",
+            "detail": "takes the card id and CVC",
+            "missing": true,
+            "result_id": "r3",
+            "status": "active"
+          },
+          {
+            "label": "Charge",
+            "api_key": "POST /payments/charge",
+            "detail": "charges the confirmed card",
+            "missing": false,
+            "result_id": "r2",
+            "status": "active"
+          }
+        ],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [
+          "CVC check for a stored card"
+        ],
+        "choices": [],
+        "sources": [
+          "swagger_postman",
+          "git_scrape"
+        ],
+        "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 8,
+      "type": "token",
+      "data": {
+        "text": "No existing API "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "token",
+      "data": {
+        "text": "does this. The "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 10,
+      "type": "token",
+      "data": {
+        "text": "closest are GET "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 11,
+      "type": "token",
+      "data": {
+        "text": "/customers/{id}/payment-methods and POST "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 12,
+      "type": "token",
+      "data": {
+        "text": "/payments/charge, but neither "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 13,
+      "type": "token",
+      "data": {
+        "text": "accepts a CVC "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 14,
+      "type": "token",
+      "data": {
+        "text": "for a stored "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 15,
+      "type": "token",
+      "data": {
+        "text": "card. The checkout "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 16,
+      "type": "token",
+      "data": {
+        "text": "brief gives enough "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 17,
+      "type": "token",
+      "data": {
+        "text": "detail to suggest "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 18,
+      "type": "token",
+      "data": {
+        "text": "a new POST "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 19,
+      "type": "token",
+      "data": {
+        "text": "/checkout/saved-card/confirm API."
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 20,
+      "type": "done",
+      "data": {
+        "message_id": "m1",
+        "usage": {
+          "input_tokens": 1840,
+          "output_tokens": 160
+        },
+        "follow_ups": [
+          "What would the request body look like?",
+          "Which team should own the new API?",
+          "Show the closest existing APIs"
+        ],
+        "coverage": [
+          {
+            "source": "Swagger / Postman",
+            "indexed_at": "indexed 2 days ago, 14 specs"
+          },
+          {
+            "source": "Git repositories",
+            "indexed_at": "scraped yesterday, 4 repos"
+          },
+          {
+            "source": "Uploaded docs",
+            "indexed_at": "updated 6 days ago, 23 files"
+          }
+        ]
+      }
+    }
+  ],
+  "focused_reply": [
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 1,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 2,
+      "type": "answer",
+      "data": {
+        "kind": "question",
+        "headline": "The suggested API would take the stored card id and a CVC, then confirm the checkout.",
+        "confidence": "weak",
+        "numbered": false,
+        "items": [],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [],
+        "choices": [],
+        "sources": [],
+        "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 3,
+      "type": "token",
+      "data": {
+        "text": "The suggested API "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
+      "type": "token",
+      "data": {
+        "text": "would sit next "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
+      "type": "token",
+      "data": {
+        "text": "to the payment-method "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 6,
+      "type": "token",
+      "data": {
+        "text": "list and the "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 7,
+      "type": "token",
+      "data": {
+        "text": "charge route. It "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 8,
+      "type": "token",
+      "data": {
+        "text": "would take a "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "token",
+      "data": {
+        "text": "payment_method_id and a "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 10,
+      "type": "token",
+      "data": {
+        "text": "cvc, and return "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 11,
+      "type": "token",
+      "data": {
+        "text": "the order id. "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 12,
+      "type": "token",
+      "data": {
+        "text": "Which team owns "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 13,
+      "type": "token",
+      "data": {
+        "text": "it is a "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 14,
+      "type": "token",
+      "data": {
+        "text": "decision for the "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 15,
+      "type": "token",
+      "data": {
+        "text": "payments team."
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 16,
+      "type": "done",
+      "data": {
+        "message_id": "m2",
+        "usage": {
+          "input_tokens": 1840,
+          "output_tokens": 160
+        }
+      }
+    }
+  ]
+}

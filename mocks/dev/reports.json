@@ -1,0 +1,2064 @@
+{
+  "24h": {
+    "range": "24h",
+    "usage": {
+      "briefing": {
+        "text": "15 questions in the last 24h, about 15.0 a day; cost $0.96.",
+        "log": {
+          "area": "api",
+          "line": 132
+        }
+      },
+      "totals": {
+        "questions": 15,
+        "tokens_in": 51343,
+        "tokens_out": 5810,
+        "cost": 0.96
+      },
+      "points": [
+        {
+          "t": "2026-10-19T09:00:00Z",
+          "label": "09:00",
+          "questions": 2,
+          "tokens_in": 5607,
+          "tokens_out": 853,
+          "cost": 0.118
+        },
+        {
+          "t": "2026-10-19T10:00:00Z",
+          "label": "10:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T11:00:00Z",
+          "label": "11:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T12:00:00Z",
+          "label": "12:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T13:00:00Z",
+          "label": "13:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T14:00:00Z",
+          "label": "14:00",
+          "questions": 1,
+          "tokens_in": 3730,
+          "tokens_out": 420,
+          "cost": 0.07
+        },
+        {
+          "t": "2026-10-19T15:00:00Z",
+          "label": "15:00",
+          "questions": 2,
+          "tokens_in": 6386,
+          "tokens_out": 756,
+          "cost": 0.122
+        },
+        {
+          "t": "2026-10-19T16:00:00Z",
+          "label": "16:00",
+          "questions": 1,
+          "tokens_in": 3684,
+          "tokens_out": 174,
+          "cost": 0.055
+        },
+        {
+          "t": "2026-10-19T17:00:00Z",
+          "label": "17:00",
+          "questions": 3,
+          "tokens_in": 9773,
+          "tokens_out": 1247,
+          "cost": 0.192
+        },
+        {
+          "t": "2026-10-19T18:00:00Z",
+          "label": "18:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T19:00:00Z",
+          "label": "19:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T20:00:00Z",
+          "label": "20:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T21:00:00Z",
+          "label": "21:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T22:00:00Z",
+          "label": "22:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-19T23:00:00Z",
+          "label": "23:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-20T00:00:00Z",
+          "label": "00:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-20T01:00:00Z",
+          "label": "01:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-20T02:00:00Z",
+          "label": "02:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-20T03:00:00Z",
+          "label": "03:00",
+          "questions": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "cost": 0
+        },
+        {
+          "t": "2026-10-20T04:00:00Z",
+          "label": "04:00",
+          "questions": 1,
+          "tokens_in": 2581,
+          "tokens_out": 463,
+          "cost": 0.059
+        },
+        {
+          "t": "2026-10-20T05:00:00Z",
+          "label": "05:00",
+          "questions": 1,
+          "tokens_in": 3588,
+          "tokens_out": 340,
+          "cost": 0.063
+        },
+        {
+          "t": "2026-10-20T06:00:00Z",
+          "label": "06:00",
+          "questions": 1,
+          "tokens_in": 3893,
+          "tokens_out": 456,
+          "cost": 0.074
+        },
+        {
+          "t": "2026-10-20T07:00:00Z",
+          "label": "07:00",
+          "questions": 2,
+          "tokens_in": 8427,
+          "tokens_out": 621,
+          "cost": 0.138
+        },
+        {
+          "t": "2026-10-20T08:00:00Z",
+          "label": "08:00",
+          "questions": 1,
+          "tokens_in": 3674,
+          "tokens_out": 480,
+          "cost": 0.073
+        }
+      ]
+    },
+    "quality": {
+      "briefing": {
+        "text": "80.0% of answers cite a source; hybrid search scored 90% on the test set against 70% for the default profile.",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      "answers_with_source_pct": 80.0,
+      "points": [
+        {
+          "t": "2026-10-19T09:00:00Z",
+          "label": "09:00",
+          "pct": 50.0
+        },
+        {
+          "t": "2026-10-19T10:00:00Z",
+          "label": "10:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T11:00:00Z",
+          "label": "11:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T12:00:00Z",
+          "label": "12:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T13:00:00Z",
+          "label": "13:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T14:00:00Z",
+          "label": "14:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T15:00:00Z",
+          "label": "15:00",
+          "pct": 50.0
+        },
+        {
+          "t": "2026-10-19T16:00:00Z",
+          "label": "16:00",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-19T17:00:00Z",
+          "label": "17:00",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-19T18:00:00Z",
+          "label": "18:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T19:00:00Z",
+          "label": "19:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T20:00:00Z",
+          "label": "20:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T21:00:00Z",
+          "label": "21:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T22:00:00Z",
+          "label": "22:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-19T23:00:00Z",
+          "label": "23:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-20T00:00:00Z",
+          "label": "00:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-20T01:00:00Z",
+          "label": "01:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-20T02:00:00Z",
+          "label": "02:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-20T03:00:00Z",
+          "label": "03:00",
+          "pct": 0.0
+        },
+        {
+          "t": "2026-10-20T04:00:00Z",
+          "label": "04:00",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-20T05:00:00Z",
+          "label": "05:00",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-20T06:00:00Z",
+          "label": "06:00",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-20T07:00:00Z",
+          "label": "07:00",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-20T08:00:00Z",
+          "label": "08:00",
+          "pct": 100.0
+        }
+      ],
+      "test_runs": [
+        {
+          "run_id": "run-01",
+          "ran_at": "2026-10-02T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.5
+        },
+        {
+          "run_id": "run-02",
+          "ran_at": "2026-10-07T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.6
+        },
+        {
+          "run_id": "run-03",
+          "ran_at": "2026-10-12T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.6
+        },
+        {
+          "run_id": "run-04",
+          "ran_at": "2026-10-16T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.7
+        },
+        {
+          "run_id": "run-05",
+          "ran_at": "2026-10-19T13:30:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.7
+        },
+        {
+          "run_id": "run-06",
+          "ran_at": "2026-10-19T15:00:00Z",
+          "profile_id": "hybrid-test",
+          "hit_rate": 0.9
+        }
+      ]
+    },
+    "freshness": {
+      "briefing": {
+        "text": "2 of 6 sources are older than 7 days: Customers API (Swagger), Runbooks & guides.",
+        "module": "ingest",
+        "log": {
+          "area": "ingest",
+          "line": 9
+        }
+      },
+      "sources": [
+        {
+          "source_id": "src-shop",
+          "name": "Shop API (Swagger)",
+          "age_days": 0.8,
+          "stale": false
+        },
+        {
+          "source_id": "src-pay",
+          "name": "Payments (Postman)",
+          "age_days": 3.0,
+          "stale": false
+        },
+        {
+          "source_id": "src-cust",
+          "name": "Customers API (Swagger)",
+          "age_days": 9.1,
+          "stale": true
+        },
+        {
+          "source_id": "src-git",
+          "name": "checkout-service (git)",
+          "age_days": 2.0,
+          "stale": false
+        },
+        {
+          "source_id": "src-run",
+          "name": "Runbooks & guides",
+          "age_days": 11.0,
+          "stale": true
+        },
+        {
+          "source_id": "src-up",
+          "name": "Uploaded files",
+          "age_days": 0.8,
+          "stale": false
+        }
+      ]
+    },
+    "errors": {
+      "briefing": {
+        "text": "7 errors and 8 warnings; most errors come from ingest (3).",
+        "log": {
+          "area": "ingest",
+          "line": 5
+        }
+      },
+      "by_area": [
+        {
+          "area": "ingest",
+          "errors": 3,
+          "warnings": 3
+        },
+        {
+          "area": "retrieval",
+          "errors": 1,
+          "warnings": 3
+        },
+        {
+          "area": "agent",
+          "errors": 2,
+          "warnings": 0
+        },
+        {
+          "area": "api",
+          "errors": 1,
+          "warnings": 1
+        },
+        {
+          "area": "guards",
+          "errors": 0,
+          "warnings": 1
+        }
+      ],
+      "by_code": [
+        {
+          "code": "disk_full",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:05:48.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 117
+          }
+        },
+        {
+          "code": "parse_failed",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:06:26.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 139
+          }
+        },
+        {
+          "code": "pdf_encrypted",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:06:58.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 156
+          }
+        },
+        {
+          "code": "vector_timeout",
+          "area": "retrieval",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:45:45.929Z",
+          "log": {
+            "area": "retrieval",
+            "line": 135
+          }
+        },
+        {
+          "code": "llm_rate_limited",
+          "area": "agent",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:58:24.670Z",
+          "log": {
+            "area": "agent",
+            "line": 154
+          }
+        },
+        {
+          "code": "tool_timeout",
+          "area": "agent",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-20T07:46:22.606Z",
+          "log": {
+            "area": "agent",
+            "line": 182
+          }
+        },
+        {
+          "code": "upstream_502",
+          "area": "api",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:58:24.770Z",
+          "log": {
+            "area": "api",
+            "line": 133
+          }
+        },
+        {
+          "code": "empty_result",
+          "area": "retrieval",
+          "level": "WARN",
+          "count": 3,
+          "last_seen": "2026-10-19T15:38:14.953Z",
+          "log": {
+            "area": "retrieval",
+            "line": 144
+          }
+        },
+        {
+          "code": "stale_source",
+          "area": "ingest",
+          "level": "WARN",
+          "count": 2,
+          "last_seen": "2026-10-20T06:00:03.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 160
+          }
+        },
+        {
+          "code": "bad_request",
+          "area": "api",
+          "level": "WARN",
+          "count": 1,
+          "last_seen": "2026-10-20T07:40:00.015Z",
+          "log": {
+            "area": "api",
+            "line": 157
+          }
+        },
+        {
+          "code": "injection_blocked",
+          "area": "guards",
+          "level": "WARN",
+          "count": 1,
+          "last_seen": "2026-10-20T07:40:00.000Z",
+          "log": {
+            "area": "guards",
+            "line": 161
+          }
+        }
+      ],
+      "fallbacks": {
+        "count": 0,
+        "by_use": [],
+        "last_log": null
+      }
+    },
+    "api_gaps": {
+      "briefing": {
+        "text": "Top missing API: refund with saved card (asked 2 times).",
+        "module": "reports",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      "rows": [
+        {
+          "api": "POST /refunds/saved-card",
+          "title": "Refund with saved card",
+          "exists": false,
+          "asked": 2
+        },
+        {
+          "api": "PATCH /orders/{id}/delivery",
+          "title": "Change delivery date",
+          "exists": false,
+          "asked": 1
+        },
+        {
+          "api": "GET /shipping/rates",
+          "title": "Shipping rates",
+          "exists": true,
+          "asked": 3,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /payments/{id}/refunds",
+          "title": "Refund payment",
+          "exists": true,
+          "asked": 3,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /checkout",
+          "title": "Checkout",
+          "exists": true,
+          "asked": 2,
+          "source": "checkout-service (git)"
+        },
+        {
+          "api": "POST /customers",
+          "title": "Create customer",
+          "exists": true,
+          "asked": 1,
+          "source": "Customers API (Swagger)"
+        },
+        {
+          "api": "GET /products",
+          "title": "List products",
+          "exists": true,
+          "asked": 1,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /orders",
+          "title": "Create order",
+          "exists": true,
+          "asked": 1,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /webhooks/payments",
+          "title": "Payment webhook",
+          "exists": true,
+          "asked": 1,
+          "source": "Payments (Postman)"
+        }
+      ]
+    }
+  },
+  "7d": {
+    "range": "7d",
+    "usage": {
+      "briefing": {
+        "text": "80 questions in the last 7d, about 11.4 a day; cost $4.83.",
+        "log": {
+          "area": "api",
+          "line": 1
+        }
+      },
+      "totals": {
+        "questions": 80,
+        "tokens_in": 266966,
+        "tokens_out": 27059,
+        "cost": 4.83
+      },
+      "points": [
+        {
+          "t": "2026-10-13T09:00:00Z",
+          "label": "Oct 13",
+          "questions": 9,
+          "tokens_in": 29974,
+          "tokens_out": 2524,
+          "cost": 0.511
+        },
+        {
+          "t": "2026-10-14T09:00:00Z",
+          "label": "Oct 14",
+          "questions": 12,
+          "tokens_in": 40144,
+          "tokens_out": 3898,
+          "cost": 0.716
+        },
+        {
+          "t": "2026-10-15T09:00:00Z",
+          "label": "Oct 15",
+          "questions": 14,
+          "tokens_in": 48194,
+          "tokens_out": 4688,
+          "cost": 0.86
+        },
+        {
+          "t": "2026-10-16T09:00:00Z",
+          "label": "Oct 16",
+          "questions": 13,
+          "tokens_in": 42706,
+          "tokens_out": 3997,
+          "cost": 0.752
+        },
+        {
+          "t": "2026-10-17T09:00:00Z",
+          "label": "Oct 17",
+          "questions": 11,
+          "tokens_in": 37278,
+          "tokens_out": 4046,
+          "cost": 0.69
+        },
+        {
+          "t": "2026-10-18T09:00:00Z",
+          "label": "Oct 18",
+          "questions": 6,
+          "tokens_in": 17327,
+          "tokens_out": 2096,
+          "cost": 0.334
+        },
+        {
+          "t": "2026-10-19T09:00:00Z",
+          "label": "Oct 19",
+          "questions": 15,
+          "tokens_in": 51343,
+          "tokens_out": 5810,
+          "cost": 0.965
+        }
+      ]
+    },
+    "quality": {
+      "briefing": {
+        "text": "87.5% of answers cite a source; hybrid search scored 90% on the test set against 70% for the default profile.",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      "answers_with_source_pct": 87.5,
+      "points": [
+        {
+          "t": "2026-10-13T09:00:00Z",
+          "label": "Oct 13",
+          "pct": 88.9
+        },
+        {
+          "t": "2026-10-14T09:00:00Z",
+          "label": "Oct 14",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-15T09:00:00Z",
+          "label": "Oct 15",
+          "pct": 71.4
+        },
+        {
+          "t": "2026-10-16T09:00:00Z",
+          "label": "Oct 16",
+          "pct": 92.3
+        },
+        {
+          "t": "2026-10-17T09:00:00Z",
+          "label": "Oct 17",
+          "pct": 90.9
+        },
+        {
+          "t": "2026-10-18T09:00:00Z",
+          "label": "Oct 18",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-19T09:00:00Z",
+          "label": "Oct 19",
+          "pct": 80.0
+        }
+      ],
+      "test_runs": [
+        {
+          "run_id": "run-01",
+          "ran_at": "2026-10-02T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.5
+        },
+        {
+          "run_id": "run-02",
+          "ran_at": "2026-10-07T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.6
+        },
+        {
+          "run_id": "run-03",
+          "ran_at": "2026-10-12T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.6
+        },
+        {
+          "run_id": "run-04",
+          "ran_at": "2026-10-16T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.7
+        },
+        {
+          "run_id": "run-05",
+          "ran_at": "2026-10-19T13:30:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.7
+        },
+        {
+          "run_id": "run-06",
+          "ran_at": "2026-10-19T15:00:00Z",
+          "profile_id": "hybrid-test",
+          "hit_rate": 0.9
+        }
+      ]
+    },
+    "freshness": {
+      "briefing": {
+        "text": "2 of 6 sources are older than 7 days: Customers API (Swagger), Runbooks & guides.",
+        "module": "ingest",
+        "log": {
+          "area": "ingest",
+          "line": 9
+        }
+      },
+      "sources": [
+        {
+          "source_id": "src-shop",
+          "name": "Shop API (Swagger)",
+          "age_days": 0.8,
+          "stale": false
+        },
+        {
+          "source_id": "src-pay",
+          "name": "Payments (Postman)",
+          "age_days": 3.0,
+          "stale": false
+        },
+        {
+          "source_id": "src-cust",
+          "name": "Customers API (Swagger)",
+          "age_days": 9.1,
+          "stale": true
+        },
+        {
+          "source_id": "src-git",
+          "name": "checkout-service (git)",
+          "age_days": 2.0,
+          "stale": false
+        },
+        {
+          "source_id": "src-run",
+          "name": "Runbooks & guides",
+          "age_days": 11.0,
+          "stale": true
+        },
+        {
+          "source_id": "src-up",
+          "name": "Uploaded files",
+          "age_days": 0.8,
+          "stale": false
+        }
+      ]
+    },
+    "errors": {
+      "briefing": {
+        "text": "11 errors and 27 warnings; most errors come from ingest (4).",
+        "log": {
+          "area": "ingest",
+          "line": 5
+        }
+      },
+      "by_area": [
+        {
+          "area": "ingest",
+          "errors": 4,
+          "warnings": 9
+        },
+        {
+          "area": "retrieval",
+          "errors": 2,
+          "warnings": 10
+        },
+        {
+          "area": "agent",
+          "errors": 3,
+          "warnings": 0
+        },
+        {
+          "area": "api",
+          "errors": 1,
+          "warnings": 4
+        },
+        {
+          "area": "guards",
+          "errors": 1,
+          "warnings": 4
+        }
+      ],
+      "by_code": [
+        {
+          "code": "vector_timeout",
+          "area": "retrieval",
+          "level": "ERROR",
+          "count": 2,
+          "last_seen": "2026-10-19T09:45:45.929Z",
+          "log": {
+            "area": "retrieval",
+            "line": 135
+          }
+        },
+        {
+          "code": "tool_timeout",
+          "area": "agent",
+          "level": "ERROR",
+          "count": 2,
+          "last_seen": "2026-10-20T07:46:22.606Z",
+          "log": {
+            "area": "agent",
+            "line": 182
+          }
+        },
+        {
+          "code": "unsupported_type",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-15T10:42:02.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 5
+          }
+        },
+        {
+          "code": "disk_full",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:05:48.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 117
+          }
+        },
+        {
+          "code": "parse_failed",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:06:26.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 139
+          }
+        },
+        {
+          "code": "pdf_encrypted",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:06:58.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 156
+          }
+        },
+        {
+          "code": "llm_rate_limited",
+          "area": "agent",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:58:24.670Z",
+          "log": {
+            "area": "agent",
+            "line": 154
+          }
+        },
+        {
+          "code": "upstream_502",
+          "area": "api",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:58:24.770Z",
+          "log": {
+            "area": "api",
+            "line": 133
+          }
+        },
+        {
+          "code": "filter_unavailable",
+          "area": "guards",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-16T06:57:00.000Z",
+          "log": {
+            "area": "guards",
+            "line": 70
+          }
+        },
+        {
+          "code": "empty_result",
+          "area": "retrieval",
+          "level": "WARN",
+          "count": 10,
+          "last_seen": "2026-10-19T15:38:14.953Z",
+          "log": {
+            "area": "retrieval",
+            "line": 144
+          }
+        },
+        {
+          "code": "stale_source",
+          "area": "ingest",
+          "level": "WARN",
+          "count": 6,
+          "last_seen": "2026-10-20T06:00:03.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 160
+          }
+        },
+        {
+          "code": "bad_request",
+          "area": "api",
+          "level": "WARN",
+          "count": 4,
+          "last_seen": "2026-10-20T07:40:00.015Z",
+          "log": {
+            "area": "api",
+            "line": 157
+          }
+        },
+        {
+          "code": "injection_blocked",
+          "area": "guards",
+          "level": "WARN",
+          "count": 3,
+          "last_seen": "2026-10-20T07:40:00.000Z",
+          "log": {
+            "area": "guards",
+            "line": 161
+          }
+        },
+        {
+          "code": "skipped_binary",
+          "area": "ingest",
+          "level": "WARN",
+          "count": 1,
+          "last_seen": "2026-10-18T08:06:00.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 56
+          }
+        }
+      ],
+      "fallbacks": {
+        "count": 3,
+        "by_use": [
+          {
+            "use": "chat",
+            "count": 2
+          },
+          {
+            "use": "eval_judge",
+            "count": 1
+          }
+        ],
+        "last_log": {
+          "area": "agent",
+          "line": 42
+        }
+      }
+    },
+    "api_gaps": {
+      "briefing": {
+        "text": "Top missing API: refund with saved card (asked 6 times).",
+        "module": "reports",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      "rows": [
+        {
+          "api": "POST /refunds/saved-card",
+          "title": "Refund with saved card",
+          "exists": false,
+          "asked": 6
+        },
+        {
+          "api": "GET /gift-cards/{code}",
+          "title": "Gift card balance",
+          "exists": false,
+          "asked": 2
+        },
+        {
+          "api": "POST /subscriptions/{id}/pause",
+          "title": "Pause subscription",
+          "exists": false,
+          "asked": 1
+        },
+        {
+          "api": "PATCH /orders/{id}/delivery",
+          "title": "Change delivery date",
+          "exists": false,
+          "asked": 1
+        },
+        {
+          "api": "POST /carts/{id}/items",
+          "title": "Add cart item",
+          "exists": true,
+          "asked": 7,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /payments",
+          "title": "Create payment",
+          "exists": true,
+          "asked": 7,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /payments/{id}/refunds",
+          "title": "Refund payment",
+          "exists": true,
+          "asked": 7,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /orders/{id}/cancel",
+          "title": "Cancel order",
+          "exists": true,
+          "asked": 7,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /checkout",
+          "title": "Checkout",
+          "exists": true,
+          "asked": 6,
+          "source": "checkout-service (git)"
+        },
+        {
+          "api": "POST /webhooks/payments",
+          "title": "Payment webhook",
+          "exists": true,
+          "asked": 6,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "GET /shipping/rates",
+          "title": "Shipping rates",
+          "exists": true,
+          "asked": 6,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "GET /products",
+          "title": "List products",
+          "exists": true,
+          "asked": 5,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "GET /orders/{id}",
+          "title": "Get order",
+          "exists": true,
+          "asked": 5,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /customers/{id}/cards",
+          "title": "Save customer card",
+          "exists": true,
+          "asked": 5,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /orders",
+          "title": "Create order",
+          "exists": true,
+          "asked": 4,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /customers",
+          "title": "Create customer",
+          "exists": true,
+          "asked": 3,
+          "source": "Customers API (Swagger)"
+        },
+        {
+          "api": "GET /customers/{id}/addresses",
+          "title": "List customer addresses",
+          "exists": true,
+          "asked": 2,
+          "source": "Customers API (Swagger)"
+        }
+      ]
+    }
+  },
+  "30d": {
+    "range": "30d",
+    "usage": {
+      "briefing": {
+        "text": "272 questions in the last 30d, about 9.1 a day; cost $16.75.",
+        "log": {
+          "area": "api",
+          "line": 1
+        }
+      },
+      "totals": {
+        "questions": 272,
+        "tokens_in": 941164,
+        "tokens_out": 90920,
+        "cost": 16.75
+      },
+      "points": [
+        {
+          "t": "2026-09-20T09:00:00Z",
+          "label": "Sep 20",
+          "questions": 10,
+          "tokens_in": 33069,
+          "tokens_out": 3082,
+          "cost": 0.582
+        },
+        {
+          "t": "2026-09-21T09:00:00Z",
+          "label": "Sep 21",
+          "questions": 11,
+          "tokens_in": 36343,
+          "tokens_out": 4014,
+          "cost": 0.677
+        },
+        {
+          "t": "2026-09-22T09:00:00Z",
+          "label": "Sep 22",
+          "questions": 10,
+          "tokens_in": 34548,
+          "tokens_out": 2990,
+          "cost": 0.594
+        },
+        {
+          "t": "2026-09-23T09:00:00Z",
+          "label": "Sep 23",
+          "questions": 10,
+          "tokens_in": 33993,
+          "tokens_out": 3255,
+          "cost": 0.603
+        },
+        {
+          "t": "2026-09-24T09:00:00Z",
+          "label": "Sep 24",
+          "questions": 11,
+          "tokens_in": 35268,
+          "tokens_out": 3791,
+          "cost": 0.651
+        },
+        {
+          "t": "2026-09-25T09:00:00Z",
+          "label": "Sep 25",
+          "questions": 12,
+          "tokens_in": 43385,
+          "tokens_out": 4112,
+          "cost": 0.767
+        },
+        {
+          "t": "2026-09-26T09:00:00Z",
+          "label": "Sep 26",
+          "questions": 6,
+          "tokens_in": 20520,
+          "tokens_out": 1594,
+          "cost": 0.342
+        },
+        {
+          "t": "2026-09-27T09:00:00Z",
+          "label": "Sep 27",
+          "questions": 5,
+          "tokens_in": 19108,
+          "tokens_out": 1657,
+          "cost": 0.329
+        },
+        {
+          "t": "2026-09-28T09:00:00Z",
+          "label": "Sep 28",
+          "questions": 11,
+          "tokens_in": 39966,
+          "tokens_out": 3204,
+          "cost": 0.672
+        },
+        {
+          "t": "2026-09-29T09:00:00Z",
+          "label": "Sep 29",
+          "questions": 10,
+          "tokens_in": 36848,
+          "tokens_out": 3655,
+          "cost": 0.661
+        },
+        {
+          "t": "2026-09-30T09:00:00Z",
+          "label": "Sep 30",
+          "questions": 13,
+          "tokens_in": 46064,
+          "tokens_out": 4232,
+          "cost": 0.807
+        },
+        {
+          "t": "2026-10-01T09:00:00Z",
+          "label": "Oct 1",
+          "questions": 12,
+          "tokens_in": 41988,
+          "tokens_out": 4167,
+          "cost": 0.754
+        },
+        {
+          "t": "2026-10-02T09:00:00Z",
+          "label": "Oct 2",
+          "questions": 5,
+          "tokens_in": 18670,
+          "tokens_out": 1691,
+          "cost": 0.326
+        },
+        {
+          "t": "2026-10-03T09:00:00Z",
+          "label": "Oct 3",
+          "questions": 4,
+          "tokens_in": 13334,
+          "tokens_out": 1370,
+          "cost": 0.242
+        },
+        {
+          "t": "2026-10-04T09:00:00Z",
+          "label": "Oct 4",
+          "questions": 10,
+          "tokens_in": 36359,
+          "tokens_out": 3598,
+          "cost": 0.652
+        },
+        {
+          "t": "2026-10-05T09:00:00Z",
+          "label": "Oct 5",
+          "questions": 7,
+          "tokens_in": 23483,
+          "tokens_out": 2506,
+          "cost": 0.432
+        },
+        {
+          "t": "2026-10-06T09:00:00Z",
+          "label": "Oct 6",
+          "questions": 5,
+          "tokens_in": 18800,
+          "tokens_out": 1865,
+          "cost": 0.337
+        },
+        {
+          "t": "2026-10-07T09:00:00Z",
+          "label": "Oct 7",
+          "questions": 8,
+          "tokens_in": 29187,
+          "tokens_out": 2307,
+          "cost": 0.489
+        },
+        {
+          "t": "2026-10-08T09:00:00Z",
+          "label": "Oct 8",
+          "questions": 11,
+          "tokens_in": 42927,
+          "tokens_out": 3847,
+          "cost": 0.746
+        },
+        {
+          "t": "2026-10-09T09:00:00Z",
+          "label": "Oct 9",
+          "questions": 9,
+          "tokens_in": 28997,
+          "tokens_out": 2889,
+          "cost": 0.521
+        },
+        {
+          "t": "2026-10-10T09:00:00Z",
+          "label": "Oct 10",
+          "questions": 7,
+          "tokens_in": 24195,
+          "tokens_out": 2510,
+          "cost": 0.441
+        },
+        {
+          "t": "2026-10-11T09:00:00Z",
+          "label": "Oct 11",
+          "questions": 3,
+          "tokens_in": 9360,
+          "tokens_out": 1063,
+          "cost": 0.176
+        },
+        {
+          "t": "2026-10-12T09:00:00Z",
+          "label": "Oct 12",
+          "questions": 2,
+          "tokens_in": 7786,
+          "tokens_out": 462,
+          "cost": 0.121
+        },
+        {
+          "t": "2026-10-13T09:00:00Z",
+          "label": "Oct 13",
+          "questions": 9,
+          "tokens_in": 29974,
+          "tokens_out": 2524,
+          "cost": 0.511
+        },
+        {
+          "t": "2026-10-14T09:00:00Z",
+          "label": "Oct 14",
+          "questions": 12,
+          "tokens_in": 40144,
+          "tokens_out": 3898,
+          "cost": 0.716
+        },
+        {
+          "t": "2026-10-15T09:00:00Z",
+          "label": "Oct 15",
+          "questions": 14,
+          "tokens_in": 48194,
+          "tokens_out": 4688,
+          "cost": 0.86
+        },
+        {
+          "t": "2026-10-16T09:00:00Z",
+          "label": "Oct 16",
+          "questions": 13,
+          "tokens_in": 42706,
+          "tokens_out": 3997,
+          "cost": 0.752
+        },
+        {
+          "t": "2026-10-17T09:00:00Z",
+          "label": "Oct 17",
+          "questions": 11,
+          "tokens_in": 37278,
+          "tokens_out": 4046,
+          "cost": 0.69
+        },
+        {
+          "t": "2026-10-18T09:00:00Z",
+          "label": "Oct 18",
+          "questions": 6,
+          "tokens_in": 17327,
+          "tokens_out": 2096,
+          "cost": 0.334
+        },
+        {
+          "t": "2026-10-19T09:00:00Z",
+          "label": "Oct 19",
+          "questions": 15,
+          "tokens_in": 51343,
+          "tokens_out": 5810,
+          "cost": 0.965
+        }
+      ]
+    },
+    "quality": {
+      "briefing": {
+        "text": "91.5% of answers cite a source; hybrid search scored 90% on the test set against 70% for the default profile.",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      "answers_with_source_pct": 91.5,
+      "points": [
+        {
+          "t": "2026-09-20T09:00:00Z",
+          "label": "Sep 20",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-09-21T09:00:00Z",
+          "label": "Sep 21",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-09-22T09:00:00Z",
+          "label": "Sep 22",
+          "pct": 80.0
+        },
+        {
+          "t": "2026-09-23T09:00:00Z",
+          "label": "Sep 23",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-09-24T09:00:00Z",
+          "label": "Sep 24",
+          "pct": 90.9
+        },
+        {
+          "t": "2026-09-25T09:00:00Z",
+          "label": "Sep 25",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-09-26T09:00:00Z",
+          "label": "Sep 26",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-09-27T09:00:00Z",
+          "label": "Sep 27",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-09-28T09:00:00Z",
+          "label": "Sep 28",
+          "pct": 72.7
+        },
+        {
+          "t": "2026-09-29T09:00:00Z",
+          "label": "Sep 29",
+          "pct": 90.0
+        },
+        {
+          "t": "2026-09-30T09:00:00Z",
+          "label": "Sep 30",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-01T09:00:00Z",
+          "label": "Oct 1",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-02T09:00:00Z",
+          "label": "Oct 2",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-03T09:00:00Z",
+          "label": "Oct 3",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-04T09:00:00Z",
+          "label": "Oct 4",
+          "pct": 80.0
+        },
+        {
+          "t": "2026-10-05T09:00:00Z",
+          "label": "Oct 5",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-06T09:00:00Z",
+          "label": "Oct 6",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-07T09:00:00Z",
+          "label": "Oct 7",
+          "pct": 75.0
+        },
+        {
+          "t": "2026-10-08T09:00:00Z",
+          "label": "Oct 8",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-09T09:00:00Z",
+          "label": "Oct 9",
+          "pct": 77.8
+        },
+        {
+          "t": "2026-10-10T09:00:00Z",
+          "label": "Oct 10",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-11T09:00:00Z",
+          "label": "Oct 11",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-12T09:00:00Z",
+          "label": "Oct 12",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-13T09:00:00Z",
+          "label": "Oct 13",
+          "pct": 88.9
+        },
+        {
+          "t": "2026-10-14T09:00:00Z",
+          "label": "Oct 14",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-15T09:00:00Z",
+          "label": "Oct 15",
+          "pct": 71.4
+        },
+        {
+          "t": "2026-10-16T09:00:00Z",
+          "label": "Oct 16",
+          "pct": 92.3
+        },
+        {
+          "t": "2026-10-17T09:00:00Z",
+          "label": "Oct 17",
+          "pct": 90.9
+        },
+        {
+          "t": "2026-10-18T09:00:00Z",
+          "label": "Oct 18",
+          "pct": 100.0
+        },
+        {
+          "t": "2026-10-19T09:00:00Z",
+          "label": "Oct 19",
+          "pct": 80.0
+        }
+      ],
+      "test_runs": [
+        {
+          "run_id": "run-01",
+          "ran_at": "2026-10-02T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.5
+        },
+        {
+          "run_id": "run-02",
+          "ran_at": "2026-10-07T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.6
+        },
+        {
+          "run_id": "run-03",
+          "ran_at": "2026-10-12T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.6
+        },
+        {
+          "run_id": "run-04",
+          "ran_at": "2026-10-16T09:00:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.7
+        },
+        {
+          "run_id": "run-05",
+          "ran_at": "2026-10-19T13:30:00Z",
+          "profile_id": "default",
+          "hit_rate": 0.7
+        },
+        {
+          "run_id": "run-06",
+          "ran_at": "2026-10-19T15:00:00Z",
+          "profile_id": "hybrid-test",
+          "hit_rate": 0.9
+        }
+      ]
+    },
+    "freshness": {
+      "briefing": {
+        "text": "2 of 6 sources are older than 7 days: Customers API (Swagger), Runbooks & guides.",
+        "module": "ingest",
+        "log": {
+          "area": "ingest",
+          "line": 9
+        }
+      },
+      "sources": [
+        {
+          "source_id": "src-shop",
+          "name": "Shop API (Swagger)",
+          "age_days": 0.8,
+          "stale": false
+        },
+        {
+          "source_id": "src-pay",
+          "name": "Payments (Postman)",
+          "age_days": 3.0,
+          "stale": false
+        },
+        {
+          "source_id": "src-cust",
+          "name": "Customers API (Swagger)",
+          "age_days": 9.1,
+          "stale": true
+        },
+        {
+          "source_id": "src-git",
+          "name": "checkout-service (git)",
+          "age_days": 2.0,
+          "stale": false
+        },
+        {
+          "source_id": "src-run",
+          "name": "Runbooks & guides",
+          "age_days": 11.0,
+          "stale": true
+        },
+        {
+          "source_id": "src-up",
+          "name": "Uploaded files",
+          "age_days": 0.8,
+          "stale": false
+        }
+      ]
+    },
+    "errors": {
+      "briefing": {
+        "text": "11 errors and 27 warnings; most errors come from ingest (4). The raw logs keep the last 7 days; older entries are not in the demo.",
+        "log": {
+          "area": "ingest",
+          "line": 5
+        }
+      },
+      "by_area": [
+        {
+          "area": "ingest",
+          "errors": 4,
+          "warnings": 9
+        },
+        {
+          "area": "retrieval",
+          "errors": 2,
+          "warnings": 10
+        },
+        {
+          "area": "agent",
+          "errors": 3,
+          "warnings": 0
+        },
+        {
+          "area": "api",
+          "errors": 1,
+          "warnings": 4
+        },
+        {
+          "area": "guards",
+          "errors": 1,
+          "warnings": 4
+        }
+      ],
+      "by_code": [
+        {
+          "code": "vector_timeout",
+          "area": "retrieval",
+          "level": "ERROR",
+          "count": 2,
+          "last_seen": "2026-10-19T09:45:45.929Z",
+          "log": {
+            "area": "retrieval",
+            "line": 135
+          }
+        },
+        {
+          "code": "tool_timeout",
+          "area": "agent",
+          "level": "ERROR",
+          "count": 2,
+          "last_seen": "2026-10-20T07:46:22.606Z",
+          "log": {
+            "area": "agent",
+            "line": 182
+          }
+        },
+        {
+          "code": "unsupported_type",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-15T10:42:02.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 5
+          }
+        },
+        {
+          "code": "disk_full",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:05:48.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 117
+          }
+        },
+        {
+          "code": "parse_failed",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:06:26.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 139
+          }
+        },
+        {
+          "code": "pdf_encrypted",
+          "area": "ingest",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T14:06:58.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 156
+          }
+        },
+        {
+          "code": "llm_rate_limited",
+          "area": "agent",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:58:24.670Z",
+          "log": {
+            "area": "agent",
+            "line": 154
+          }
+        },
+        {
+          "code": "upstream_502",
+          "area": "api",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-19T09:58:24.770Z",
+          "log": {
+            "area": "api",
+            "line": 133
+          }
+        },
+        {
+          "code": "filter_unavailable",
+          "area": "guards",
+          "level": "ERROR",
+          "count": 1,
+          "last_seen": "2026-10-16T06:57:00.000Z",
+          "log": {
+            "area": "guards",
+            "line": 70
+          }
+        },
+        {
+          "code": "empty_result",
+          "area": "retrieval",
+          "level": "WARN",
+          "count": 10,
+          "last_seen": "2026-10-19T15:38:14.953Z",
+          "log": {
+            "area": "retrieval",
+            "line": 144
+          }
+        },
+        {
+          "code": "stale_source",
+          "area": "ingest",
+          "level": "WARN",
+          "count": 6,
+          "last_seen": "2026-10-20T06:00:03.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 160
+          }
+        },
+        {
+          "code": "bad_request",
+          "area": "api",
+          "level": "WARN",
+          "count": 4,
+          "last_seen": "2026-10-20T07:40:00.015Z",
+          "log": {
+            "area": "api",
+            "line": 157
+          }
+        },
+        {
+          "code": "injection_blocked",
+          "area": "guards",
+          "level": "WARN",
+          "count": 3,
+          "last_seen": "2026-10-20T07:40:00.000Z",
+          "log": {
+            "area": "guards",
+            "line": 161
+          }
+        },
+        {
+          "code": "skipped_binary",
+          "area": "ingest",
+          "level": "WARN",
+          "count": 1,
+          "last_seen": "2026-10-18T08:06:00.000Z",
+          "log": {
+            "area": "ingest",
+            "line": 56
+          }
+        }
+      ],
+      "fallbacks": {
+        "count": 3,
+        "by_use": [
+          {
+            "use": "chat",
+            "count": 2
+          },
+          {
+            "use": "eval_judge",
+            "count": 1
+          }
+        ],
+        "last_log": {
+          "area": "agent",
+          "line": 42
+        }
+      }
+    },
+    "api_gaps": {
+      "briefing": {
+        "text": "Top missing API: refund with saved card (asked 10 times).",
+        "module": "reports",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      "rows": [
+        {
+          "api": "POST /refunds/saved-card",
+          "title": "Refund with saved card",
+          "exists": false,
+          "asked": 10
+        },
+        {
+          "api": "PATCH /orders/{id}/delivery",
+          "title": "Change delivery date",
+          "exists": false,
+          "asked": 5
+        },
+        {
+          "api": "GET /orders/export",
+          "title": "Bulk order export",
+          "exists": false,
+          "asked": 4
+        },
+        {
+          "api": "GET /gift-cards/{code}",
+          "title": "Gift card balance",
+          "exists": false,
+          "asked": 3
+        },
+        {
+          "api": "POST /subscriptions/{id}/pause",
+          "title": "Pause subscription",
+          "exists": false,
+          "asked": 1
+        },
+        {
+          "api": "POST /carts/{id}/items",
+          "title": "Add cart item",
+          "exists": true,
+          "asked": 27,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /checkout",
+          "title": "Checkout",
+          "exists": true,
+          "asked": 24,
+          "source": "checkout-service (git)"
+        },
+        {
+          "api": "POST /payments/{id}/refunds",
+          "title": "Refund payment",
+          "exists": true,
+          "asked": 23,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /customers/{id}/cards",
+          "title": "Save customer card",
+          "exists": true,
+          "asked": 23,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /payments",
+          "title": "Create payment",
+          "exists": true,
+          "asked": 22,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "POST /orders/{id}/cancel",
+          "title": "Cancel order",
+          "exists": true,
+          "asked": 22,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "GET /shipping/rates",
+          "title": "Shipping rates",
+          "exists": true,
+          "asked": 20,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "POST /customers",
+          "title": "Create customer",
+          "exists": true,
+          "asked": 19,
+          "source": "Customers API (Swagger)"
+        },
+        {
+          "api": "POST /webhooks/payments",
+          "title": "Payment webhook",
+          "exists": true,
+          "asked": 18,
+          "source": "Payments (Postman)"
+        },
+        {
+          "api": "GET /customers/{id}/addresses",
+          "title": "List customer addresses",
+          "exists": true,
+          "asked": 14,
+          "source": "Customers API (Swagger)"
+        },
+        {
+          "api": "POST /orders",
+          "title": "Create order",
+          "exists": true,
+          "asked": 13,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "GET /products",
+          "title": "List products",
+          "exists": true,
+          "asked": 12,
+          "source": "Shop API (Swagger)"
+        },
+        {
+          "api": "GET /orders/{id}",
+          "title": "Get order",
+          "exists": true,
+          "asked": 12,
+          "source": "Shop API (Swagger)"
+        }
+      ]
+    }
+  }
+}

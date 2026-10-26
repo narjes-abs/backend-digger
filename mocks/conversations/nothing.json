@@ -1,0 +1,351 @@
+{
+  "name": "nothing",
+  "question": "Which API sends a push notification when a gift card is redeemed?",
+  "events": [
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 1,
+      "type": "status",
+      "data": {
+        "stage": "retrieving",
+        "label": "Searching API descriptions, repos and docs"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 2,
+      "type": "status",
+      "data": {
+        "stage": "thinking",
+        "label": "Nothing relevant so far"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 3,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
+      "type": "answer",
+      "data": {
+        "kind": "no_answer",
+        "headline": "I found no API about gift card notifications in the indexed sources.",
+        "confidence": "strong",
+        "numbered": false,
+        "items": [],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [
+          "gift card redeem notification"
+        ],
+        "choices": [],
+        "sources": [],
+        "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
+      "type": "token",
+      "data": {
+        "text": "I could not "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 6,
+      "type": "token",
+      "data": {
+        "text": "find any API "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 7,
+      "type": "token",
+      "data": {
+        "text": "about gift cards "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 8,
+      "type": "token",
+      "data": {
+        "text": "in the indexed "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "token",
+      "data": {
+        "text": "sources. There is "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 10,
+      "type": "token",
+      "data": {
+        "text": "no gift card "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 11,
+      "type": "token",
+      "data": {
+        "text": "feature in the "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 12,
+      "type": "token",
+      "data": {
+        "text": "Swagger files, the "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 13,
+      "type": "token",
+      "data": {
+        "text": "repositories or the "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 14,
+      "type": "token",
+      "data": {
+        "text": "uploaded docs. If "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 15,
+      "type": "token",
+      "data": {
+        "text": "the feature exists, "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 16,
+      "type": "token",
+      "data": {
+        "text": "its source may "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 17,
+      "type": "token",
+      "data": {
+        "text": "not be indexed "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 18,
+      "type": "token",
+      "data": {
+        "text": "yet, so ask "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 19,
+      "type": "token",
+      "data": {
+        "text": "the owning team "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 20,
+      "type": "token",
+      "data": {
+        "text": "to add it."
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 21,
+      "type": "done",
+      "data": {
+        "message_id": "m1",
+        "usage": {
+          "input_tokens": 1840,
+          "output_tokens": 160
+        },
+        "follow_ups": [
+          "Which notification APIs exist?",
+          "Which sources are indexed?",
+          "Ask about checkout with a saved card"
+        ],
+        "coverage": [
+          {
+            "source": "Swagger / Postman",
+            "indexed_at": "indexed 2 days ago, 14 specs"
+          },
+          {
+            "source": "Git repositories",
+            "indexed_at": "scraped yesterday, 4 repos"
+          },
+          {
+            "source": "Uploaded docs",
+            "indexed_at": "updated 6 days ago, 23 files"
+          }
+        ]
+      }
+    }
+  ],
+  "focused_reply": [
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 1,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 2,
+      "type": "answer",
+      "data": {
+        "kind": "question",
+        "headline": "Nothing in the indexed sources covers that, so I cannot say more.",
+        "confidence": "strong",
+        "numbered": false,
+        "items": [],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [
+          "gift card redeem notification"
+        ],
+        "choices": [],
+        "sources": [],
+        "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 3,
+      "type": "token",
+      "data": {
+        "text": "There is nothing "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
+      "type": "token",
+      "data": {
+        "text": "selected to talk "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
+      "type": "token",
+      "data": {
+        "text": "about because no "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 6,
+      "type": "token",
+      "data": {
+        "text": "result was found. "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 7,
+      "type": "token",
+      "data": {
+        "text": "Try asking about "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 8,
+      "type": "token",
+      "data": {
+        "text": "a feature that "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "token",
+      "data": {
+        "text": "is in the "
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 10,
+      "type": "token",
+      "data": {
+        "text": "indexed sources."
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 11,
+      "type": "done",
+      "data": {
+        "message_id": "m2",
+        "usage": {
+          "input_tokens": 1840,
+          "output_tokens": 160
+        }
+      }
+    }
+  ]
+}

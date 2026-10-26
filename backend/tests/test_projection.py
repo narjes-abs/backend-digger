@@ -1,0 +1,116 @@
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.documents import Document
+from langchain_core.embeddings import DeterministicFakeEmbedding
+
+from core.retrieval.projection import (
+    build_projection,
+    duplicate_pairs,
+    fit_pca,
+    get_projector,
+)
+from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
+
+
+def _blobs():
+    rng = np.random.default_rng(0)
+    a = rng.normal(size=(1, 8)) * 5
+    b = rng.normal(size=(1, 8)) * 5
+    return np.vstack([a + rng.normal(size=(6, 8)) * 0.1, b + rng.normal(size=(6, 8)) * 0.1])
+
+
+def test_pca_shapes_scale_and_variance():
+    fit = fit_pca(_blobs())
+    assert fit["xy"].shape == (12, 2)
+    assert np.abs(fit["xy"]).max() == pytest.approx(1.0)
+    assert 0.0 < fit["explained"] <= 1.0
+    assert fit["xy"][:6, 0].mean() * fit["xy"][6:, 0].mean() < 0  # two clusters sit on opposite sides of axis 1
+
+
+def test_pca_degenerate_inputs():
+    one = fit_pca(np.array([[1.0, 2.0, 3.0]]))
+    assert one["xy"].tolist() == [[0.0, 0.0]] and one["explained"] == 0.0
+    same = fit_pca(np.ones((3, 4)))
+    assert np.isfinite(same["xy"]).all()
+
+
+def test_duplicate_pairs():
+    v = np.array([[1.0, 0, 0], [0.999, 0.01, 0], [0, 1.0, 0], [0, 0.0, 1.0]])
+    pairs = duplicate_pairs(v)
+    assert [(i, j) for i, j, _ in pairs] == [(0, 1)]
+    assert pairs[0][2] >= 0.97
+    assert duplicate_pairs(v[:1]) == []
+
+
+def test_place_query_matches_fitted_point():
+    vecs = _blobs()
+    proj = build_projection([f"c{i}" for i in range(12)], vecs, ["t"] * 12, [{"source": "s"}] * 12)
+    x, y = proj.place(vecs[3])
+    assert (x, y) == pytest.approx((proj.points[3]["x"], proj.points[3]["y"]), abs=1e-4)
+
+
+def test_points_have_fields_and_short_snippet():
+    proj = build_projection(["a", "b"], np.array([[1.0, 0], [0, 1.0]]), ["x" * 500, "hi"],
+                            [{"source": "s.json", "team": "orders", "indexed_at": "2026-01-01T00:00:00Z"}, {}])
+    p = proj.points[0]
+    assert len(p["snippet"]) <= 160 and p["team"] == "orders" and p["status"] is None
+    assert proj.points[1]["source"] is None
+
+
+def test_projector_caches_until_the_index_changes(tmp_data_dir):
+    store = ChromaVectorStore(DeterministicFakeEmbedding(size=16), tmp_data_dir / "c", "tmp_vecs")
+    docs = [Document(page_content=f"chunk {i}", metadata={"source": "a", "indexed_at": "2026-01-01"}) for i in range(4)]
+    store.upsert_documents(docs, [f"id{i}" for i in range(4)])
+    pr = get_projector(store)
+    first = pr.get()
+    assert pr.get() is first
+    store.upsert_documents([Document(page_content="new", metadata={"source": "a", "indexed_at": "2026-02-01"})], ["id9"])
+    second = pr.get()
+    assert second is not first and len(second.ids) == 5
+    x, y = pr.project_query("hello")
+    assert -5 < x < 5 and -5 < y < 5
+
+
+def test_empty_store(tmp_data_dir):
+    store = ChromaVectorStore(DeterministicFakeEmbedding(size=16), tmp_data_dir / "c", "tmp_vecs")
+    pr = get_projector(store)
+    assert pr.get().public() == {"points": [], "duplicates": [], "explained": 0.0}
+    with pytest.raises(ValueError):
+        pr.project_query("x")
+
+
+@pytest.fixture
+def client(tmp_data_dir, monkeypatch):
+    db = tmp_data_dir / "db"
+    monkeypatch.setenv("RETRIEVAL_FAKE", "1")
+    monkeypatch.setenv("MIN_SIMILARITY", "0")
+    monkeypatch.setenv("DATA_DIR", str(tmp_data_dir))
+    monkeypatch.setenv("DB_DIR", str(db))
+    vec = ChromaVectorStore(DeterministicFakeEmbedding(size=256), db / "chroma", "chunks_fake")
+    kw = SQLiteKeywordStore(db / "keywords_fake.sqlite")
+    for i, text in enumerate(["POST /v2/checkout pay", "GET /v2/cart items", "error E-4012 card declined"]):
+        meta = {"source": f"s{i}.json", "team": "orders", "type": "json", "indexed_at": "2026-01-01T00:00:00Z"}
+        vec.upsert_documents([Document(page_content=text, metadata=meta)], [f"s{i}:0"])
+        kw.upsert([f"s{i}:0"], [text], [meta])
+    kw.close()
+    SQLiteRecordStore(db / "records_fake.sqlite").close()
+    from api.app import create_app
+
+    with TestClient(create_app(), raise_server_exceptions=False) as c:
+        yield c
+
+
+def test_api_map_query_chunk(client):
+    m = client.get("/vectors/map").json()
+    assert len(m["points"]) == 3 and set(m) == {"points", "duplicates", "explained"}
+    assert {"id", "x", "y", "source", "type", "team", "status", "api_key", "indexed_at", "snippet"} <= set(m["points"][0])
+    r = client.post("/vectors/query", json={"query": "POST /v2/checkout", "mode": "semantic", "k": 2})
+    assert r.status_code == 200, r.text
+    q = r.json()
+    assert q["mode"] == "semantic" and len(q["top"]) == 2 and isinstance(q["x"], float)
+    assert client.post("/vectors/query", json={"query": "POST /v2/checkout"}).json()["mode"] == "hybrid"
+    c = client.get("/vectors/chunk", params={"id": "s0:0"}).json()
+    assert c["text"].startswith("POST") and c["metadata"]["team"] == "orders"
+    assert client.get("/vectors/chunk", params={"id": "nope"}).status_code == 404
+    assert client.post("/vectors/query", json={"query": ""}).status_code == 422

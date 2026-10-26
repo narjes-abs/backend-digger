@@ -1,0 +1,33 @@
+{
+  "run_files": [
+    {
+      "name": "returns-api.json",
+      "kind": "json",
+      "size_kb": 84,
+      "chunks": 38
+    },
+    {
+      "name": "checkout-notes.txt",
+      "kind": "text",
+      "size_kb": 12,
+      "chunks": 9
+    },
+    {
+      "name": "refund-flows.tex",
+      "kind": "latex",
+      "size_kb": 41,
+      "chunks": 22
+    },
+    {
+      "name": "partner-catalog.json",
+      "kind": "json",
+      "size_kb": 212,
+      "chunks": 71,
+      "fail": {
+        "stage": "saving",
+        "code": "disk_full",
+        "message": "Disk full while writing the document record"
+      }
+    }
+  ]
+}

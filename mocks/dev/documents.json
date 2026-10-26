@@ -1,0 +1,293 @@
+[
+  {
+    "id": "doc-001",
+    "name": "orders.json",
+    "source_id": "src-shop",
+    "chunks": 34,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:47:00Z"
+  },
+  {
+    "id": "doc-002",
+    "name": "order-items.json",
+    "source_id": "src-shop",
+    "chunks": 64,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:52:00Z"
+  },
+  {
+    "id": "doc-003",
+    "name": "carts.json",
+    "source_id": "src-shop",
+    "chunks": 63,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:50:00Z"
+  },
+  {
+    "id": "doc-004",
+    "name": "checkout.json",
+    "source_id": "src-shop",
+    "chunks": 30,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:43:00Z"
+  },
+  {
+    "id": "doc-005",
+    "name": "products.json",
+    "source_id": "src-shop",
+    "chunks": 0,
+    "status": "failed",
+    "updated_at": "2026-10-19T13:48:00Z",
+    "error": "disk_full: Disk full while writing the document record"
+  },
+  {
+    "id": "doc-006",
+    "name": "categories.json",
+    "source_id": "src-shop",
+    "chunks": 57,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:53:00Z"
+  },
+  {
+    "id": "doc-007",
+    "name": "shipping.json",
+    "source_id": "src-shop",
+    "chunks": 25,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:50:00Z"
+  },
+  {
+    "id": "doc-008",
+    "name": "discounts.json",
+    "source_id": "src-shop",
+    "chunks": 16,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:46:00Z"
+  },
+  {
+    "id": "doc-009",
+    "name": "inventory.json",
+    "source_id": "src-shop",
+    "chunks": 44,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:43:00Z"
+  },
+  {
+    "id": "doc-010",
+    "name": "orders-v1-legacy.json",
+    "source_id": "src-shop",
+    "chunks": 0,
+    "status": "failed",
+    "updated_at": "2026-10-19T13:41:00Z",
+    "error": "parse_failed: Invalid JSON at line 212: unexpected token"
+  },
+  {
+    "id": "doc-011",
+    "name": "returns.json",
+    "source_id": "src-shop",
+    "chunks": 16,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:56:00Z"
+  },
+  {
+    "id": "doc-012",
+    "name": "webhooks.json",
+    "source_id": "src-shop",
+    "chunks": 56,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:40:00Z"
+  },
+  {
+    "id": "doc-013",
+    "name": "payments.postman.json",
+    "source_id": "src-pay",
+    "chunks": 35,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:44:00Z"
+  },
+  {
+    "id": "doc-014",
+    "name": "refunds.postman.json",
+    "source_id": "src-pay",
+    "chunks": 64,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:46:00Z"
+  },
+  {
+    "id": "doc-015",
+    "name": "chargebacks.postman.json",
+    "source_id": "src-pay",
+    "chunks": 52,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:31:00Z"
+  },
+  {
+    "id": "doc-016",
+    "name": "payment-methods.postman.json",
+    "source_id": "src-pay",
+    "chunks": 32,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:31:00Z"
+  },
+  {
+    "id": "doc-017",
+    "name": "saved-cards.postman.json",
+    "source_id": "src-pay",
+    "chunks": 46,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:45:00Z"
+  },
+  {
+    "id": "doc-018",
+    "name": "payouts.postman.json",
+    "source_id": "src-pay",
+    "chunks": 47,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:49:00Z"
+  },
+  {
+    "id": "doc-019",
+    "name": "webhook-signing.postman.json",
+    "source_id": "src-pay",
+    "chunks": 52,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:37:00Z"
+  },
+  {
+    "id": "doc-020",
+    "name": "test-cards.postman.json",
+    "source_id": "src-pay",
+    "chunks": 45,
+    "status": "indexed",
+    "updated_at": "2026-10-17T07:37:00Z"
+  },
+  {
+    "id": "doc-021",
+    "name": "customers.json",
+    "source_id": "src-cust",
+    "chunks": 45,
+    "status": "stale",
+    "updated_at": "2026-10-11T06:55:00Z"
+  },
+  {
+    "id": "doc-022",
+    "name": "addresses.json",
+    "source_id": "src-cust",
+    "chunks": 26,
+    "status": "stale",
+    "updated_at": "2026-10-11T06:43:00Z"
+  },
+  {
+    "id": "doc-023",
+    "name": "preferences.json",
+    "source_id": "src-cust",
+    "chunks": 23,
+    "status": "stale",
+    "updated_at": "2026-10-11T06:54:00Z"
+  },
+  {
+    "id": "doc-024",
+    "name": "loyalty.json",
+    "source_id": "src-cust",
+    "chunks": 62,
+    "status": "stale",
+    "updated_at": "2026-10-11T06:42:00Z"
+  },
+  {
+    "id": "doc-025",
+    "name": "auth-tokens.json",
+    "source_id": "src-cust",
+    "chunks": 39,
+    "status": "stale",
+    "updated_at": "2026-10-11T06:49:00Z"
+  },
+  {
+    "id": "doc-026",
+    "name": "README.md",
+    "source_id": "src-git",
+    "chunks": 50,
+    "status": "indexed",
+    "updated_at": "2026-10-18T07:46:00Z"
+  },
+  {
+    "id": "doc-027",
+    "name": "docs/checkout-flow.md",
+    "source_id": "src-git",
+    "chunks": 26,
+    "status": "indexed",
+    "updated_at": "2026-10-18T08:05:00Z"
+  },
+  {
+    "id": "doc-028",
+    "name": "docs/pricing-rules.md",
+    "source_id": "src-git",
+    "chunks": 45,
+    "status": "indexed",
+    "updated_at": "2026-10-18T07:55:00Z"
+  },
+  {
+    "id": "doc-029",
+    "name": "src/handlers/checkout.py",
+    "source_id": "src-git",
+    "chunks": 18,
+    "status": "indexed",
+    "updated_at": "2026-10-18T08:03:00Z"
+  },
+  {
+    "id": "doc-030",
+    "name": "docs/errors.md",
+    "source_id": "src-git",
+    "chunks": 25,
+    "status": "indexed",
+    "updated_at": "2026-10-18T08:05:00Z"
+  },
+  {
+    "id": "doc-031",
+    "name": "openapi/checkout.yaml",
+    "source_id": "src-git",
+    "chunks": 34,
+    "status": "indexed",
+    "updated_at": "2026-10-18T08:02:00Z"
+  },
+  {
+    "id": "doc-032",
+    "name": "payments-incident-runbook.tex",
+    "source_id": "src-run",
+    "chunks": 40,
+    "status": "stale",
+    "updated_at": "2026-10-09T07:46:00Z"
+  },
+  {
+    "id": "doc-033",
+    "name": "order-state-machine.txt",
+    "source_id": "src-run",
+    "chunks": 45,
+    "status": "stale",
+    "updated_at": "2026-10-09T07:52:00Z"
+  },
+  {
+    "id": "doc-034",
+    "name": "oncall-handbook.txt",
+    "source_id": "src-run",
+    "chunks": 14,
+    "status": "stale",
+    "updated_at": "2026-10-09T07:52:00Z"
+  },
+  {
+    "id": "doc-035",
+    "name": "refund-policy.txt",
+    "source_id": "src-up",
+    "chunks": 17,
+    "status": "indexed",
+    "updated_at": "2026-10-19T13:43:00Z"
+  },
+  {
+    "id": "doc-036",
+    "name": "settlement-guide.pdf",
+    "source_id": "src-up",
+    "chunks": 0,
+    "status": "failed",
+    "updated_at": "2026-10-19T13:46:00Z",
+    "error": "pdf_encrypted: PDF is password protected"
+  }
+]

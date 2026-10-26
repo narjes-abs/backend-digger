@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+  :root { --ground:#ffffff; --field:#eef0f2; --ink:#0c0d0f; --accent:#1f4fd8; --font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --m:clamp(20px,4vw,48px); }
+  *{box-sizing:border-box;margin:0}
+  body{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:48px;padding:var(--m);background:var(--ground);color:var(--ink);font:400 18px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+  header{display:flex;justify-content:space-between;gap:16px;font-weight:600}
+  h1{font-size:clamp(72px,19vw,300px);line-height:.85;letter-spacing:-.06em;font-weight:800}
+  form{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}
+  label{display:grid;gap:8px;font-size:16px;font-weight:600}
+  input{font:inherit;font-weight:400;color:var(--ink);background:var(--field);border:0;border-radius:0;min-height:60px;padding:0 16px;width:100%}
+  button{font:inherit;font-weight:700;min-height:60px;padding:0 40px;border:0;border-radius:0;background:var(--accent);color:#fff;cursor:pointer;transition:transform .12s}
+  button:active{transform:translateY(1px)}
+  input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  a{color:var(--ink);text-underline-offset:3px}
+  a:hover{color:var(--accent)}
+  .alt{font-size:16px;margin-top:20px;display:flex;gap:24px;flex-wrap:wrap}
+  @media (max-width:800px){form{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><span>Yourapp</span><a href="#">Create an account</a></header>
+<main>
+  <h1>Sign in.</h1>
+</main>
+<section>
+  <form>
+    <label>Email<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="alt"><a href="#">Forgot password?</a></p>
+</section>
+</body>
+</html>

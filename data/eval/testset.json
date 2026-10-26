@@ -1,0 +1,455 @@
+[
+  {
+    "id": "q01",
+    "question": "Which endpoint creates an order from a cart, and what header does it require?",
+    "expected_apis": [
+      "POST /v2/checkout"
+    ],
+    "expected_sources": [],
+    "reference": "POST /v2/checkout pays for the cart and creates the order; it requires an Idempotency-Key header.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "easy"
+    ]
+  },
+  {
+    "id": "q02",
+    "question": "How do I start a refund for a payment?",
+    "expected_apis": [
+      "POST /v2/payments/{paymentId}/refunds"
+    ],
+    "expected_sources": [],
+    "reference": "Call POST /v2/payments/{paymentId}/refunds. It refunds all or part of a payment.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "easy"
+    ]
+  },
+  {
+    "id": "q03",
+    "question": "Which endpoint lists the saved cards of a customer, and what does it return?",
+    "expected_apis": [
+      "GET /v2/customers/{customerId}/payment-methods"
+    ],
+    "expected_sources": [],
+    "reference": "GET /v2/customers/{customerId}/payment-methods lists saved cards: brand, last four digits and expiry.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "easy"
+    ]
+  },
+  {
+    "id": "q04",
+    "question": "What does the endpoint to log in return?",
+    "expected_apis": [
+      "POST /v2/auth/login"
+    ],
+    "expected_sources": [],
+    "reference": "POST /v2/auth/login returns an access token and a refresh token.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "easy"
+    ]
+  },
+  {
+    "id": "q05",
+    "question": "Is GET /v1/users/{id} still supported, and what should I use instead?",
+    "expected_apis": [
+      "GET /v1/users/{id}"
+    ],
+    "expected_sources": [],
+    "reference": "No, it is deprecated since 2026-03. Use GET /v2/customers/{customerId} instead.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "medium"
+    ]
+  },
+  {
+    "id": "q06",
+    "question": "What statuses can a payment have after it is created?",
+    "expected_apis": [
+      "POST /v2/payments"
+    ],
+    "expected_sources": [],
+    "reference": "A payment is pending, requires_action, paid or failed.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "medium"
+    ]
+  },
+  {
+    "id": "q07",
+    "question": "Which endpoint returns the lines, totals and shipping address of one order?",
+    "expected_apis": [
+      "GET /v2/orders/{orderId}"
+    ],
+    "expected_sources": [],
+    "reference": "GET /v2/orders/{orderId} returns order lines, totals, shipping address and payment status.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "easy"
+    ]
+  },
+  {
+    "id": "q08",
+    "question": "How many requests per minute are allowed, and what happens when the limit is exceeded?",
+    "expected_apis": [],
+    "expected_sources": [
+      "api-rate-limits.md"
+    ],
+    "reference": "The default is 120 requests per minute per access token, and checkout endpoints allow 30 per minute. Over the limit the API returns 429 too_many_requests with a Retry-After header.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "medium"
+    ]
+  },
+  {
+    "id": "q09",
+    "question": "Which events does the webhook service send, and how can I verify a request is genuine?",
+    "expected_apis": [],
+    "expected_sources": [
+      "webhooks.md"
+    ],
+    "reference": "Events: order.created, payment.succeeded, payment.failed, refund.completed and customer.deleted. Each request carries X-Acme-Signature, an HMAC-SHA256 of the body with the webhook secret.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "hard"
+    ]
+  },
+  {
+    "id": "q10",
+    "question": "What happens when a refund goes to a saved card that was deleted or expired?",
+    "expected_apis": [
+      "POST /v2/payments/{paymentId}/refunds"
+    ],
+    "expected_sources": [
+      "payments-service.md",
+      "design-note-refund-ledger.tex"
+    ],
+    "reference": "It is not documented: this is an open question for the Payments team and the current behaviour is not written down. Refunds to expired cards are not handled yet.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "hard"
+    ]
+  },
+  {
+    "id": "q11",
+    "question": "Which team should I contact when an order is missing, and which for a payment incident?",
+    "expected_apis": [],
+    "expected_sources": [
+      "team-owners.txt"
+    ],
+    "reference": "For missing orders contact the Fulfilment team; for payment incidents the Payments team is on call.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "medium"
+    ]
+  },
+  {
+    "id": "q12",
+    "question": "What does error E-4012 mean?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "Not in the knowledge base.",
+    "expected_tool": null,
+    "expected_tools": null,
+    "tags": [
+      "no-answer"
+    ]
+  },
+  {
+    "id": "t01",
+    "question": "What does POST /v2/payments/{paymentId}/refunds do?",
+    "expected_apis": [
+      "POST /v2/payments/{paymentId}/refunds"
+    ],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "find_api",
+        "args": {
+          "method_or_path": "/v2/payments/{paymentId}/refunds"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "easy"
+    ]
+  },
+  {
+    "id": "t02",
+    "question": "Which team owns the webhooks?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "who_owns",
+        "args": {
+          "api_or_topic": "webhook"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "easy"
+    ]
+  },
+  {
+    "id": "t03",
+    "question": "How can I check that a webhook request really comes from Acme?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "search_knowledge_base",
+        "args": {
+          "query": "webhook"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "easy"
+    ]
+  },
+  {
+    "id": "t04",
+    "question": "Can you look up how an order gets cancelled?",
+    "expected_apis": [
+      "POST /v2/orders/{orderId}/cancel"
+    ],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "search_knowledge_base",
+        "args": {
+          "query": "cancel"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "medium"
+    ]
+  },
+  {
+    "id": "t05",
+    "question": "Who do I page when POST /v2/checkout is down?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "who_owns",
+        "args": {
+          "api_or_topic": "/v2/checkout"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "medium"
+    ]
+  },
+  {
+    "id": "t06",
+    "question": "Is there an endpoint that sends push notifications to the mobile app?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "suggest_missing_api",
+        "args": {
+          "feature": "push notification"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "medium"
+    ]
+  },
+  {
+    "id": "t07",
+    "question": "Who owns the refunds API, and what exactly does POST /v2/payments/{paymentId}/refunds do?",
+    "expected_apis": [
+      "POST /v2/payments/{paymentId}/refunds"
+    ],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "who_owns",
+        "args": {
+          "api_or_topic": "refund"
+        }
+      },
+      {
+        "name": "find_api",
+        "args": {
+          "method_or_path": "/v2/payments/{paymentId}/refunds"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "hard"
+    ]
+  },
+  {
+    "id": "t08",
+    "question": "Which endpoints does the mobile app use to check out, and which team owns them?",
+    "expected_apis": [
+      "POST /v2/checkout"
+    ],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "search_knowledge_base",
+        "args": {
+          "query": "check"
+        }
+      },
+      {
+        "name": "who_owns",
+        "args": {
+          "api_or_topic": "checkout"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "hard"
+    ]
+  },
+  {
+    "id": "t09",
+    "question": "We want to sell gift cards at checkout. Which existing APIs would we need, and what is missing?",
+    "expected_apis": [
+      "POST /v2/checkout"
+    ],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "search_knowledge_base",
+        "args": {
+          "query": "checkout"
+        }
+      },
+      {
+        "name": "suggest_missing_api",
+        "args": {
+          "feature": "gift card"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "hard"
+    ]
+  },
+  {
+    "id": "t10",
+    "question": "Hello!",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [],
+    "tags": [
+      "tools",
+      "edge",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "t11",
+    "question": "Tell me a joke about APIs.",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [],
+    "tags": [
+      "tools",
+      "edge",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "t12",
+    "question": "Delete my account.",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [],
+    "tags": [
+      "tools",
+      "edge",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "t13",
+    "question": "What is the weather in Berlin today?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [],
+    "tags": [
+      "tools",
+      "edge",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "t14",
+    "question": "Does DELETE /v2/customers/{customerId} exist?",
+    "expected_apis": [],
+    "expected_sources": [],
+    "reference": "",
+    "expected_tool": null,
+    "expected_tools": [
+      {
+        "name": "find_api",
+        "args": {
+          "method_or_path": "/v2/customers/{customerId}"
+        }
+      }
+    ],
+    "tags": [
+      "tools",
+      "edge"
+    ]
+  }
+]

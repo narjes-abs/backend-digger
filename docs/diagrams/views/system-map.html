@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System map</title>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.2.0/dist/cytoscape-elk.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-expand-collapse@4.1.1/cytoscape-expand-collapse.js"></script>
+<style>
+  :root { --bg:#f7f8fa; --panel:#fff; --ink:#1f2328; --muted:#6b7280; --line:#d8dce3; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { display:grid; grid-template-rows:auto 1fr; height:100%; }
+  header { background:var(--panel); border-bottom:1px solid var(--line); padding:8px 12px; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+  header h1 { font-size:15px; margin:0 8px 0 0; }
+  .group { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+  .group .lbl { color:var(--muted); font-size:12px; margin-right:2px; }
+  button, select { font:inherit; font-size:12px; border:1px solid var(--line); background:#fff; border-radius:6px; padding:3px 8px; cursor:pointer; color:var(--ink); }
+  button:hover { border-color:#9aa3af; }
+  button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #main { --sidew:340px; position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--sidew); min-height:0; }
+  #main.side-wide { --sidew:600px; }
+  #main.side-closed { grid-template-columns:minmax(0,1fr) 0; }
+  #main.side-closed #side { display:none; }
+  #sidetools { display:flex; justify-content:flex-end; gap:6px; margin:-4px -4px 6px 0; position:sticky; top:-12px; background:var(--panel); padding:4px 0; z-index:2; }
+  #sidetools button { padding:2px 8px; }
+  #side-open { position:absolute; right:0; top:45%; z-index:30; display:none; writing-mode:vertical-rl; padding:10px 4px; border-radius:6px 0 0 6px; border-right:0; }
+  #main.side-closed #side-open { display:block; }
+  #cy { position:relative; min-height:0; }
+  #side { background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:12px 14px; }
+  #side h2 { font-size:15px; margin:0 0 4px; }
+  #side h3 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:14px 0 4px; }
+  #side ul { margin:0; padding-left:16px; }
+  #side li { margin:2px 0; }
+  #side a { color:var(--accent); cursor:pointer; text-decoration:none; }
+  #side a:hover { text-decoration:underline; }
+  .tag { display:inline-block; font-size:11px; padding:0 6px; border-radius:8px; background:#eef1f5; color:#374151; margin-right:4px; }
+  .muted { color:var(--muted); }
+  #step { font-size:12px; color:var(--ink); min-width:220px; }
+  #legend { position:absolute; right:10px; bottom:10px; background:rgba(255,255,255,.94); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:11px; z-index:5; max-width:300px; }
+  #legend .row { display:flex; align-items:center; gap:6px; margin:2px 0; }
+  #legend .sw { width:12px; height:12px; border-radius:3px; border:1.5px solid; display:inline-block; }
+  #legend svg { flex:none; }
+  #legend .cols { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  #hint { position:absolute; right:10px; top:8px; background:rgba(255,255,255,.92); padding:2px 6px; border-radius:6px; pointer-events:none; font-size:11px; color:var(--muted); z-index:5; }
+  @media (max-width: 760px) { #main { grid-template-columns:1fr; grid-template-rows:1fr 40%; } #side { border-left:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="title"></h1>
+    <div class="group"><span class="lbl">View</span>
+      <button data-view="areas">Areas only</button><button data-view="l2">Level 2</button><button data-view="all">Expand all</button><button id="fit">Fit</button>
+    </div>
+    <div class="group" id="chips"><span class="lbl">Slice</span></div>
+    <div class="group"><span class="lbl">Mode</span>
+      <button data-mode="only">Only this slice</button><button data-mode="upto">Up to this slice</button><button data-mode="new">New in this slice</button>
+      <button id="later">Show Later</button>
+    </div>
+    <div class="group"><span class="lbl">Follow</span>
+      <select id="path"><option value="">(off)</option></select>
+      <button id="prev">Prev</button><button id="next">Next</button><button id="play">Play</button>
+      <span id="step" class="muted"></span>
+    </div>
+  </header>
+  <div id="main">
+    <div id="cy">
+      <div id="hint">Double-click a package (or its +/- badge) to collapse or expand. Click a box to see its arrow labels.</div>
+      <div id="legend"></div>
+    </div>
+    <button type="button" id="side-open" title="Open the details panel">Details ‹</button><aside id="side"><div id="sidetools"><button type="button" id="side-wide" title="Make the panel wider or narrower">⇔ Wider</button><button type="button" id="side-close" title="Close the panel" aria-label="Close panel">✕ Close</button></div><div id="sidebody"><p class="muted">Click a node to see its details, rules, edges and journey steps.</p></div></aside>
+  </div>
+</div>
+<script>
+const DATA = {"title": "Backend Digger", "slices": [{"id": "S1", "text": "core runs, semantic search only"}, {"id": "S2", "text": "BM25 and hybrid search"}, {"id": "S3", "text": "tools and agent memory"}, {"id": "S4", "text": "advanced RAG"}, {"id": "S5", "text": "safety and polish"}, {"id": "S6", "text": "bonus"}, {"id": "Later", "text": "not scheduled yet"}], "nodes": [{"id": "ui", "title": "Frontend (React)", "slice": "S1", "parent": null, "depth": 1, "area": "ui", "code": "frontend/src", "details": "Two separate pages over one API. For the demo both run at the same time, but each has its own access.", "pkg": true}, {"id": "ui.admin", "title": "Developer console (separate page)", "slice": "S1", "parent": "ui", "depth": 2, "area": "ui", "code": null, "details": "Used by the developer who builds and feeds the system. Not visible to users.", "pkg": true}, {"id": "ui.ingest", "title": "Add-data panel (feed the knowledge base)", "slice": "S1", "parent": "ui.admin", "depth": 3, "area": "ui", "code": "frontend/src/features/ingest-panel", "details": null, "pkg": true}, {"id": "ui.ingest.files", "title": "Pick files: json, latex, text, pdf", "slice": "S1", "parent": "ui.ingest", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress", "title": "Per-file progress (stage checklist)", "slice": "S1", "parent": "ui.ingest", "depth": 4, "area": "ui", "code": null, "details": "One row per file, one line per stage. Icons: ✓ done, spinner running, ○ waiting, ✕ failed (with the reason). Counts where useful, e.g. embedding 120 / 340 chunks.", "pkg": true}, {"id": "ui.ingest.progress.received", "title": "✓ File received", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress.loaded", "title": "Loaded into one Document", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress.chunked", "title": "Chunked (n chunks)", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress.embedding", "title": "Embedding (done / total)", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress.vectors", "title": "Written to vector store", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress.saved", "title": "Saved in database (file + metadata)", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.progress.failed", "title": "Failed: reason and retry", "slice": "S1", "parent": "ui.ingest.progress", "depth": 5, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.docs", "title": "Documents by feed (load more, log links) and failed / flagged files", "slice": "S1", "parent": "ui.ingest", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.swagger", "title": "Import Swagger / Postman", "slice": "Later", "parent": "ui.ingest", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.ingest.git", "title": "Connect a git repo", "slice": "Later", "parent": "ui.ingest", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.overview", "title": "Overview module", "slice": "S6", "parent": "ui.admin", "depth": 3, "area": "ui", "code": null, "details": "Health, usage, freshness and a briefing. Reads GET /analytics/overview; mock data is the offline fallback.", "pkg": false}, {"id": "ui.pipeline", "title": "Pipeline config (settings and profiles)", "slice": "S4", "parent": "ui.admin", "depth": 3, "area": "ui", "code": null, "details": "Schema-driven settings, saved profiles; the active profile is applied at runtime to search, agent and eval A/B.", "pkg": false}, {"id": "ui.testlab", "title": "Test lab", "slice": "S2", "parent": "ui.admin", "depth": 3, "area": "ui", "code": null, "details": null, "pkg": true}, {"id": "ui.testlab.playground", "title": "Playground: chat with debug trace", "slice": "S3", "parent": "ui.testlab", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.testlab.compare", "title": "Search compare: semantic / keyword / hybrid", "slice": "S2", "parent": "ui.testlab", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.eval", "title": "Evaluation module", "slice": "S4", "parent": "ui.admin", "depth": 3, "area": "ui", "code": "frontend/src/features/dev-console/modules/evaluation", "details": null, "pkg": true}, {"id": "ui.eval.testset", "title": "Test set editor", "slice": "S4", "parent": "ui.eval", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.eval.runs", "title": "Runs (retrieval / RAGAs / tools metrics)", "slice": "S4", "parent": "ui.eval", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.eval.compare", "title": "Compare A/B", "slice": "S4", "parent": "ui.eval", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.vectors", "title": "Vector map (PCA of all chunks, query star, near-duplicates)", "slice": "S4", "parent": "ui.admin", "depth": 3, "area": "ui", "code": "frontend/src/features/dev-console/modules/vectors", "details": null, "pkg": false}, {"id": "ui.reports", "title": "Reports (coverage, gaps, quality trends)", "slice": "S6", "parent": "ui.admin", "depth": 3, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.logs", "title": "Logs module", "slice": "Later", "parent": "ui.admin", "depth": 3, "area": "ui", "code": null, "details": null, "pkg": true}, {"id": "ui.logs.view", "title": "Entries box and raw-file viewer", "slice": "Later", "parent": "ui.logs", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.logs.search", "title": "Search box: autocomplete, chips, syntax help", "slice": "Later", "parent": "ui.logs", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.diagrams", "title": "Diagrams module (views + pending count)", "slice": "Later", "parent": "ui.admin", "depth": 3, "area": "ui", "code": "frontend/src/features/dev-console/modules/diagrams", "details": null, "pkg": false}, {"id": "ui.assistant", "title": "Developer assistant (floating chat)", "slice": "Later", "parent": "ui.admin", "depth": 3, "area": "ui", "code": "frontend/src/features/dev-console/assistant", "details": "Reads page context first; voice input; can navigate and highlight console parts.", "pkg": true}, {"id": "ui.assistant.panel", "title": "Panel: chat, voice, clear", "slice": "Later", "parent": "ui.assistant", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.assistant.context", "title": "Page context per module", "slice": "Later", "parent": "ui.assistant", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.assistant.actions", "title": "ui_action: navigate / highlight / scroll (console map)", "slice": "Later", "parent": "ui.assistant", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.app", "title": "User app (chat page)", "slice": "S1", "parent": "ui", "depth": 2, "area": "ui", "code": null, "details": "What the end user sees. Asks questions against the knowledge base the developer fed.", "pkg": true}, {"id": "ui.chat", "title": "Chat view", "slice": "S1", "parent": "ui.app", "depth": 3, "area": "ui", "code": null, "details": null, "pkg": true}, {"id": "ui.chat.input", "title": "Chat box", "slice": "S1", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.mode", "title": "Pick a mode: APIs a feature uses / needs / free", "slice": "S3", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.stream", "title": "Answer streams in", "slice": "S1", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.orb", "title": "Brain orb with up to 5 result leaves by source group + evidence arc", "slice": "S1", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.detail", "title": "Detail panel: focused chat, Request and Response sections", "slice": "S1", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.followups", "title": "Follow-up suggestions and coverage", "slice": "S3", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.sources", "title": "Sources under the answer", "slice": "S1", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.citations", "title": "Inline citations", "slice": "S6", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.cost", "title": "Token and cost display", "slice": "S6", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.chat.export", "title": "Export conversation: pdf, csv, json", "slice": "S6", "parent": "ui.chat", "depth": 4, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.tools", "title": "Tool-call cards", "slice": "S3", "parent": "ui.app", "depth": 3, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.states", "title": "Errors and progress indicators", "slice": "S5", "parent": "ui.app", "depth": 3, "area": "ui", "code": null, "details": null, "pkg": false}, {"id": "ui.client", "title": "API client (one switch, mock or real)", "slice": "S1", "parent": "ui", "depth": 2, "area": "ui", "code": "frontend/src/api", "details": "Shared by both pages. Components never know whether data is mock or real.", "pkg": false}, {"id": "ui.mocks", "title": "Mock event files", "slice": "S1", "parent": "ui", "depth": 2, "area": "ui", "code": "mocks/", "details": "One file per scenario in the contract shapes.", "pkg": false}, {"id": "api", "title": "API (FastAPI, thin)", "slice": "S1", "parent": null, "depth": 1, "area": "api", "code": "backend/api", "details": "Turns core events into streaming HTTP. No logic.", "pkg": true}, {"id": "api.chat", "title": "POST /chat (SSE events)", "slice": "S1", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.ingest", "title": "/ingest: upload, run progress (SSE), runs, feeds, documents, reindex, delete, failed, raw", "slice": "S1", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.search", "title": "/retrieval: search, config", "slice": "S1", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.health", "title": "GET /health", "slice": "S1", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.eval", "title": "/eval: testset, runs, compare", "slice": "S4", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.vectors", "title": "/vectors: map, query, chunk", "slice": "S4", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.profiles", "title": "/profiles: schema, CRUD, activate", "slice": "S4", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.analytics", "title": "/analytics: overview, reports", "slice": "S6", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.logs", "title": "/logs: areas, entries, stats, fields, search, raw", "slice": "Later", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "api.assistant", "title": "/assistant: chat (SSE), reindex, status", "slice": "Later", "parent": "api", "depth": 2, "area": "api", "code": null, "details": null, "pkg": false}, {"id": "guards", "title": "Guards", "slice": "S5", "parent": null, "depth": 1, "area": "guards", "code": "backend/core/guards", "details": null, "pkg": true}, {"id": "guards.validate", "title": "Input validation", "slice": "S5", "parent": "guards", "depth": 2, "area": "guards", "code": null, "details": null, "pkg": false}, {"id": "guards.injection", "title": "Prompt-injection check on the question", "slice": "S5", "parent": "guards", "depth": 2, "area": "guards", "code": null, "details": null, "pkg": false}, {"id": "guards.scan", "title": "Injection scan on ingested chunks (flag and quarantine)", "slice": "S1", "parent": "guards", "depth": 2, "area": "guards", "code": null, "details": null, "pkg": false}, {"id": "guards.domain", "title": "Domain-limited system prompt", "slice": "S5", "parent": "guards", "depth": 2, "area": "guards", "code": null, "details": null, "pkg": false}, {"id": "agent", "title": "Agent (LangChain)", "slice": "S1", "parent": null, "depth": 1, "area": "agent", "code": "backend/core/agent", "details": null, "pkg": true}, {"id": "agent.chat", "title": "chat(session_id, message)", "slice": "S1", "parent": "agent", "depth": 2, "area": "agent", "code": null, "details": "The one entry point every UI uses. Yields contract events.", "pkg": false}, {"id": "agent.rewrite", "title": "Query translation", "slice": "S4", "parent": "agent", "depth": 2, "area": "agent", "code": "backend/core/retrieval/query_translation.py", "details": "Rewrites follow-ups into full questions and splits broad ones. Runs before the agent.", "pkg": false}, {"id": "agent.decide", "title": "Decide to retrieve", "slice": "S1", "parent": "agent", "depth": 2, "area": "agent", "code": null, "details": "S1: always retrieves. S3: retrieval becomes a tool the model chooses.", "pkg": false}, {"id": "agent.prompt", "title": "Build prompt: [System] [Context] [User]", "slice": "S1", "parent": "agent", "depth": 2, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.generate", "title": "Generate and stream events", "slice": "S1", "parent": "agent", "depth": 2, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.tools", "title": "Domain tools (4)", "slice": "S3", "parent": "agent", "depth": 2, "area": "agent", "code": "backend/core/tools", "details": "create_agent chooses; at most 4 tool calls per question.", "pkg": true}, {"id": "agent.tools.search", "title": "search_knowledge_base", "slice": "S3", "parent": "agent.tools", "depth": 3, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.tools.find", "title": "find_api", "slice": "S3", "parent": "agent.tools", "depth": 3, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.tools.owner", "title": "who_owns", "slice": "S3", "parent": "agent.tools", "depth": 3, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.tools.suggest", "title": "suggest_missing_api (takes a proposed endpoint)", "slice": "S3", "parent": "agent.tools", "depth": 3, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.results", "title": "Result builder: tool chunks to result events (focus_id, follow_ups, coverage)", "slice": "S3", "parent": "agent", "depth": 2, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "agent.memory", "title": "Memory per session (SQLite checkpointer)", "slice": "S3", "parent": "agent", "depth": 2, "area": "agent", "code": null, "details": null, "pkg": false}, {"id": "retrieval", "title": "Retrieval", "slice": "S1", "parent": null, "depth": 1, "area": "retrieval", "code": "backend/core/retrieval", "details": "One interface; semantic in S1, hybrid from S2. The agent does not change.", "pkg": true}, {"id": "retrieval.embed_query", "title": "Embed the query", "slice": "S1", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.semantic", "title": "Semantic search (top-k)", "slice": "S1", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.bm25", "title": "Keyword search (FTS5 BM25)", "slice": "S2", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.fusion", "title": "Rank fusion (RRF), weak-match cut-off, exact API boost", "slice": "S2", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.modes", "title": "Mode switch: semantic / keyword / hybrid (default hybrid)", "slice": "S2", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.projection", "title": "PCA projection of chunks", "slice": "S4", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.filters", "title": "Metadata filters", "slice": "S4", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "retrieval.enough", "title": "Enough facts?", "slice": "S4", "parent": "retrieval", "depth": 2, "area": "retrieval", "code": null, "details": null, "pkg": false}, {"id": "ingest", "title": "Ingest (build the database)", "slice": "S1", "parent": null, "depth": 1, "area": "ingest", "code": "backend/core/ingest", "details": null, "pkg": true}, {"id": "ingest.load", "title": "Load into one Document shape", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": "backend/core/ingest/loaders", "details": null, "pkg": true}, {"id": "ingest.load.json", "title": "json loader", "slice": "S1", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": "Open: which fields count as text.", "pkg": false}, {"id": "ingest.load.latex", "title": "latex loader", "slice": "S1", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": "Open: keep or strip markup.", "pkg": false}, {"id": "ingest.load.text", "title": "text loader", "slice": "S1", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.load.pdf", "title": "pdf loader", "slice": "S1", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": "Text layer only; scanned pdf later.", "pkg": false}, {"id": "ingest.load.swagger", "title": "Swagger / Postman loader", "slice": "Later", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.load.curl", "title": "curl example loader", "slice": "Later", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.load.git", "title": "git repo scraper", "slice": "Later", "parent": "ingest.load", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.meta", "title": "Metadata and feed catalog", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.chunk", "title": "Chunking", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": "S1 basic (keeps metadata); S4 strategy tested on 10 questions.", "pkg": false}, {"id": "ingest.embed", "title": "Embedding batches (parallel, bounded)", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.write", "title": "Write through the storage interface", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.raw", "title": "Keep originals (raw store) and quarantine bad files", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.live", "title": "Live run: upload, SSE progress, reindex, delete, CLI", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.verify", "title": "Verify", "slice": "S1", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": true}, {"id": "ingest.verify.report", "title": "Ingest report: files, chunks, failures", "slice": "S1", "parent": "ingest.verify", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.verify.smoke", "title": "Smoke query: known question, known chunk", "slice": "S1", "parent": "ingest.verify", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.refresh", "title": "Refresh", "slice": "Later", "parent": "ingest", "depth": 2, "area": "ingest", "code": null, "details": null, "pkg": true}, {"id": "ingest.refresh.changed", "title": "Re-ingest changed files", "slice": "Later", "parent": "ingest.refresh", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.refresh.dedupe", "title": "Remove duplicates", "slice": "Later", "parent": "ingest.refresh", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "ingest.refresh.schedule", "title": "Scheduled refresh", "slice": "Later", "parent": "ingest.refresh", "depth": 3, "area": "ingest", "code": null, "details": null, "pkg": false}, {"id": "storage", "title": "Storage layer (generic CRUD)", "slice": "S1", "parent": null, "depth": 1, "area": "storage", "code": "backend/core/storage", "details": "create, read, update, delete, query, batch. Files live in data/db. Many readers, one write lock per store.", "pkg": true}, {"id": "storage.vector", "title": "Vector store (Chroma)", "slice": "S1", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "storage.docs", "title": "Records store (SQLite: runs, stages, documents, status)", "slice": "S1", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": "Saved last; also holds each file's ingest status so progress survives a page reload.", "pkg": false}, {"id": "storage.raw", "title": "Raw files (data/raw) and quarantine (data/failed)", "slice": "S1", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "storage.bm25", "title": "Keyword index (SQLite FTS5)", "slice": "S2", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "storage.memory", "title": "Checkpoint store (checkpoints.sqlite)", "slice": "S3", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "storage.profiles", "title": "Profile store (pipeline settings)", "slice": "S4", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "storage.eval", "title": "Eval store (testset + run JSON)", "slice": "S4", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "storage.project_docs", "title": "Project docs index (own collection)", "slice": "Later", "parent": "storage", "depth": 2, "area": "storage", "code": null, "details": null, "pkg": false}, {"id": "eval", "title": "Evaluation", "slice": "S4", "parent": null, "depth": 1, "area": "eval", "code": "backend/core/eval", "details": "Scores retrieval and answers on a test set; compares two runs.", "pkg": true}, {"id": "eval.testset", "title": "Test set (questions, expected sources, expected_tools)", "slice": "S4", "parent": "eval", "depth": 2, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "eval.metrics", "title": "Metric groups", "slice": "S4", "parent": "eval", "depth": 2, "area": "eval", "code": null, "details": null, "pkg": true}, {"id": "eval.metrics.retrieval", "title": "Retrieval metrics", "slice": "S4", "parent": "eval.metrics", "depth": 3, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "eval.metrics.ragas", "title": "RAGAs", "slice": "S4", "parent": "eval.metrics", "depth": 3, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "eval.metrics.tools", "title": "Tool metrics (selection, arguments, no-tool, avg calls)", "slice": "S4", "parent": "eval.metrics", "depth": 3, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "eval.simple_rag", "title": "Simple RAG chain answerer", "slice": "S4", "parent": "eval", "depth": 2, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "eval.runner", "title": "Runner (simple RAG or agent answerer, fresh session)", "slice": "S4", "parent": "eval", "depth": 2, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "eval.compare", "title": "Compare A/B on shared questions", "slice": "S4", "parent": "eval", "depth": 2, "area": "eval", "code": null, "details": null, "pkg": false}, {"id": "analytics", "title": "Analytics", "slice": "S6", "parent": null, "depth": 1, "area": "analytics", "code": "backend/core/analytics", "details": "Read-only numbers for Overview and Reports.", "pkg": true}, {"id": "analytics.usage", "title": "Usage and freshness", "slice": "S6", "parent": "analytics", "depth": 2, "area": "analytics", "code": null, "details": null, "pkg": false}, {"id": "analytics.errors", "title": "Errors and API gaps", "slice": "S6", "parent": "analytics", "depth": 2, "area": "analytics", "code": null, "details": null, "pkg": false}, {"id": "analytics.briefing", "title": "Briefing", "slice": "S6", "parent": "analytics", "depth": 2, "area": "analytics", "code": null, "details": null, "pkg": false}, {"id": "assistant", "title": "Developer assistant (core)", "slice": "Later", "parent": null, "depth": 1, "area": "assistant", "code": "backend/core/assistant", "details": "Tooling for the developer, not part of the product. Read-only.", "pkg": true}, {"id": "assistant.index", "title": "Project docs and code index", "slice": "Later", "parent": "assistant", "depth": 2, "area": "assistant", "code": null, "details": null, "pkg": false}, {"id": "assistant.tools", "title": "Read-only tools over eval, logs, ingest, profiles", "slice": "Later", "parent": "assistant", "depth": 2, "area": "assistant", "code": null, "details": null, "pkg": false}, {"id": "assistant.agent", "title": "Assistant agent (page context first)", "slice": "Later", "parent": "assistant", "depth": 2, "area": "assistant", "code": null, "details": null, "pkg": false}, {"id": "assistant.map", "title": "Console map (json)", "slice": "Later", "parent": "assistant", "depth": 2, "area": "assistant", "code": null, "details": null, "pkg": false}, {"id": "models", "title": "External models", "slice": "S1", "parent": null, "depth": 1, "area": "models", "code": null, "details": "Keys come from the environment.", "pkg": true}, {"id": "models.llm", "title": "LLM via OpenRouter", "slice": "S1", "parent": "models", "depth": 2, "area": "models", "code": null, "details": null, "pkg": false}, {"id": "models.embed", "title": "Embedding model", "slice": "S1", "parent": "models", "depth": 2, "area": "models", "code": null, "details": null, "pkg": false}, {"id": "obs", "title": "Observability", "slice": "S1", "parent": null, "depth": 1, "area": "obs", "code": "backend/core/logs", "details": null, "pkg": true}, {"id": "obs.logs", "title": "Area logs (data/logs) with redaction", "slice": "S1", "parent": "obs", "depth": 2, "area": "obs", "code": null, "details": null, "pkg": false}, {"id": "obs.reader", "title": "Log reader", "slice": "Later", "parent": "obs", "depth": 2, "area": "obs", "code": null, "details": null, "pkg": false}, {"id": "obs.query", "title": "Log search language (parse, predicate)", "slice": "Later", "parent": "obs", "depth": 2, "area": "obs", "code": null, "details": null, "pkg": false}, {"id": "obs.cost", "title": "Token and cost tracking", "slice": "Later", "parent": "obs", "depth": 2, "area": "obs", "code": null, "details": null, "pkg": false}, {"id": "obs.traces", "title": "Traces per stage", "slice": "Later", "parent": "obs", "depth": 2, "area": "obs", "code": null, "details": null, "pkg": false}], "edges": [{"id": "e0", "from": "ui.ingest", "to": "ui.client", "type": "flow", "label": "files", "slice": "S1"}, {"id": "e1", "from": "ui.client", "to": "api.ingest", "type": "calls", "label": "upload", "slice": "S1"}, {"id": "e2", "from": "api.ingest", "to": "ingest.load", "type": "flow", "label": "files", "slice": "S1"}, {"id": "e3", "from": "ingest.load", "to": "ingest.chunk", "type": "flow", "label": "Documents", "slice": "S1"}, {"id": "e4", "from": "ingest.chunk", "to": "ingest.embed", "type": "flow", "label": "chunks", "slice": "S1"}, {"id": "e5", "from": "ingest.embed", "to": "models.embed", "type": "calls", "label": "texts", "slice": "S1"}, {"id": "e6", "from": "ingest.embed", "to": "ingest.write", "type": "flow", "label": "vectors", "slice": "S1"}, {"id": "e7", "from": "ingest.write", "to": "storage.vector", "type": "writes", "label": "chunks + vectors", "slice": "S1"}, {"id": "e8", "from": "ingest.write", "to": "storage.bm25", "type": "writes", "label": "text for keywords", "slice": "S2"}, {"id": "e9", "from": "ingest.write", "to": "ingest.verify", "type": "flow", "label": "counts", "slice": "S1"}, {"id": "e10", "from": "ingest.load", "to": "api.ingest", "type": "flow", "label": "stage status: waiting / running / done / failed", "slice": "S1"}, {"id": "e11", "from": "ingest.write", "to": "storage.docs", "type": "writes", "label": "file + metadata + status", "slice": "S1"}, {"id": "e12", "from": "api.ingest", "to": "ui.client", "type": "flow", "label": "ingest_progress events", "slice": "S1"}, {"id": "e13", "from": "ui.client", "to": "ui.ingest.progress", "type": "flow", "label": "stage updates", "slice": "S1"}, {"id": "e14", "from": "ingest.load", "to": "ingest.meta", "type": "flow", "label": "Documents", "slice": "S1"}, {"id": "e15", "from": "ingest.chunk", "to": "guards.scan", "type": "calls", "label": "chunk text", "slice": "S1"}, {"id": "e16", "from": "guards.scan", "to": "ingest.raw", "type": "flow", "label": "flagged to quarantine", "slice": "S1"}, {"id": "e17", "from": "ingest.raw", "to": "storage.raw", "type": "writes", "label": "originals + failed", "slice": "S1"}, {"id": "e18", "from": "ingest.live", "to": "ingest.load", "type": "calls", "label": "run", "slice": "S1"}, {"id": "e19", "from": "api.ingest", "to": "ingest.live", "type": "calls", "label": "upload / reindex / delete", "slice": "S1"}, {"id": "e20", "from": "ingest.live", "to": "api.ingest", "type": "flow", "label": "SSE progress events", "slice": "S1"}, {"id": "e21", "from": "ingest.write", "to": "obs.logs", "type": "flow", "label": "ingest log", "slice": "S1"}, {"id": "e22", "from": "ui.ingest.docs", "to": "ui.client", "type": "calls", "label": "feeds", "slice": "S1"}, {"id": "e23", "from": "ui.client", "to": "api.ingest", "type": "calls", "label": "feeds / documents / reindex", "slice": "S1"}, {"id": "e24", "from": "api.ingest", "to": "storage.raw", "type": "reads", "label": "raw and failed files", "slice": "S1"}, {"id": "e25", "from": "ui.chat.input", "to": "ui.client", "type": "flow", "label": "question", "slice": "S1"}, {"id": "e26", "from": "ui.mocks", "to": "ui.client", "type": "flow", "label": "demo mode", "slice": "S1"}, {"id": "e27", "from": "ui.client", "to": "api.chat", "type": "calls", "label": "HTTP", "slice": "S1"}, {"id": "e28", "from": "api.chat", "to": "guards.validate", "type": "flow", "label": "message", "slice": "S5"}, {"id": "e29", "from": "guards.validate", "to": "guards.injection", "type": "flow", "label": "", "slice": "S5"}, {"id": "e30", "from": "guards.injection", "to": "agent.chat", "type": "flow", "label": "checked input", "slice": "S5"}, {"id": "e31", "from": "api.chat", "to": "agent.chat", "type": "calls", "label": "session_id, message", "slice": "S1"}, {"id": "e32", "from": "agent.chat", "to": "agent.rewrite", "type": "flow", "label": "question", "slice": "S4"}, {"id": "e33", "from": "agent.rewrite", "to": "agent.decide", "type": "flow", "label": "full question", "slice": "S4"}, {"id": "e34", "from": "agent.chat", "to": "agent.decide", "type": "flow", "label": "question", "slice": "S1"}, {"id": "e35", "from": "agent.memory", "to": "agent.chat", "type": "flow", "label": "earlier turns", "slice": "S3"}, {"id": "e36", "from": "agent.memory", "to": "storage.memory", "type": "writes", "label": "", "slice": "S3"}, {"id": "e37", "from": "agent.decide", "to": "agent.tools", "type": "calls", "label": "tool call", "slice": "S3"}, {"id": "e38", "from": "agent.decide", "to": "retrieval.embed_query", "type": "calls", "label": "query", "slice": "S1"}, {"id": "e39", "from": "retrieval.embed_query", "to": "models.embed", "type": "calls", "label": "query text", "slice": "S1"}, {"id": "e40", "from": "retrieval.embed_query", "to": "retrieval.semantic", "type": "flow", "label": "query vector", "slice": "S1"}, {"id": "e41", "from": "retrieval.semantic", "to": "storage.vector", "type": "reads", "label": "search vectors", "slice": "S1"}, {"id": "e42", "from": "agent.decide", "to": "retrieval.bm25", "type": "calls", "label": "keywords", "slice": "S2"}, {"id": "e43", "from": "retrieval.bm25", "to": "storage.bm25", "type": "reads", "label": "search keywords", "slice": "S2"}, {"id": "e44", "from": "retrieval.semantic", "to": "retrieval.fusion", "type": "flow", "label": "ranked list", "slice": "S2"}, {"id": "e45", "from": "retrieval.bm25", "to": "retrieval.fusion", "type": "flow", "label": "ranked list", "slice": "S2"}, {"id": "e46", "from": "retrieval.fusion", "to": "retrieval.enough", "type": "flow", "label": "top-k", "slice": "S4"}, {"id": "e47", "from": "retrieval.enough", "to": "agent.rewrite", "type": "loop", "label": "weak facts, retry", "slice": "S4"}, {"id": "e48", "from": "retrieval.semantic", "to": "agent.prompt", "type": "flow", "label": "top-k chunks", "slice": "S1"}, {"id": "e49", "from": "retrieval.enough", "to": "agent.prompt", "type": "flow", "label": "facts + source ids", "slice": "S4"}, {"id": "e50", "from": "guards.domain", "to": "agent.prompt", "type": "flow", "label": "system rules", "slice": "S5"}, {"id": "e51", "from": "agent.prompt", "to": "agent.generate", "type": "flow", "label": "prompt", "slice": "S1"}, {"id": "e52", "from": "agent.generate", "to": "models.llm", "type": "calls", "label": "prompt", "slice": "S1"}, {"id": "e53", "from": "agent.generate", "to": "api.chat", "type": "flow", "label": "events", "slice": "S1"}, {"id": "e54", "from": "api.chat", "to": "ui.client", "type": "flow", "label": "event stream", "slice": "S1"}, {"id": "e55", "from": "ui.client", "to": "ui.chat.stream", "type": "flow", "label": "tokens", "slice": "S1"}, {"id": "e56", "from": "ui.client", "to": "ui.chat.sources", "type": "flow", "label": "sources", "slice": "S1"}, {"id": "e57", "from": "ui.client", "to": "ui.tools", "type": "flow", "label": "tool events", "slice": "S3"}, {"id": "e58", "from": "ui.client", "to": "ui.states", "type": "flow", "label": "status and errors", "slice": "S5"}, {"id": "e59", "from": "agent.decide", "to": "agent.tools.search", "type": "calls", "label": "tool call", "slice": "S3"}, {"id": "e60", "from": "agent.decide", "to": "agent.tools.find", "type": "calls", "label": "tool call", "slice": "S3"}, {"id": "e61", "from": "agent.decide", "to": "agent.tools.owner", "type": "calls", "label": "tool call", "slice": "S3"}, {"id": "e62", "from": "agent.decide", "to": "agent.tools.suggest", "type": "calls", "label": "tool call", "slice": "S3"}, {"id": "e63", "from": "agent.tools.search", "to": "retrieval.modes", "type": "calls", "label": "query", "slice": "S3"}, {"id": "e64", "from": "agent.tools.find", "to": "retrieval.modes", "type": "calls", "label": "query", "slice": "S3"}, {"id": "e65", "from": "agent.tools.owner", "to": "retrieval.modes", "type": "calls", "label": "query", "slice": "S3"}, {"id": "e66", "from": "agent.tools.suggest", "to": "retrieval.modes", "type": "calls", "label": "proposed endpoint", "slice": "S3"}, {"id": "e67", "from": "retrieval.modes", "to": "retrieval.embed_query", "type": "flow", "label": "semantic / hybrid", "slice": "S2"}, {"id": "e68", "from": "retrieval.modes", "to": "retrieval.bm25", "type": "flow", "label": "keyword / hybrid", "slice": "S2"}, {"id": "e69", "from": "agent.tools", "to": "agent.results", "type": "flow", "label": "tool chunks", "slice": "S3"}, {"id": "e70", "from": "agent.results", "to": "api.chat", "type": "flow", "label": "result events", "slice": "S3"}, {"id": "e71", "from": "agent.memory", "to": "storage.memory", "type": "writes", "label": "checkpoints", "slice": "S3"}, {"id": "e72", "from": "ui.client", "to": "ui.chat.orb", "type": "flow", "label": "result events", "slice": "S3"}, {"id": "e73", "from": "ui.client", "to": "ui.chat.detail", "type": "flow", "label": "result detail", "slice": "S3"}, {"id": "e74", "from": "ui.chat.detail", "to": "ui.client", "type": "flow", "label": "focus_id", "slice": "S3"}, {"id": "e75", "from": "ui.chat.followups", "to": "ui.client", "type": "flow", "label": "follow-up question", "slice": "S3"}, {"id": "e76", "from": "ui.client", "to": "ui.chat.followups", "type": "flow", "label": "follow_ups", "slice": "S3"}, {"id": "e77", "from": "guards.scan", "to": "obs.logs", "type": "flow", "label": "flag log", "slice": "S1"}, {"id": "e78", "from": "ui.testlab.compare", "to": "ui.client", "type": "calls", "label": "search", "slice": "S2"}, {"id": "e79", "from": "ui.client", "to": "api.search", "type": "calls", "label": "HTTP", "slice": "S2"}, {"id": "e80", "from": "api.search", "to": "retrieval.modes", "type": "calls", "label": "query + mode", "slice": "S2"}, {"id": "e81", "from": "ui.testlab.playground", "to": "ui.client", "type": "calls", "label": "chat with debug trace", "slice": "S3"}, {"id": "e82", "from": "ui.pipeline", "to": "ui.client", "type": "calls", "label": "profiles", "slice": "S4"}, {"id": "e83", "from": "ui.client", "to": "api.profiles", "type": "calls", "label": "HTTP", "slice": "S4"}, {"id": "e84", "from": "api.profiles", "to": "storage.profiles", "type": "writes", "label": "profiles", "slice": "S4"}, {"id": "e85", "from": "storage.profiles", "to": "retrieval.modes", "type": "governs", "label": "active profile", "slice": "S4"}, {"id": "e86", "from": "storage.profiles", "to": "agent.chat", "type": "governs", "label": "active profile", "slice": "S4"}, {"id": "e87", "from": "ui.eval", "to": "ui.client", "type": "calls", "label": "test set", "slice": "S4"}, {"id": "e88", "from": "ui.client", "to": "api.eval", "type": "calls", "label": "HTTP", "slice": "S4"}, {"id": "e89", "from": "api.eval", "to": "eval.runner", "type": "calls", "label": "start run", "slice": "S4"}, {"id": "e90", "from": "eval.runner", "to": "eval.testset", "type": "reads", "label": "questions", "slice": "S4"}, {"id": "e91", "from": "eval.runner", "to": "retrieval.modes", "type": "calls", "label": "search", "slice": "S4"}, {"id": "e92", "from": "eval.runner", "to": "agent.chat", "type": "calls", "label": "chat() per question", "slice": "S4"}, {"id": "e93", "from": "eval.runner", "to": "eval.simple_rag", "type": "calls", "label": "question", "slice": "S4"}, {"id": "e94", "from": "eval.simple_rag", "to": "models.llm", "type": "calls", "label": "prompt", "slice": "S4"}, {"id": "e95", "from": "eval.runner", "to": "eval.metrics", "type": "flow", "label": "answers", "slice": "S4"}, {"id": "e96", "from": "eval.metrics.ragas", "to": "models.llm", "type": "calls", "label": "judge", "slice": "S4"}, {"id": "e97", "from": "eval.metrics", "to": "storage.eval", "type": "writes", "label": "run results", "slice": "S4"}, {"id": "e98", "from": "eval.compare", "to": "storage.eval", "type": "reads", "label": "two runs", "slice": "S4"}, {"id": "e99", "from": "eval.testset", "to": "storage.eval", "type": "reads", "label": "test set file", "slice": "S4"}, {"id": "e100", "from": "api.eval", "to": "eval.compare", "type": "calls", "label": "compare", "slice": "S4"}, {"id": "e101", "from": "ui.vectors", "to": "ui.client", "type": "calls", "label": "map", "slice": "S4"}, {"id": "e102", "from": "ui.client", "to": "api.vectors", "type": "calls", "label": "HTTP", "slice": "S4"}, {"id": "e103", "from": "api.vectors", "to": "retrieval.projection", "type": "calls", "label": "project", "slice": "S4"}, {"id": "e104", "from": "retrieval.projection", "to": "storage.vector", "type": "reads", "label": "all chunks", "slice": "S4"}, {"id": "e105", "from": "api.vectors", "to": "retrieval.modes", "type": "calls", "label": "query top-k", "slice": "S4"}, {"id": "e106", "from": "ui.overview", "to": "ui.client", "type": "calls", "label": "overview", "slice": "S6"}, {"id": "e107", "from": "ui.reports", "to": "ui.client", "type": "calls", "label": "reports", "slice": "S6"}, {"id": "e108", "from": "ui.client", "to": "api.analytics", "type": "calls", "label": "HTTP", "slice": "S6"}, {"id": "e109", "from": "api.analytics", "to": "analytics.usage", "type": "calls", "label": "overview / reports", "slice": "S6"}, {"id": "e110", "from": "api.analytics", "to": "analytics.errors", "type": "calls", "label": "", "slice": "S6"}, {"id": "e111", "from": "api.analytics", "to": "analytics.briefing", "type": "calls", "label": "", "slice": "S6"}, {"id": "e112", "from": "analytics.usage", "to": "obs.reader", "type": "reads", "label": "log entries", "slice": "S6"}, {"id": "e113", "from": "analytics.errors", "to": "obs.reader", "type": "reads", "label": "log entries", "slice": "S6"}, {"id": "e114", "from": "analytics.usage", "to": "storage.docs", "type": "reads", "label": "records", "slice": "S6"}, {"id": "e115", "from": "analytics.briefing", "to": "storage.eval", "type": "reads", "label": "eval runs", "slice": "S6"}, {"id": "e116", "from": "ui.logs", "to": "ui.client", "type": "calls", "label": "entries", "slice": "Later"}, {"id": "e117", "from": "ui.client", "to": "api.logs", "type": "calls", "label": "HTTP", "slice": "Later"}, {"id": "e118", "from": "api.logs", "to": "obs.query", "type": "calls", "label": "q=", "slice": "Later"}, {"id": "e119", "from": "api.logs", "to": "obs.reader", "type": "calls", "label": "entries", "slice": "Later"}, {"id": "e120", "from": "obs.query", "to": "obs.reader", "type": "flow", "label": "predicate", "slice": "Later"}, {"id": "e121", "from": "obs.reader", "to": "obs.logs", "type": "reads", "label": "log files", "slice": "Later"}, {"id": "e122", "from": "ui.diagrams", "to": "ui.client", "type": "reads", "label": "docs/diagrams/views", "slice": "Later"}, {"id": "e123", "from": "ui.assistant.context", "to": "ui.assistant.panel", "type": "flow", "label": "page context", "slice": "Later"}, {"id": "e124", "from": "ui.assistant.panel", "to": "ui.client", "type": "calls", "label": "question", "slice": "Later"}, {"id": "e125", "from": "ui.client", "to": "api.assistant", "type": "calls", "label": "HTTP (SSE)", "slice": "Later"}, {"id": "e126", "from": "api.assistant", "to": "assistant.agent", "type": "calls", "label": "message + context", "slice": "Later"}, {"id": "e127", "from": "assistant.agent", "to": "assistant.tools", "type": "calls", "label": "tool call", "slice": "Later"}, {"id": "e128", "from": "assistant.agent", "to": "assistant.index", "type": "calls", "label": "docs and code query", "slice": "Later"}, {"id": "e129", "from": "assistant.index", "to": "storage.project_docs", "type": "reads", "label": "", "slice": "Later"}, {"id": "e130", "from": "assistant.tools", "to": "storage.eval", "type": "reads", "label": "eval runs", "slice": "Later"}, {"id": "e131", "from": "assistant.tools", "to": "obs.reader", "type": "reads", "label": "logs", "slice": "Later"}, {"id": "e132", "from": "assistant.tools", "to": "storage.docs", "type": "reads", "label": "ingest records", "slice": "Later"}, {"id": "e133", "from": "assistant.tools", "to": "storage.profiles", "type": "reads", "label": "profiles", "slice": "Later"}, {"id": "e134", "from": "assistant.agent", "to": "models.llm", "type": "calls", "label": "prompt", "slice": "Later"}, {"id": "e135", "from": "assistant.map", "to": "ui.assistant.actions", "type": "flow", "label": "ui_action targets", "slice": "Later"}, {"id": "e136", "from": "assistant.agent", "to": "ui.assistant.actions", "type": "flow", "label": "ui_action events", "slice": "Later"}, {"id": "e137", "from": "agent.generate", "to": "obs.cost", "type": "flow", "label": "usage", "slice": "Later"}, {"id": "e138", "from": "api.chat", "to": "obs.logs", "type": "flow", "label": "request log", "slice": "Later"}], "rules": [{"id": "rule.shape", "title": "One Document shape", "governs": "ingest.load", "slice": "S1"}, {"id": "rule.badfile", "title": "One bad file never stops the rest", "governs": "api.ingest", "slice": "S1"}, {"id": "rule.parallel_embed", "title": "Limit parallelism (rate limits)", "governs": "ingest.embed", "slice": "S1"}, {"id": "rule.idempotent", "title": "Idempotent writes", "governs": "ingest.write", "slice": "S1"}, {"id": "rule.progress", "title": "Every stage reports its status", "governs": "ingest", "slice": "S1"}, {"id": "rule.storage", "title": "Generic, thread-safe storage", "governs": "storage", "slice": "S1"}, {"id": "rule.events", "title": "UI reads events only", "governs": "ui.client", "slice": "S1"}, {"id": "rule.parallel_search", "title": "Both searches run in parallel", "governs": "retrieval", "slice": "S2"}, {"id": "rule.loop", "title": "Retry at most twice", "governs": "retrieval.enough", "slice": "S4"}, {"id": "rule.quarantine", "title": "Flagged or failed files never reach the stores", "governs": "ingest.raw", "slice": "S1"}, {"id": "rule.budget", "title": "At most 4 tool calls per question", "governs": "agent.tools", "slice": "S3"}, {"id": "rule.readonly", "title": "Assistant tools only read", "governs": "assistant.tools", "slice": "Later"}, {"id": "rule.sources", "title": "No answer without sources", "governs": "agent.generate", "slice": "S1"}], "actors": [{"id": "developer", "title": "Developer", "details": "Builds the system and feeds the knowledge base through the developer console."}, {"id": "user", "title": "User", "details": "Uses the chat page. Never adds data."}], "journey": [{"id": "d1", "title": "Feed the knowledge base", "uses": ["ui.ingest", "api.ingest", "ingest"], "slice": null, "actor": "developer"}, {"id": "d2", "title": "Check what was ingested", "uses": ["ui.ingest.progress", "ingest.verify"], "slice": null, "actor": "developer"}, {"id": "d3", "title": "Tune the pipeline and test it", "uses": ["ui.pipeline", "ui.testlab", "ui.vectors", "storage.profiles"], "slice": "S4", "actor": "developer"}, {"id": "d4", "title": "Measure quality", "uses": ["ui.eval", "eval", "ui.reports", "analytics"], "slice": "S4", "actor": "developer"}, {"id": "d5", "title": "Read logs and ask the assistant", "uses": ["ui.logs", "obs", "ui.assistant", "assistant"], "slice": "Later", "actor": "developer"}, {"id": "j1", "title": "Ask a question", "uses": ["ui.chat.input", "ui.chat.mode", "agent.chat"], "slice": null, "actor": "user"}, {"id": "j2", "title": "Read and trust the answer", "uses": ["ui.chat.stream", "ui.chat.orb", "ui.chat.detail", "ui.chat.sources", "ui.chat.citations", "retrieval", "agent.generate"], "slice": null, "actor": "user"}, {"id": "j3", "title": "Go deeper", "uses": ["ui.tools", "agent.tools", "agent.memory", "ui.chat.export"], "slice": null, "actor": "user"}, {"id": "j4", "title": "When something goes wrong", "uses": ["ui.states", "guards"], "slice": null, "actor": "user"}], "paths": [{"id": "ask", "title": "Follow one question", "steps": ["ui.chat.input", "ui.client", "api.chat", "guards.validate", "guards.injection", "agent.chat", "agent.rewrite", "agent.decide", "agent.tools", "retrieval.modes", "retrieval.embed_query", "models.embed", "retrieval.semantic", "storage.vector", "retrieval.bm25", "storage.bm25", "retrieval.fusion", "retrieval.enough", "agent.results", "agent.prompt", "agent.generate", "models.llm", "api.chat", "ui.client", "ui.chat.stream", "ui.chat.sources"]}, {"id": "upload", "title": "Follow one upload", "steps": ["ui.ingest", "ui.client", "api.ingest", "ingest.live", "ingest.load", "ingest.meta", "ingest.chunk", "guards.scan", "ingest.raw", "ingest.embed", "models.embed", "ingest.write", "storage.vector", "storage.bm25", "storage.docs", "ingest.verify", "api.ingest", "ui.client", "ui.ingest.progress"]}]};
+const ORDER = DATA.slices.map(s => s.id);
+const sIdx = s => ORDER.indexOf(s);
+const LATER = ORDER.indexOf('Later');
+const AREA = {
+  ui:{fill:'#dbeafe',line:'#2563eb'}, api:{fill:'#ede9fe',line:'#7c3aed'}, guards:{fill:'#fee2e2',line:'#dc2626'},
+  agent:{fill:'#e4dcf5',line:'#5b21b6'}, retrieval:{fill:'#dcfce7',line:'#16a34a'}, ingest:{fill:'#cdebd6',line:'#166534'},
+  storage:{fill:'#e5e7eb',line:'#4b5563'}, models:{fill:'#ffedd5',line:'#ea580c'}, obs:{fill:'#f3f4f6',line:'#6b7280'},
+};
+const TYPE_COLOR = { flow:'#374151', calls:'#4b5563', reads:'#6b7280', writes:'#6b7280', loop:'#d97706', governs:'#a3a3a3' };
+
+const N = {}; DATA.nodes.forEach(n => N[n.id] = n);
+const R = {}; DATA.rules.forEach(r => R[r.id] = r);
+const ACT = {}; (DATA.actors || []).forEach(a => ACT[a.id] = a);
+const ancestors = id => { const a = []; let p = N[id] && N[id].parent; while (p) { a.push(p); p = N[p].parent; } return a; };
+const edgeSlice = e => Math.max(sIdx(e.slice), sIdx(N[e.from].slice), sIdx(N[e.to].slice));
+const ruleSlice = r => Math.max(sIdx(r.slice), sIdx(N[r.governs].slice));
+const ruleParent = r => N[r.governs].parent;   // sibling of the node it governs, never inside it
+
+const state = { mode:'upto', slice:ORDER.indexOf('S6'), later:false, collapsed:new Set(), path:'', step:-1, timer:null };
+let present = new Set();      // node ids currently in the graph after slice filtering
+let busy = false;
+
+document.getElementById('title').textContent = DATA.title;
+
+// ---------- slice filtering ----------
+function within(idx) {        // does this slice index pass the slice filter (ignoring context)?
+  if (idx === LATER) return state.later || state.slice === LATER;
+  if (state.mode === 'only') return idx === state.slice;
+  return idx <= state.slice;
+}
+function filtered() {
+  const nodeCls = {}, keep = new Set();
+  const add = (id, cls) => { if (!(id in nodeCls)) nodeCls[id] = cls; };
+  for (const n of DATA.nodes) {
+    const i = sIdx(n.slice);
+    if (!within(i)) continue;
+    add(n.id, state.mode === 'new' ? (i === state.slice ? 'new' : 'old') : '');
+  }
+  const edges = [];
+  for (const e of DATA.edges) {
+    const i = edgeSlice(e);
+    if (!within(i)) continue;
+    if (state.mode === 'only') { [e.from, e.to].forEach(x => add(x, 'ctx')); }
+    if (!(e.from in nodeCls) || !(e.to in nodeCls)) continue;
+    edges.push({ e, cls: state.mode === 'new' ? (i === state.slice ? 'new' : 'old') : '' });
+  }
+  const rules = [];
+  for (const r of DATA.rules) {
+    const i = ruleSlice(r);
+    if (!within(i)) continue;
+    if (state.mode === 'only') add(r.governs, 'ctx');
+    if (!(r.governs in nodeCls)) continue;
+    rules.push({ r, cls: state.mode === 'new' ? (i === state.slice ? 'new' : 'old') : '' });
+  }
+  // keep the packages of every shown node so children never lose their area
+  for (const id of Object.keys(nodeCls)) for (const a of ancestors(id)) add(a, 'ctx');
+  return { nodeCls, edges, rules };
+}
+
+// ---------- element building ----------
+function sizeFor(label, rule) {
+  const max = rule ? 20 : 22, lines = [];
+  let cur = '';
+  for (const w of label.split(' ')) { if ((cur + ' ' + w).trim().length > max && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+  lines.push(cur);
+  const longest = Math.max(...lines.map(l => l.length));
+  const w = Math.round(longest * 7.4 + 30);
+  return { w, h: lines.length * 16 + 18, tw: w - 18 };
+}
+function elements() {
+  const f = filtered(), els = [];
+  present = new Set(Object.keys(f.nodeCls));
+  for (const n of DATA.nodes) {
+    if (!present.has(n.id)) continue;
+    const label = `${n.title} · ${n.slice}`;
+    const sz = sizeFor(label);
+    const cls = [ 'a-' + n.area, f.nodeCls[n.id], n.slice === 'Later' ? 'later' : '', n.area === 'storage' && n.depth > 1 ? 'store' : '', 'd' + n.depth ].filter(Boolean).join(' ');
+    els.push({ group:'nodes', data:{ id:n.id, label, parent:n.parent && present.has(n.parent) ? n.parent : undefined, w:sz.w, h:sz.h, tw:sz.tw, kind:'node', clabel:label }, classes:cls });
+  }
+  for (const { r, cls } of f.rules) {
+    const label = '◇ ' + r.title;
+    const sz = sizeFor(label, true);
+    const p = ruleParent(r);
+    els.push({ group:'nodes', data:{ id:r.id, label, parent:p && present.has(p) ? p : undefined, w:sz.w, h:sz.h - 2, tw:sz.tw, kind:'rule' }, classes:['rule', 'a-' + N[r.governs].area, cls].filter(Boolean).join(' ') });
+    els.push({ group:'edges', data:{ id:'g_' + r.id, source:r.id, target:r.governs, etype:'governs', label:'governs', kind:'governs' }, classes:['governs', cls].filter(Boolean).join(' ') });
+  }
+  for (const { e, cls } of f.edges) {
+    els.push({ group:'edges', data:{ id:e.id, source:e.from, target:e.to, etype:e.type, label:e.label ? `${e.type}: ${e.label}` : e.type, base:e.label || e.type }, classes:[e.type, cls].filter(Boolean).join(' ') });
+  }
+  return els;
+}
+
+// ---------- cytoscape ----------
+const cy = cytoscape({
+  container: document.getElementById('cy'),
+  minZoom: 0.15, maxZoom: 3,
+  style: [
+    { selector:'node', style:{ 'shape':'round-rectangle', 'label':'data(label)', 'width':'data(w)', 'height':'data(h)',
+      'text-wrap':'wrap', 'text-max-width':'data(tw)', 'text-valign':'center', 'text-halign':'center', 'font-size':11,
+      'color':'#1f2328', 'border-width':1.5, 'background-color':'#fff', 'border-color':'#9ca3af' } },
+    { selector:':parent', style:{ 'text-valign':'top', 'text-halign':'center', 'text-margin-y':17, 'text-max-width':'400px', 'font-size':12, 'font-weight':'bold',
+      'padding':'30px', 'background-opacity':0.35, 'border-width':1.5, 'shape':'round-rectangle' } },
+    { selector:':parent.d1', style:{ 'font-size':14, 'border-width':2 } },
+    ...Object.entries(AREA).map(([a, c]) => ({ selector:'node.a-' + a, style:{ 'background-color':c.fill, 'border-color':c.line } })),
+    { selector:'node.a-obs', style:{ 'border-style':'dashed' } },
+    { selector:'node.later', style:{ 'border-style':'dashed' } },
+    { selector:'node.store', style:{ 'shape':'barrel' } },
+    { selector:'node.rule', style:{ 'shape':'cut-rectangle', 'background-color':'#fffbeb', 'border-color':'#b45309', 'border-width':1,
+      'font-size':10, 'color':'#78350f', 'font-style':'italic' } },
+    { selector:'node.cy-expand-collapse-collapsed-node', style:{ 'width':'data(w)', 'height':'data(h)', 'font-weight':'bold',
+      'border-width':2.5, 'background-opacity':1, 'label':'data(clabel)', 'text-valign':'center' } },
+    { selector:'edge', style:{ 'curve-style':'bezier', 'width':1.6, 'line-color':'#6b7280', 'target-arrow-color':'#6b7280',
+      'target-arrow-shape':'triangle', 'arrow-scale':0.9, 'label':'', 'font-size':9, 'color':'#111827',
+      'text-background-color':'#fff', 'text-background-opacity':0.9, 'text-background-padding':2, 'text-rotation':'none' } },
+    { selector:'edge.flow', style:{ 'width':2, 'line-color':TYPE_COLOR.flow, 'target-arrow-color':TYPE_COLOR.flow } },
+    { selector:'edge.calls', style:{ 'width':1, 'line-color':TYPE_COLOR.calls, 'target-arrow-color':TYPE_COLOR.calls, 'target-arrow-shape':'vee' } },
+    { selector:'edge.reads, edge.writes', style:{ 'line-style':'dashed', 'line-dash-pattern':[6,4], 'line-color':TYPE_COLOR.reads, 'target-arrow-color':TYPE_COLOR.reads } },
+    { selector:'edge.loop', style:{ 'line-style':'dashed', 'line-color':TYPE_COLOR.loop, 'target-arrow-color':TYPE_COLOR.loop, 'width':2,
+      'curve-style':'unbundled-bezier', 'control-point-distances':[-70], 'control-point-weights':[0.5] } },
+    { selector:'edge.governs', style:{ 'line-style':'dotted', 'line-color':'#b45309', 'target-arrow-shape':'none', 'width':1.2, 'opacity':0.8 } },
+    { selector:'edge.cy-expand-collapse-collapsed-edge', style:{ 'width':'mapData(count, 1, 8, 2, 5)', 'label':'data(label)' } },
+    { selector:'edge.showlabel, edge.hover, edge.cy-expand-collapse-collapsed-edge.zoomlabel', style:{ 'label':'data(label)' } },
+    { selector:'.old', style:{ 'opacity':0.3 } },
+    { selector:'.ctx', style:{ 'opacity':0.45 } },
+    { selector:':parent.ctx, :parent.old', style:{ 'opacity':0.75, 'background-opacity':0.12 } },
+    { selector:'node.new', style:{ 'border-width':3, 'border-color':'#2563eb', 'underlay-color':'#93c5fd', 'underlay-opacity':0.5, 'underlay-padding':4 } },
+    { selector:'edge.new', style:{ 'line-color':'#2563eb', 'target-arrow-color':'#2563eb', 'width':2.6 } },
+    { selector:'node.sel', style:{ 'underlay-color':'#2563eb', 'underlay-opacity':0.25, 'underlay-padding':6 } },
+    { selector:'node.step', style:{ 'border-width':4, 'border-color':'#f59e0b', 'underlay-color':'#fbbf24', 'underlay-opacity':0.6, 'underlay-padding':7, 'opacity':1 } },
+    { selector:'node.visited', style:{ 'border-color':'#f59e0b', 'border-width':2.5 } },
+    { selector:'edge.stepedge', style:{ 'line-color':'#f59e0b', 'target-arrow-color':'#f59e0b', 'width':4, 'label':'data(label)', 'z-index':99, 'opacity':1 } },
+  ],
+});
+
+window.__cy = cy;   // handy for debugging from the console
+const ec = cy.expandCollapse({ layoutBy:null, fisheye:false, animate:false, undoable:false, cueEnabled:true,
+  expandCollapseCuePosition:'top-left', expandCollapseCueSize:12, groupEdgesOfSameTypeOnCollapse:true,
+  edgeTypeInfo: function () { return this.data('etype') + '>' + this.source().id(); } });
+
+function relabelCollapsed() {
+  cy.nodes('.cy-expand-collapse-collapsed-node').forEach(n => {
+    const kids = descendantsCount(n.id());
+    n.data('clabel', `⊞ ${N[n.id()].title} · ${N[n.id()].slice}\n(${kids} inside)`);
+    const sz = sizeFor(N[n.id()].title + ' · ' + N[n.id()].slice + ' xx');
+    const cw = Math.max(Math.round(sz.w * 1.2) + 20, 140); n.data('w', cw); n.data('h', sz.h + 22); n.data('tw', cw - 20);   // bold label needs extra room
+  });
+  cy.edges('.cy-expand-collapse-collapsed-edge').forEach(e => {
+    const flat = flatEdges(e);
+    const type = flat[0] ? flat[0].data('etype') : '?';
+    e.addClass(type); e.data('etype', type); e.data('count', flat.length);
+    e.data('label', `${type} ×${flat.length}`);
+  });
+}
+function flatEdges(e) {
+  const inner = e.data('collapsedEdges');
+  if (!inner || !inner.length) return [e];
+  let out = []; inner.forEach(x => out = out.concat(flatEdges(x))); return out;
+}
+function descendantsCount(id) { return DATA.nodes.filter(n => present.has(n.id) && ancestors(n.id).includes(id)).length; }
+
+function updateLabels() {
+  // full edge labels only for the selected node's edges (and on hover); merged ×n labels always show
+  cy.edges().removeClass('showlabel');
+  cy.nodes('.sel').connectedEdges().addClass('showlabel');
+  cy.edges('.cy-expand-collapse-collapsed-edge').addClass('zoomlabel');
+}
+cy.on('zoom', updateLabels);
+cy.on('tap', () => setTimeout(updateLabels, 0));
+cy.on('mouseover', 'edge', ev => ev.target.addClass('hover'));
+cy.on('mouseout', 'edge', ev => ev.target.removeClass('hover'));
+cy.on('mouseover', 'node', ev => ev.target.connectedEdges().addClass('hover'));
+cy.on('mouseout', 'node', ev => ev.target.connectedEdges().removeClass('hover'));
+
+function render(opts = {}) {
+  busy = true; window.__ready = false;
+  cy.elements().remove();
+  cy.add(elements());
+  // collapse deepest packages first so nesting is kept
+  const ids = [...state.collapsed].filter(id => present.has(id)).sort((a, b) => N[b].depth - N[a].depth);
+  for (const id of ids) { const n = cy.getElementById(id); if (n.nonempty() && n.isParent()) ec.collapse(n); }
+  ec.collapseAllEdges({ groupEdgesOfSameTypeOnCollapse:true, edgeTypeInfo: function () { return this.data('etype') + '>' + this.source().id(); } });
+  relabelCollapsed();
+  updateLabels();
+  const lay = cy.layout({
+    name:'elk', fit:true, padding:30, animate:false,
+    nodeDimensionsIncludeLabels:true,   // plain layoutDimensions can report 1px for freshly collapsed packages
+    nodeLayoutOptions: n => n.isParent() ? { 'elk.padding':'[top=48,left=20,bottom=20,right=20]' } : {},
+    elk:{ algorithm:'layered', 'elk.direction':'RIGHT', 'elk.hierarchyHandling':'INCLUDE_CHILDREN',
+      'elk.layered.spacing.nodeNodeBetweenLayers':80, 'elk.spacing.nodeNode':28, 'elk.spacing.edgeNode':22, 'elk.spacing.edgeEdge':12,
+      'elk.layered.nodePlacement.strategy':'BRANDES_KOEPF', 'elk.layered.considerModelOrder.strategy':'NODES_AND_EDGES' },
+  });
+  lay.one('layoutstop', () => {
+    busy = false; markButtons(); applyFollow(); applySelection();
+    if (opts.center) { const n = cy.getElementById(opts.center); if (n.nonempty()) cy.animate({ center:{ eles:n }, zoom:Math.max(cy.zoom(), 0.9) }, { duration:250 }); }
+    updateLabels();
+    window.__ready = true;
+  });
+  // run on the next frame: freshly collapsed packages report a 1px size until the renderer has settled them
+  requestAnimationFrame(() => setTimeout(() => lay.run(), 0));
+}
+
+// the +/- badge (extension cue) changes the graph itself; mirror that into state, then re-layout
+cy.on('expandcollapse.aftercollapse', ev => { if (busy) return; state.collapsed.add(ev.target.id()); setTimeout(render, 0); });
+cy.on('expandcollapse.afterexpand', ev => { if (busy) return; state.collapsed.delete(ev.target.id()); setTimeout(render, 0); });
+cy.on('dbltap', 'node', ev => {
+  const id = ev.target.id(); if (!N[id] || !N[id].pkg) return;
+  if (state.collapsed.has(id)) state.collapsed.delete(id); else state.collapsed.add(id);
+  render();
+});
+
+// ---------- toolbar ----------
+const pkgs = DATA.nodes.filter(n => n.pkg);
+const VIEWS = {
+  areas: () => new Set(pkgs.map(n => n.id)),
+  l2: () => new Set(pkgs.filter(n => n.depth >= 2).map(n => n.id)),
+  all: () => new Set(),
+};
+let view = 'l2';
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; state.collapsed = VIEWS[view](); render(); });
+document.getElementById('fit').onclick = () => cy.fit(undefined, 30);
+const chips = document.getElementById('chips');
+ORDER.forEach((s, i) => {
+  const b = document.createElement('button'); b.textContent = s; b.dataset.slice = i;
+  b.title = DATA.slices[i].text;
+  b.onclick = () => { state.slice = i; render(); }; chips.appendChild(b);
+});
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { state.mode = b.dataset.mode; render(); });
+document.getElementById('later').onclick = () => { state.later = !state.later; render(); };
+function markButtons() {
+  document.querySelectorAll('[data-slice]').forEach(b => b.classList.toggle('on', +b.dataset.slice === state.slice));
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  document.getElementById('later').classList.toggle('on', state.later);
+  document.getElementById('play').textContent = state.timer ? 'Pause' : 'Play';
+}
+
+// ---------- follow mode ----------
+const pathSel = document.getElementById('path');
+DATA.paths.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.title; pathSel.appendChild(o); });
+function visibleSteps() {
+  const p = DATA.paths.find(p => p.id === state.path); if (!p) return [];
+  // a step is shown when its node passes the slice filter (context-only nodes do not count)
+  return p.steps.filter(id => within(sIdx(N[id].slice)));
+}
+function goStep(i) {
+  const steps = visibleSteps(); if (!steps.length) { state.step = -1; applyFollow(); return; }
+  state.step = Math.max(0, Math.min(i, steps.length - 1));
+  const need = [...ancestors(steps[state.step])].filter(a => state.collapsed.has(a));
+  if (state.step > 0) ancestors(steps[state.step - 1]).forEach(a => state.collapsed.has(a) && need.push(a));
+  if (need.length) { need.forEach(a => state.collapsed.delete(a)); render({ center:steps[state.step] }); }
+  else { applyFollow(); const n = cy.getElementById(steps[state.step]); if (n.nonempty()) cy.animate({ center:{ eles:n } }, { duration:250 }); }
+}
+function findEdge(a, b) {
+  const e = DATA.edges.find(e => e.from === a && e.to === b) || DATA.edges.find(e => e.from === b && e.to === a);
+  return e ? cy.getElementById(e.id) : cy.collection();
+}
+function applyFollow() {
+  cy.elements().removeClass('step visited stepedge');
+  const label = document.getElementById('step');
+  const steps = visibleSteps();
+  if (!state.path || state.step < 0 || !steps.length) { label.textContent = state.path ? `${steps.length} steps; press Next` : ''; return; }
+  steps.slice(0, state.step).forEach(id => cy.getElementById(id).addClass('visited'));
+  const id = steps[state.step];
+  cy.getElementById(id).addClass('step');
+  if (state.step > 0) findEdge(steps[state.step - 1], id).addClass('stepedge');
+  label.innerHTML = `<b>Step ${state.step + 1} / ${steps.length}:</b> ${esc(N[id].title)}`;
+}
+pathSel.onchange = () => { state.path = pathSel.value; state.step = -1; stopPlay(); applyFollow(); if (state.path) goStep(0); };
+document.getElementById('next').onclick = () => { if (!state.path) { pathSel.value = DATA.paths[0].id; state.path = pathSel.value; state.step = -1; } goStep(state.step + 1); };
+document.getElementById('prev').onclick = () => state.path && goStep(state.step - 1);
+function stopPlay() { if (state.timer) clearInterval(state.timer); state.timer = null; markButtons(); }
+document.getElementById('play').onclick = () => {
+  if (state.timer) return stopPlay();
+  if (!state.path) { pathSel.value = DATA.paths[0].id; state.path = pathSel.value; state.step = -1; }
+  if (state.step >= visibleSteps().length - 1) state.step = -1;
+  state.timer = setInterval(() => { if (busy) return; if (state.step >= visibleSteps().length - 1) return stopPlay(); goStep(state.step + 1); }, 1400);
+  markButtons(); goStep(state.step + 1);
+};
+
+// ---------- side panel ----------
+let selected = null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const link = id => `<a data-jump="${esc(id)}">${esc((N[id] || R[id]).title)}</a>`;
+function codeOf(id) { if (N[id].code) return [N[id].code, false]; for (const a of ancestors(id)) if (N[a].code) return [N[a].code, true]; return [null, false]; }
+function shown(id) { return present.has(id) || (R[id] && present.has(R[id].governs)); }
+function showPanel(id) {
+  selected = id; applySelection();
+  const side = document.getElementById('sidebody');
+  if (R[id]) {
+    const r = R[id];
+    side.innerHTML = `<h2>◇ ${esc(r.title)}</h2><span class="tag">rule</span><span class="tag">${r.slice}</span>
+      <h3>Governs</h3><ul><li>${link(r.governs)}</li></ul>`;
+  } else {
+    const n = N[id], [code, inh] = codeOf(id);
+    const fam = new Set([id, ...ancestors(id)]);
+    const desc = DATA.nodes.filter(x => ancestors(x.id).includes(id)).map(x => x.id);
+    const rules = DATA.rules.filter(r => r.governs === id);
+    const out = DATA.edges.filter(e => e.from === id), inc = DATA.edges.filter(e => e.to === id);
+    const jr = DATA.journey.filter(j => j.uses.some(u => fam.has(u) || desc.includes(u)));
+    const eli = (e, other) => `<li><span class="tag">${e.type}</span>${link(other)}${e.label ? ' <span class="muted">· ' + esc(e.label) + '</span>' : ''} <span class="muted">(${e.slice})</span></li>`;
+    const crumbs = ancestors(id).reverse().map(link).join(' › ');
+    side.innerHTML = `${crumbs ? '<div class="muted" style="font-size:11px">' + crumbs + '</div>' : ''}
+      <h2>${esc(n.title)}</h2><span class="tag">${n.slice}</span><span class="tag">${n.area}</span>${n.pkg ? '<span class="tag">package</span>' : ''}
+      ${code ? `<h3>Code</h3><code>${esc(code)}</code>${inh ? ' <span class="muted">(from parent)</span>' : ''}` : ''}
+      ${n.details ? `<h3>Details</h3><p style="margin:0">${esc(n.details)}</p>` : ''}
+      ${desc.length ? `<h3>Inside</h3><ul>${DATA.nodes.filter(x => x.parent === id).map(x => '<li>' + link(x.id) + ' <span class="muted">(' + x.slice + ')</span></li>').join('')}</ul>` : ''}
+      <h3>Rules</h3>${rules.length ? '<ul>' + rules.map(r => `<li>${link(r.id)} <span class="muted">(${r.slice})</span></li>`).join('') + '</ul>' : '<span class="muted">none</span>'}
+      <h3>Outgoing</h3>${out.length ? '<ul>' + out.map(e => eli(e, e.to)).join('') + '</ul>' : '<span class="muted">none</span>'}
+      <h3>Incoming</h3>${inc.length ? '<ul>' + inc.map(e => eli(e, e.from)).join('') + '</ul>' : '<span class="muted">none</span>'}
+      <h3>Used by journey steps</h3>${jr.length ? '<ul>' + jr.map(j => `<li>${j.actor ? esc((ACT[j.actor] || {title:j.actor}).title) + ' · ' : ''}${esc(j.title)}${j.slice ? ' <span class="muted">(' + j.slice + ')</span>' : ''}</li>`).join('') + '</ul>' : '<span class="muted">none</span>'}`;
+  }
+  side.querySelectorAll('[data-jump]').forEach(a => a.onclick = () => jump(a.dataset.jump));
+}
+function applySelection() { cy.nodes().removeClass('sel'); if (selected) cy.getElementById(selected).addClass('sel'); }
+function jump(id) {
+  const target = R[id] ? R[id].governs : id;
+  if (!shown(id)) { document.getElementById('sidebody').insertAdjacentHTML('afterbegin', '<p class="muted">That item is outside the current slice filter.</p>'); }
+  const need = ancestors(target).filter(a => state.collapsed.has(a));
+  showPanel(id);
+  if (need.length) { need.forEach(a => state.collapsed.delete(a)); render({ center:id }); }
+  else { const n = cy.getElementById(id); if (n.nonempty()) cy.animate({ center:{ eles:n } }, { duration:250 }); }
+}
+cy.on('tap', 'node', ev => { setSide(sideState === 'closed' ? 'normal' : sideState); showPanel(ev.target.id()); });
+// ---------- side panel: normal / wide / closed ----------
+let sideState = 'normal';
+try { sideState = localStorage.getItem('sm-side') || 'normal'; } catch (e) {}
+function setSide(st) {
+  sideState = st;
+  const m = document.getElementById('main');
+  m.classList.toggle('side-wide', st === 'wide'); m.classList.toggle('side-closed', st === 'closed');
+  document.getElementById('side-wide').textContent = st === 'wide' ? '⇔ Narrower' : '⇔ Wider';
+  try { localStorage.setItem('sm-side', st); } catch (e) {}
+  requestAnimationFrame(() => cy.resize());
+}
+document.getElementById('side-wide').onclick = () => setSide(sideState === 'wide' ? 'normal' : 'wide');
+document.getElementById('side-close').onclick = () => setSide('closed');
+document.getElementById('side-open').onclick = () => setSide('normal');
+addEventListener('keydown', e => { if (e.key === 'Escape' && sideState !== 'closed') setSide('closed'); });
+setSide(sideState);
+
+// ---------- legend ----------
+const line = (dash, color, arrow, w = 2, curve = false) => `<svg width="34" height="12"><path d="${curve ? 'M2 10 Q17 -4 26 8' : 'M2 6 L26 6'}" stroke="${color}" stroke-width="${w}" fill="none" ${dash ? `stroke-dasharray="${dash}"` : ''}/>${arrow ? `<path d="M26 2 L33 6 L26 10 Z" fill="${color}"/>` : ''}</svg>`;
+document.getElementById('legend').innerHTML = `<div class="cols">${Object.entries(AREA).map(([a, c]) =>
+  `<div class="row"><span class="sw" style="background:${c.fill};border-color:${c.line};${a === 'obs' ? 'border-style:dashed' : ''}"></span>${a}</div>`).join('')}</div>
+  <div class="row">${line('', TYPE_COLOR.flow, true)} flow</div>
+  <div class="row">${line('', TYPE_COLOR.calls, true, 1)} calls</div>
+  <div class="row">${line('5 3', TYPE_COLOR.reads, true)} reads / writes</div>
+  <div class="row">${line('5 3', TYPE_COLOR.loop, true, 2, true)} loop</div>
+  <div class="row">${line('1 3', '#b45309', false, 1.5)} governs (◇ rule)</div>
+  <div class="row"><span class="sw" style="border-style:dashed;border-color:#6b7280"></span>Later (not scheduled)</div>`;
+
+state.collapsed = VIEWS[view]();
+render();
+</script>
+</body>
+</html>

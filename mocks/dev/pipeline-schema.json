@@ -1,0 +1,813 @@
+{
+  "current_slice": "S1",
+  "steps": [
+    {
+      "id": "loaders",
+      "label": "Loaders",
+      "description": "Which file kinds are read and how large a file may be.",
+      "slice": "S1",
+      "settings": [
+        {
+          "key": "loaders.swagger",
+          "label": "Swagger / OpenAPI",
+          "type": "toggle",
+          "default": true,
+          "slice": "S1"
+        },
+        {
+          "key": "loaders.postman",
+          "label": "Postman collections",
+          "type": "toggle",
+          "default": true,
+          "slice": "S1"
+        },
+        {
+          "key": "loaders.latex",
+          "label": "LaTeX",
+          "type": "toggle",
+          "default": true,
+          "slice": "S1"
+        },
+        {
+          "key": "loaders.pdf",
+          "label": "PDF",
+          "type": "toggle",
+          "default": true,
+          "slice": "S1",
+          "help": "Encrypted PDFs fail with pdf_encrypted."
+        },
+        {
+          "key": "loaders.text",
+          "label": "Plain text and Markdown",
+          "type": "toggle",
+          "default": true,
+          "slice": "S1"
+        },
+        {
+          "key": "loaders.max_file_mb",
+          "label": "Max file size",
+          "type": "number",
+          "default": 25,
+          "slice": "S1",
+          "min": 1,
+          "max": 100,
+          "unit": "MB",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "chunking",
+      "label": "Chunking",
+      "description": "How documents are cut into passages.",
+      "slice": "S1",
+      "settings": [
+        {
+          "key": "chunking.size",
+          "label": "Chunk size",
+          "type": "number",
+          "default": 600,
+          "slice": "S1",
+          "min": 100,
+          "max": 2000,
+          "step": 50,
+          "unit": "tokens",
+          "required": true,
+          "help": "Smaller chunks are more precise, larger ones keep more context."
+        },
+        {
+          "key": "chunking.overlap",
+          "label": "Overlap",
+          "type": "number",
+          "default": 80,
+          "slice": "S1",
+          "min": 0,
+          "max": 400,
+          "step": 10,
+          "unit": "tokens"
+        },
+        {
+          "key": "chunking.strategy",
+          "label": "Strategy",
+          "type": "select",
+          "default": "fixed",
+          "slice": "S4",
+          "options": [
+            {
+              "value": "fixed",
+              "label": "Fixed size"
+            },
+            {
+              "value": "by_endpoint",
+              "label": "One chunk per endpoint"
+            },
+            {
+              "value": "semantic",
+              "label": "Semantic"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding",
+      "label": "Embedding",
+      "description": "Turns passages into vectors.",
+      "slice": "S1",
+      "settings": [
+        {
+          "key": "embedding.model",
+          "label": "Model",
+          "type": "select",
+          "default": "embed-small",
+          "slice": "S1",
+          "options": [
+            {
+              "value": "embed-small",
+              "label": "embed-small (fast)"
+            },
+            {
+              "value": "embed-large",
+              "label": "embed-large (accurate)"
+            },
+            {
+              "value": "local-minilm",
+              "label": "local-minilm (offline)"
+            }
+          ]
+        },
+        {
+          "key": "embedding.batch_size",
+          "label": "Batch size",
+          "type": "number",
+          "default": 32,
+          "slice": "S1",
+          "min": 1,
+          "max": 256,
+          "required": true
+        },
+        {
+          "key": "embedding.max_parallel",
+          "label": "Max parallel batches",
+          "type": "number",
+          "default": 4,
+          "slice": "S1",
+          "min": 1,
+          "max": 16
+        }
+      ]
+    },
+    {
+      "id": "storage",
+      "label": "Storage",
+      "description": "Where vectors and keyword indexes live.",
+      "slice": "S1",
+      "settings": [
+        {
+          "key": "storage.vector_store",
+          "label": "Vector store",
+          "type": "select",
+          "default": "chroma",
+          "slice": "S1",
+          "options": [
+            {
+              "value": "chroma",
+              "label": "Chroma (local)"
+            },
+            {
+              "value": "pgvector",
+              "label": "Postgres + pgvector"
+            },
+            {
+              "value": "memory",
+              "label": "In memory (tests)"
+            }
+          ]
+        },
+        {
+          "key": "storage.bm25",
+          "label": "Keyword index (BM25)",
+          "type": "toggle",
+          "default": false,
+          "slice": "S2",
+          "help": "Needed for hybrid retrieval."
+        }
+      ]
+    },
+    {
+      "id": "retrieval",
+      "label": "Retrieval",
+      "description": "How passages are found for a question.",
+      "slice": "S1",
+      "settings": [
+        {
+          "key": "retrieval.mode",
+          "label": "Mode",
+          "type": "select",
+          "default": "semantic",
+          "slice": "S2",
+          "options": [
+            {
+              "value": "semantic",
+              "label": "Semantic"
+            },
+            {
+              "value": "hybrid",
+              "label": "Hybrid (semantic + keyword)"
+            }
+          ]
+        },
+        {
+          "key": "retrieval.top_k",
+          "label": "Passages to retrieve (top-k)",
+          "type": "range",
+          "default": 6,
+          "slice": "S1",
+          "min": 1,
+          "max": 20,
+          "step": 1
+        },
+        {
+          "key": "retrieval.fusion_weight",
+          "label": "Fusion weight (semantic share)",
+          "type": "range",
+          "default": 0.5,
+          "slice": "S2",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "help": "Only used in hybrid mode."
+        },
+        {
+          "key": "retrieval.reranker",
+          "label": "Reranker",
+          "type": "toggle",
+          "default": false,
+          "slice": "S4"
+        }
+      ]
+    },
+    {
+      "id": "generation",
+      "label": "LLM",
+      "slice": "S1",
+      "description": "Which model does each job, its backup if the provider fails, and how hard it thinks.",
+      "group_selector": {
+        "label": "Use for",
+        "options": [
+          {
+            "value": "chat",
+            "label": "User chat"
+          },
+          {
+            "value": "crag",
+            "label": "Corrective RAG"
+          },
+          {
+            "value": "eval_answer",
+            "label": "Evaluation answer"
+          },
+          {
+            "value": "eval_judge",
+            "label": "Evaluation judge"
+          },
+          {
+            "value": "assistant",
+            "label": "Assistant"
+          }
+        ]
+      },
+      "settings": [
+        {
+          "key": "chat_model",
+          "label": "Model",
+          "type": "select",
+          "slice": "S1",
+          "group": "chat",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "The model that does this job. Prices are per 1M input / output tokens.",
+          "default": "openai/gpt-5-mini",
+          "reindex": false
+        },
+        {
+          "key": "llm_chat_backup",
+          "label": "Backup model",
+          "type": "select",
+          "slice": "S1",
+          "group": "chat",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "Used only when the main model's provider fails (down, timeout, rate limit).",
+          "default": "anthropic/claude-haiku-5.5",
+          "reindex": false
+        },
+        {
+          "key": "agent_reasoning_effort",
+          "label": "Reasoning effort",
+          "type": "select",
+          "slice": "S1",
+          "group": "chat",
+          "options": [
+            {
+              "value": "",
+              "label": "Model default"
+            },
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": "Lower is faster and cheaper.",
+          "default": "low",
+          "reindex": false
+        },
+        {
+          "key": "llm_crag_model",
+          "label": "Model",
+          "type": "select",
+          "slice": "S1",
+          "group": "crag",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "The model that does this job. Prices are per 1M input / output tokens.",
+          "default": "anthropic/claude-haiku-5.5",
+          "reindex": false
+        },
+        {
+          "key": "llm_crag_backup",
+          "label": "Backup model",
+          "type": "select",
+          "slice": "S1",
+          "group": "crag",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "Used only when the main model's provider fails (down, timeout, rate limit).",
+          "default": "openai/gpt-5-mini",
+          "reindex": false
+        },
+        {
+          "key": "llm_crag_effort",
+          "label": "Reasoning effort",
+          "type": "select",
+          "slice": "S1",
+          "group": "crag",
+          "options": [
+            {
+              "value": "",
+              "label": "Model default"
+            },
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": "Lower is faster and cheaper.",
+          "default": "low",
+          "reindex": false
+        },
+        {
+          "key": "llm_eval_answer_model",
+          "label": "Model",
+          "type": "select",
+          "slice": "S1",
+          "group": "eval_answer",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "The model that does this job. Prices are per 1M input / output tokens.",
+          "default": "openai/gpt-5-mini",
+          "reindex": false
+        },
+        {
+          "key": "llm_eval_answer_backup",
+          "label": "Backup model",
+          "type": "select",
+          "slice": "S1",
+          "group": "eval_answer",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "Used only when the main model's provider fails (down, timeout, rate limit).",
+          "default": "anthropic/claude-haiku-5.5",
+          "reindex": false
+        },
+        {
+          "key": "llm_eval_answer_effort",
+          "label": "Reasoning effort",
+          "type": "select",
+          "slice": "S1",
+          "group": "eval_answer",
+          "options": [
+            {
+              "value": "",
+              "label": "Model default"
+            },
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": "Lower is faster and cheaper.",
+          "default": "low",
+          "reindex": false
+        },
+        {
+          "key": "llm_eval_judge_model",
+          "label": "Model",
+          "type": "select",
+          "slice": "S1",
+          "group": "eval_judge",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "The model that does this job. Prices are per 1M input / output tokens.",
+          "default": "google/gemini-2.5-flash",
+          "reindex": false
+        },
+        {
+          "key": "llm_eval_judge_backup",
+          "label": "Backup model",
+          "type": "select",
+          "slice": "S1",
+          "group": "eval_judge",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "Used only when the main model's provider fails (down, timeout, rate limit).",
+          "default": "openai/gpt-5-mini",
+          "reindex": false
+        },
+        {
+          "key": "llm_eval_judge_effort",
+          "label": "Reasoning effort",
+          "type": "select",
+          "slice": "S1",
+          "group": "eval_judge",
+          "options": [
+            {
+              "value": "",
+              "label": "Model default"
+            },
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": "Lower is faster and cheaper.",
+          "default": "low",
+          "reindex": false
+        },
+        {
+          "key": "llm_assistant_model",
+          "label": "Model",
+          "type": "select",
+          "slice": "S1",
+          "group": "assistant",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "The model that does this job. Prices are per 1M input / output tokens.",
+          "default": "openai/gpt-5-mini",
+          "reindex": false
+        },
+        {
+          "key": "llm_assistant_backup",
+          "label": "Backup model",
+          "type": "select",
+          "slice": "S1",
+          "group": "assistant",
+          "options": [
+            {
+              "value": "openai/gpt-5-mini",
+              "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"
+            },
+            {
+              "value": "openai/gpt-4.1-mini",
+              "label": "GPT-4.1 mini ($0.40 / $1.60 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-5.5",
+              "label": "Claude Haiku 5.5 ($0.10 / $0.50 per 1M)"
+            },
+            {
+              "value": "anthropic/claude-haiku-4.5",
+              "label": "Claude Haiku 4.5 ($1.00 / $5.00 per 1M)"
+            },
+            {
+              "value": "google/gemini-2.5-flash",
+              "label": "Gemini 2.5 Flash ($0.30 / $2.50 per 1M)"
+            }
+          ],
+          "help": "Used only when the main model's provider fails (down, timeout, rate limit).",
+          "default": "google/gemini-2.5-flash",
+          "reindex": false
+        },
+        {
+          "key": "llm_assistant_effort",
+          "label": "Reasoning effort",
+          "type": "select",
+          "slice": "S1",
+          "group": "assistant",
+          "options": [
+            {
+              "value": "",
+              "label": "Model default"
+            },
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": "Lower is faster and cheaper.",
+          "default": "low",
+          "reindex": false
+        }
+      ]
+    },
+    {
+      "id": "guards",
+      "label": "Guards",
+      "description": "Checks on what comes in.",
+      "slice": "S5",
+      "settings": [
+        {
+          "key": "guards.input_checks",
+          "label": "Input checks",
+          "type": "toggle",
+          "default": true,
+          "slice": "S5"
+        },
+        {
+          "key": "guards.injection_filter",
+          "label": "Prompt-injection filter",
+          "type": "toggle",
+          "default": true,
+          "slice": "S5"
+        },
+        {
+          "key": "guards.max_length",
+          "label": "Max question length",
+          "type": "number",
+          "default": 2000,
+          "slice": "S5",
+          "min": 100,
+          "max": 8000,
+          "unit": "chars"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "label": "Tools",
+      "description": "What the assistant may call.",
+      "slice": "S3",
+      "settings": [
+        {
+          "key": "tools.lookup_endpoint",
+          "label": "lookup_endpoint",
+          "type": "toggle",
+          "default": true,
+          "slice": "S3",
+          "help": "Reads the full spec of one endpoint."
+        },
+        {
+          "key": "tools.compare_sources",
+          "label": "compare_sources",
+          "type": "toggle",
+          "default": true,
+          "slice": "S3"
+        },
+        {
+          "key": "tools.suggest_api",
+          "label": "suggest_api",
+          "type": "toggle",
+          "default": false,
+          "slice": "S3"
+        },
+        {
+          "key": "tools.memory",
+          "label": "Conversation memory",
+          "type": "toggle",
+          "default": false,
+          "slice": "S3"
+        }
+      ]
+    }
+  ]
+}

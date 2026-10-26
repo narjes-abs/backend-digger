@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+  :root {
+    --ground: #f6f7f8;
+    --field: #e8ebed;
+    --ink: #111418;
+    --accent: #0b5f4a;
+    --on-accent: #ffffff;
+    --error: #b3261e;
+    --margin: clamp(20px, 4vw, 48px);
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font);
+    font-size: 18px;
+    line-height: 1.5;
+    font-weight: 400;
+    color: var(--ink);
+    background: var(--ground);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+
+  .page {
+    min-height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* left: one flat field of colour carrying the big words */
+  .intro {
+    background: var(--accent);
+    color: var(--on-accent);
+    padding: var(--margin);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 100svh;
+  }
+  .brand { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; color: inherit; }
+  .intro h1 {
+    font-size: clamp(56px, 8.4vw, 136px);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+    font-weight: 700;
+    max-width: 8ch;
+  }
+  .intro p { font-size: 20px; max-width: 28ch; font-weight: 300; }
+
+  /* right: the form */
+  .panel {
+    padding: var(--margin);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+  }
+  form { width: 100%; max-width: 420px; margin-inline: auto; display: grid; gap: 28px; }
+  form h2 { font-size: 36px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; }
+
+  .row { display: grid; gap: 8px; }
+  .label-line { display: flex; justify-content: space-between; align-items: baseline; }
+  label { font-size: 16px; font-weight: 600; }
+  a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { color: var(--accent); }
+
+  input[type="email"], input[type="password"], input[type="text"] {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: var(--field);
+    border: 0;
+    border-radius: 0;
+    padding: 16px 16px;
+    min-height: 56px;
+    transition: background-color .15s ease;
+  }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible { background: #dde2e5; }
+  input[aria-invalid="true"] { outline: 3px solid var(--error); outline-offset: 0; }
+
+  .pw { position: relative; }
+  .pw input { padding-right: 84px; }
+  .toggle {
+    position: absolute; right: 4px; top: 4px; bottom: 4px;
+    padding: 0 14px;
+    font: inherit; font-size: 16px; font-weight: 600;
+    color: var(--ink); background: transparent; border: 0; cursor: pointer;
+  }
+  .toggle:hover { color: var(--accent); }
+
+  .check { display: flex; align-items: center; gap: 12px; font-weight: 400; font-size: 16px; }
+  .check input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+
+  .submit {
+    font: inherit; font-weight: 700;
+    min-height: 56px;
+    background: var(--accent);
+    color: var(--on-accent);
+    border: 0; border-radius: 0;
+    cursor: pointer;
+    transition: transform .12s ease, background-color .15s ease;
+  }
+  .submit:hover { background: #084a39; }
+  .submit:active { transform: translateY(1px); }
+
+  .msg { font-size: 16px; color: var(--error); }
+  .msg:empty { display: none; }
+  .alt { font-size: 16px; }
+
+  @media (max-width: 800px) {
+    .page { grid-template-columns: 1fr; }
+    .intro { min-height: 0; gap: 56px; padding-block: 28px 40px; }
+    .intro h1 { font-size: clamp(52px, 17vw, 84px); max-width: none; }
+    .panel { min-height: 0; padding-block: 40px 56px; }
+    form h2 { font-size: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="intro" aria-label="Welcome">
+    <a class="brand" href="#">Yourapp</a>
+    <h1>Welcome back.</h1>
+    <p>Sign in to pick up where you left off.</p>
+  </section>
+
+  <section class="panel">
+    <form id="login" novalidate>
+      <h2>Sign in</h2>
+
+      <div class="row">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      </div>
+
+      <div class="row">
+        <div class="label-line">
+          <label for="password">Password</label>
+          <a href="#">Forgot password?</a>
+        </div>
+        <div class="pw">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="toggle" type="button" id="toggle" aria-controls="password" aria-pressed="false" hidden>Show</button>
+        </div>
+      </div>
+
+      <label class="check"><input type="checkbox" name="remember"> Keep me signed in</label>
+
+      <p class="msg" id="msg" role="alert"></p>
+
+      <button class="submit" type="submit">Sign in</button>
+
+      <p class="alt">New here? <a href="#">Create an account</a></p>
+    </form>
+  </section>
+</main>
+
+<script>
+  // Progressive enhancement: the form works without any of this.
+  var pw = document.getElementById('password');
+  var toggle = document.getElementById('toggle');
+  var form = document.getElementById('login');
+  var email = document.getElementById('email');
+  var msg = document.getElementById('msg');
+
+  toggle.hidden = false;
+  toggle.addEventListener('click', function () {
+    var show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(show));
+  });
+
+  form.addEventListener('submit', function (e) {
+    var problem = '';
+    email.removeAttribute('aria-invalid');
+    pw.removeAttribute('aria-invalid');
+    if (!/^\S+@\S+\.\S+$/.test(email.value)) {
+      problem = 'Enter a valid email address.';
+      email.setAttribute('aria-invalid', 'true');
+    } else if (!pw.value) {
+      problem = 'Enter your password.';
+      pw.setAttribute('aria-invalid', 'true');
+    }
+    msg.textContent = problem;
+    if (problem) { e.preventDefault(); (email.getAttribute('aria-invalid') ? email : pw).focus(); }
+    // else: submit to your backend (set the form's action/method).
+  });
+</script>
+</body>
+</html>

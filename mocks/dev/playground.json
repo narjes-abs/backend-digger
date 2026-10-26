@@ -1,0 +1,198 @@
+{
+  "answers": [
+    {
+      "keywords": [
+        "refund",
+        "saved card"
+      ],
+      "answer": "There is no documented API that refunds to a saved card. POST /payments/{id}/refunds refunds to the original payment method only. A new endpoint could accept a card id from POST /customers/{id}/cards.",
+      "trace": {
+        "chunks": [
+          {
+            "id": "c1",
+            "source": "Payments (Postman)",
+            "location": "refunds.postman.json#POST /payments/{id}/refunds",
+            "score": 0.71,
+            "snippet": "Refunds a captured payment to the original method. Body: amount, reason."
+          },
+          {
+            "id": "c2",
+            "source": "Payments (Postman)",
+            "location": "saved-cards.postman.json#POST /customers/{id}/cards",
+            "score": 0.64,
+            "snippet": "Stores a tokenised card for a customer."
+          },
+          {
+            "id": "c3",
+            "source": "checkout-service (git)",
+            "location": "docs/errors.md",
+            "score": 0.41,
+            "snippet": "refund_not_supported: the payment method cannot be refunded."
+          }
+        ],
+        "tools": [
+          {
+            "name": "lookup_endpoint",
+            "args": {
+              "api_key": "POST /payments/{id}/refunds"
+            },
+            "result": {
+              "found": true,
+              "fields": [
+                "amount",
+                "reason"
+              ]
+            },
+            "ms": 64,
+            "ok": true
+          }
+        ],
+        "prompt_tokens": 3180,
+        "output_tokens": 214,
+        "total_ms": 2394,
+        "stages": [
+          {
+            "stage": "retrieving",
+            "ms": 240
+          },
+          {
+            "stage": "thinking",
+            "ms": 610
+          },
+          {
+            "stage": "calling_tool",
+            "ms": 64
+          },
+          {
+            "stage": "writing",
+            "ms": 1480
+          }
+        ]
+      }
+    },
+    {
+      "keywords": [
+        "order",
+        "create"
+      ],
+      "answer": "Create an order with POST /orders. Send Authorization and Idempotency-Key headers and a body with customer_id and items. It returns 201 with the order id and status \"pending\".",
+      "trace": {
+        "chunks": [
+          {
+            "id": "c1",
+            "source": "Shop API (Swagger)",
+            "location": "orders.json#POST /orders",
+            "score": 0.89,
+            "snippet": "Creates an order from a cart or an item list. Returns 201."
+          },
+          {
+            "id": "c2",
+            "source": "checkout-service (git)",
+            "location": "docs/checkout-flow.md",
+            "score": 0.66,
+            "snippet": "Orders are created at the start of checkout and confirmed after payment."
+          }
+        ],
+        "tools": [],
+        "prompt_tokens": 2540,
+        "output_tokens": 187,
+        "total_ms": 1840,
+        "stages": [
+          {
+            "stage": "retrieving",
+            "ms": 210
+          },
+          {
+            "stage": "thinking",
+            "ms": 420
+          },
+          {
+            "stage": "writing",
+            "ms": 1210
+          }
+        ]
+      }
+    },
+    {
+      "keywords": [
+        "payment",
+        "header"
+      ],
+      "answer": "POST /payments needs Authorization, Content-Type and Idempotency-Key. Amounts are in minor units.",
+      "trace": {
+        "chunks": [
+          {
+            "id": "c1",
+            "source": "Payments (Postman)",
+            "location": "payments.postman.json#POST /payments",
+            "score": 0.9,
+            "snippet": "Headers: Authorization (Bearer), Idempotency-Key (required), Content-Type: application/json."
+          }
+        ],
+        "tools": [
+          {
+            "name": "lookup_endpoint",
+            "args": {
+              "api_key": "POST /payments"
+            },
+            "result": {
+              "found": true,
+              "headers": 3
+            },
+            "ms": 58,
+            "ok": true
+          }
+        ],
+        "prompt_tokens": 2290,
+        "output_tokens": 142,
+        "total_ms": 1228,
+        "stages": [
+          {
+            "stage": "retrieving",
+            "ms": 190
+          },
+          {
+            "stage": "calling_tool",
+            "ms": 58
+          },
+          {
+            "stage": "writing",
+            "ms": 980
+          }
+        ]
+      }
+    }
+  ],
+  "fallback": {
+    "answer": "I could not find this in the indexed documentation. Try naming the endpoint or the service.",
+    "trace": {
+      "chunks": [
+        {
+          "id": "c1",
+          "source": "Shop API (Swagger)",
+          "location": "orders.json#GET /orders/{id}",
+          "score": 0.38,
+          "snippet": "Returns one order."
+        }
+      ],
+      "tools": [],
+      "prompt_tokens": 1980,
+      "output_tokens": 66,
+      "total_ms": 1040,
+      "stages": [
+        {
+          "stage": "retrieving",
+          "ms": 220
+        },
+        {
+          "stage": "thinking",
+          "ms": 300
+        },
+        {
+          "stage": "writing",
+          "ms": 520
+        }
+      ]
+    }
+  }
+}

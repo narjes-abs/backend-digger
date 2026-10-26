@@ -1,0 +1,254 @@
+{
+  "default": {
+    "profile_id": "default",
+    "ran_at": "2026-10-19T13:30:00Z",
+    "rows": [
+      {
+        "question_id": "t01",
+        "hit": true,
+        "score": 0.83,
+        "ms": 2134,
+        "retrieved": [
+          "POST /orders",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /orders. See the Shop API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t02",
+        "hit": true,
+        "score": 0.86,
+        "ms": 2735,
+        "retrieved": [
+          "POST /payments",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /payments. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t03",
+        "hit": true,
+        "score": 0.89,
+        "ms": 1459,
+        "retrieved": [
+          "GET /customers/{id}/addresses",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use GET /customers/{id}/addresses. See the Customers API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t04",
+        "hit": false,
+        "score": 0.47,
+        "ms": 1910,
+        "retrieved": [
+          "GET /orders/{id}",
+          "POST /orders",
+          "GET /products"
+        ],
+        "answer": "I could not find a documented API for this; the closest match is GET /orders/{id}."
+      },
+      {
+        "question_id": "t05",
+        "hit": true,
+        "score": 0.84,
+        "ms": 1721,
+        "retrieved": [
+          "POST /checkout",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /checkout. See the checkout-service (git) for headers and body fields."
+      },
+      {
+        "question_id": "t06",
+        "hit": true,
+        "score": 0.74,
+        "ms": 2360,
+        "retrieved": [
+          "POST /orders/{id}/cancel",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /orders/{id}/cancel. See the Shop API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t07",
+        "hit": false,
+        "score": 0.47,
+        "ms": 2179,
+        "retrieved": [
+          "GET /orders/{id}",
+          "POST /orders",
+          "GET /products"
+        ],
+        "answer": "I could not find a documented API for this; the closest match is GET /orders/{id}."
+      },
+      {
+        "question_id": "t08",
+        "hit": true,
+        "score": 0.82,
+        "ms": 2575,
+        "retrieved": [
+          "POST /customers/{id}/cards",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /customers/{id}/cards. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t09",
+        "hit": true,
+        "score": 0.76,
+        "ms": 1843,
+        "retrieved": [
+          "POST /webhooks/payments",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /webhooks/payments. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t10",
+        "hit": false,
+        "score": 0.38,
+        "ms": 1772,
+        "retrieved": [
+          "GET /orders/{id}",
+          "POST /orders",
+          "GET /products"
+        ],
+        "answer": "I could not find a documented API for this; the closest match is GET /orders/{id}."
+      }
+    ]
+  },
+  "hybrid-test": {
+    "profile_id": "hybrid-test",
+    "ran_at": "2026-10-19T15:00:00Z",
+    "rows": [
+      {
+        "question_id": "t01",
+        "hit": true,
+        "score": 0.94,
+        "ms": 2497,
+        "retrieved": [
+          "POST /orders",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /orders. See the Shop API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t02",
+        "hit": true,
+        "score": 0.81,
+        "ms": 1847,
+        "retrieved": [
+          "POST /payments",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /payments. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t03",
+        "hit": true,
+        "score": 0.8,
+        "ms": 2964,
+        "retrieved": [
+          "GET /customers/{id}/addresses",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use GET /customers/{id}/addresses. See the Customers API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t04",
+        "hit": true,
+        "score": 0.86,
+        "ms": 1970,
+        "retrieved": [
+          "POST /carts/{id}/items",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /carts/{id}/items. See the Shop API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t05",
+        "hit": true,
+        "score": 0.78,
+        "ms": 1710,
+        "retrieved": [
+          "POST /checkout",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /checkout. See the checkout-service (git) for headers and body fields."
+      },
+      {
+        "question_id": "t06",
+        "hit": true,
+        "score": 0.82,
+        "ms": 2141,
+        "retrieved": [
+          "POST /orders/{id}/cancel",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /orders/{id}/cancel. See the Shop API (Swagger) for headers and body fields."
+      },
+      {
+        "question_id": "t07",
+        "hit": true,
+        "score": 0.94,
+        "ms": 2039,
+        "retrieved": [
+          "POST /payments/{id}/refunds",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /payments/{id}/refunds. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t08",
+        "hit": true,
+        "score": 0.93,
+        "ms": 2292,
+        "retrieved": [
+          "POST /customers/{id}/cards",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /customers/{id}/cards. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t09",
+        "hit": true,
+        "score": 0.83,
+        "ms": 2107,
+        "retrieved": [
+          "POST /webhooks/payments",
+          "GET /orders/{id}",
+          "POST /orders"
+        ],
+        "answer": "Use POST /webhooks/payments. See the Payments (Postman) for headers and body fields."
+      },
+      {
+        "question_id": "t10",
+        "hit": false,
+        "score": 0.41,
+        "ms": 3088,
+        "retrieved": [
+          "GET /orders/{id}",
+          "POST /orders",
+          "GET /products"
+        ],
+        "answer": "I could not find a documented API for this; the closest match is GET /orders/{id}."
+      }
+    ]
+  }
+}

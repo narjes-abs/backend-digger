@@ -1,0 +1,326 @@
+{
+  "current_slice": "S1",
+  "briefing": {
+    "generated_at": "2026-10-20T09:00:00Z",
+    "lines": [
+      {
+        "text": "Index mostly healthy: 33 of 36 documents searchable, 1287 chunks.",
+        "module": "ingest"
+      },
+      {
+        "text": "2 sources are stale (older than 7 days): Customers API (Swagger), Runbooks & guides.",
+        "module": "ingest",
+        "log": {
+          "area": "ingest",
+          "line": 9
+        }
+      },
+      {
+        "text": "3 files failed in the last run (disk_full, parse_failed, pdf_encrypted).",
+        "module": "ingest",
+        "log": {
+          "area": "ingest",
+          "line": 139
+        }
+      },
+      {
+        "text": "Top missing API: refund with saved card (asked 6 times this week).",
+        "module": "reports",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      },
+      {
+        "text": "Hybrid search scores 90% on the test set against 70% for default: worth enabling when slice S2 lands.",
+        "module": "testlab",
+        "log": {
+          "area": "retrieval",
+          "line": 18
+        }
+      }
+    ]
+  },
+  "kpis": [
+    {
+      "id": "documents",
+      "label": "Documents",
+      "value": "36",
+      "raw": 36,
+      "hint": "3 failed"
+    },
+    {
+      "id": "chunks",
+      "label": "Chunks",
+      "value": "1,287",
+      "raw": 1287
+    },
+    {
+      "id": "sources",
+      "label": "Sources",
+      "value": "6",
+      "raw": 6,
+      "hint": "2 stale"
+    },
+    {
+      "id": "answers_with_source",
+      "label": "Answers with a source",
+      "value": "87.5%",
+      "raw": 87.5,
+      "hint": "last 7 days",
+      "trend": [
+        100.0,
+        75.0,
+        100.0,
+        77.8,
+        100.0,
+        100.0,
+        100.0,
+        88.9,
+        100.0,
+        71.4,
+        92.3,
+        90.9,
+        100.0,
+        80.0
+      ]
+    },
+    {
+      "id": "median_answer_ms",
+      "label": "Median answer time",
+      "value": "2.0 s",
+      "raw": 2038,
+      "hint": "last 7 days",
+      "trend": [
+        1919,
+        1746,
+        1931,
+        2119,
+        2039,
+        2184,
+        1683,
+        1994,
+        1817,
+        2357,
+        2125,
+        2142,
+        1917,
+        2211
+      ]
+    },
+    {
+      "id": "cost_week",
+      "label": "Cost this week",
+      "value": "$4.83",
+      "raw": 4.83,
+      "hint": "80 questions",
+      "trend": [
+        0.34,
+        0.49,
+        0.75,
+        0.52,
+        0.44,
+        0.18,
+        0.12,
+        0.51,
+        0.72,
+        0.86,
+        0.75,
+        0.69,
+        0.33,
+        0.96
+      ]
+    }
+  ],
+  "questions_per_day": [
+    {
+      "date": "2026-10-06",
+      "count": 5
+    },
+    {
+      "date": "2026-10-07",
+      "count": 8
+    },
+    {
+      "date": "2026-10-08",
+      "count": 11
+    },
+    {
+      "date": "2026-10-09",
+      "count": 9
+    },
+    {
+      "date": "2026-10-10",
+      "count": 7
+    },
+    {
+      "date": "2026-10-11",
+      "count": 3
+    },
+    {
+      "date": "2026-10-12",
+      "count": 2
+    },
+    {
+      "date": "2026-10-13",
+      "count": 9
+    },
+    {
+      "date": "2026-10-14",
+      "count": 12
+    },
+    {
+      "date": "2026-10-15",
+      "count": 14
+    },
+    {
+      "date": "2026-10-16",
+      "count": 13
+    },
+    {
+      "date": "2026-10-17",
+      "count": 11
+    },
+    {
+      "date": "2026-10-18",
+      "count": 6
+    },
+    {
+      "date": "2026-10-19",
+      "count": 15
+    }
+  ],
+  "last_run": {
+    "run_id": "run-last",
+    "started_at": "2026-10-19T14:05:00Z",
+    "files": 14,
+    "failed": 3,
+    "stages": [
+      {
+        "id": "received",
+        "label": "Received",
+        "status": "done",
+        "detail": "14 of 14 files",
+        "ms": 900
+      },
+      {
+        "id": "loading",
+        "label": "Loading",
+        "status": "failed",
+        "detail": "12 of 14 files, 2 failed",
+        "ms": 4200
+      },
+      {
+        "id": "chunking",
+        "label": "Chunking",
+        "status": "done",
+        "detail": "12 of 14 files",
+        "ms": 6100
+      },
+      {
+        "id": "embedding",
+        "label": "Embedding",
+        "status": "done",
+        "detail": "12 of 14 files",
+        "ms": 41000
+      },
+      {
+        "id": "writing_vectors",
+        "label": "Writing vectors",
+        "status": "done",
+        "detail": "12 of 14 files",
+        "ms": 5200
+      },
+      {
+        "id": "saving",
+        "label": "Saving",
+        "status": "failed",
+        "detail": "11 of 14 files, 1 failed",
+        "ms": 2300
+      }
+    ],
+    "log": {
+      "area": "ingest",
+      "line": 93
+    }
+  },
+  "errors_by_area": [
+    {
+      "area": "ingest",
+      "errors": 4,
+      "warnings": 9
+    },
+    {
+      "area": "retrieval",
+      "errors": 2,
+      "warnings": 10
+    },
+    {
+      "area": "agent",
+      "errors": 3,
+      "warnings": 0
+    },
+    {
+      "area": "api",
+      "errors": 1,
+      "warnings": 4
+    },
+    {
+      "area": "guards",
+      "errors": 1,
+      "warnings": 4
+    }
+  ],
+  "errors_log": {
+    "area": "ingest",
+    "line": 5
+  },
+  "attention": [
+    {
+      "id": "att-failed",
+      "severity": "bad",
+      "text": "3 files failed in the last index run; retry them in Data sources.",
+      "module": "ingest",
+      "log": {
+        "area": "ingest",
+        "line": 139
+      }
+    },
+    {
+      "id": "att-cust",
+      "severity": "warn",
+      "text": "Customers API (Swagger) was last indexed 9 days ago.",
+      "module": "ingest",
+      "log": {
+        "area": "ingest",
+        "line": 9
+      }
+    },
+    {
+      "id": "att-run",
+      "severity": "warn",
+      "text": "Runbooks & guides was last indexed 11 days ago.",
+      "module": "ingest",
+      "log": {
+        "area": "ingest",
+        "line": 9
+      }
+    },
+    {
+      "id": "att-gap",
+      "severity": "warn",
+      "text": "\"Refund with saved card\" is asked often and has no API in any source.",
+      "module": "reports",
+      "log": {
+        "area": "retrieval",
+        "line": 18
+      }
+    },
+    {
+      "id": "att-hybrid",
+      "severity": "info",
+      "text": "Hybrid profile beats default on the test set; switch on when slice S2 lands.",
+      "module": "testlab"
+    }
+  ]
+}

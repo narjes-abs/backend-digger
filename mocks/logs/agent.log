@@ -1,0 +1,186 @@
+2026-10-13T12:22:47.903Z INFO  [agent] answer started qid=q1192 model=assistant-large profile=default
+2026-10-13T12:22:49.860Z INFO  [agent] answer done qid=q1192 tokens_in=3506 tokens_out=377 ms=2257 sources=6
+2026-10-13T12:32:27.530Z INFO  [agent] answer started qid=q1193 model=assistant-large profile=default
+2026-10-13T12:32:28.790Z INFO  [agent] answer done qid=q1193 tokens_in=3425 tokens_out=328 ms=1560 sources=6
+2026-10-13T13:17:44.218Z INFO  [agent] answer started qid=q1194 model=assistant-large profile=default
+2026-10-13T13:17:46.798Z INFO  [agent] answer done qid=q1194 tokens_in=2692 tokens_out=219 ms=2880 sources=6
+2026-10-13T13:18:38.007Z INFO  [agent] answer started qid=q1195 model=assistant-large profile=default
+2026-10-13T13:18:39.178Z INFO  [agent] answer done qid=q1195 tokens_in=2866 tokens_out=268 ms=1471 sources=6
+2026-10-13T14:38:45.783Z INFO  [agent] answer started qid=q1196 model=assistant-large profile=default
+2026-10-13T14:38:46.673Z INFO  [agent] answer done qid=q1196 tokens_in=4069 tokens_out=176 ms=1190 sources=6
+2026-10-13T15:03:44.631Z INFO  [agent] answer started qid=q1197 model=assistant-large profile=default
+2026-10-13T15:03:46.150Z INFO  [agent] answer done qid=q1197 tokens_in=3227 tokens_out=167 ms=1819 sources=6
+2026-10-14T07:10:48.357Z INFO  [agent] answer started qid=q1198 model=assistant-large profile=default
+2026-10-14T07:10:48.957Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=153 qid=q1198
+2026-10-14T07:10:50.051Z INFO  [agent] answer done qid=q1198 tokens_in=3690 tokens_out=254 ms=1994 sources=6
+2026-10-14T07:44:40.441Z INFO  [agent] answer started qid=q1199 model=assistant-large profile=default
+2026-10-14T07:44:41.041Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=168 qid=q1199
+2026-10-14T07:44:42.820Z INFO  [agent] answer done qid=q1199 tokens_in=3792 tokens_out=487 ms=2679 sources=6
+2026-10-14T07:46:15.238Z INFO  [agent] answer started qid=q1200 model=assistant-large profile=default
+2026-10-14T07:46:17.528Z INFO  [agent] answer done qid=q1200 tokens_in=2707 tokens_out=248 ms=2590 sources=0
+2026-10-14T11:22:32.299Z INFO  [agent] answer started qid=q1201 model=assistant-large profile=default
+2026-10-14T11:22:33.912Z INFO  [agent] answer done qid=q1201 tokens_in=4094 tokens_out=431 ms=1913 sources=6
+2026-10-14T11:28:16.723Z INFO  [agent] answer started qid=q1202 model=assistant-large profile=default
+2026-10-14T11:28:19.629Z INFO  [agent] answer done qid=q1202 tokens_in=2985 tokens_out=510 ms=3206 sources=6
+2026-10-14T11:36:49.302Z INFO  [agent] answer started qid=q1203 model=assistant-large profile=default
+2026-10-14T11:36:50.801Z INFO  [agent] answer done qid=q1203 tokens_in=2817 tokens_out=449 ms=1799 sources=6
+2026-10-14T12:08:00.662Z INFO  [agent] answer started qid=q1204 model=assistant-large profile=default
+2026-10-14T12:08:01.262Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=176 qid=q1204
+2026-10-14T12:08:01.951Z INFO  [agent] answer done qid=q1204 tokens_in=4443 tokens_out=261 ms=1589 sources=6
+2026-10-14T12:33:23.459Z INFO  [agent] answer started qid=q1205 model=assistant-large profile=default
+2026-10-14T12:33:24.059Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=97 qid=q1205
+2026-10-14T12:33:24.976Z INFO  [agent] answer done qid=q1205 tokens_in=3294 tokens_out=262 ms=1817 sources=6
+2026-10-14T12:43:29.812Z INFO  [agent] answer started qid=q1206 model=assistant-large profile=default
+2026-10-14T12:43:32.471Z INFO  [agent] answer done qid=q1206 tokens_in=3015 tokens_out=177 ms=2959 sources=6
+2026-10-14T13:47:23.377Z INFO  [agent] answer started qid=q1207 model=assistant-large profile=default
+2026-10-14T13:47:24.793Z INFO  [agent] answer done qid=q1207 tokens_in=3516 tokens_out=174 ms=1716 sources=6
+2026-10-14T14:49:45.857Z INFO  [agent] answer started qid=q1208 model=assistant-large profile=default
+2026-10-14T14:49:46.554Z INFO  [agent] answer done qid=q1208 tokens_in=2936 tokens_out=472 ms=997 sources=6
+2026-10-14T18:30:44.720Z INFO  [agent] answer started qid=q1209 model=assistant-large profile=default
+2026-10-14T18:30:46.112Z INFO  [agent] answer done qid=q1209 tokens_in=2584 tokens_out=291 ms=1692 sources=6
+2026-10-14T18:38:17.666Z INFO  [agent] answer started qid=q1210 model=assistant-large profile=default
+2026-10-14T18:38:18.266Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=156 qid=q1210
+2026-10-14T18:38:19.417Z INFO  [agent] answer done qid=q1210 tokens_in=2483 tokens_out=248 ms=2051 sources=6
+2026-10-15T08:14:43.355Z INFO  [agent] answer started qid=q1211 model=assistant-large profile=default
+2026-10-15T08:14:45.427Z INFO  [agent] answer done qid=q1211 tokens_in=4149 tokens_out=345 ms=2372 sources=6
+2026-10-15T08:18:15.879Z INFO  [agent] answer started qid=q1212 model=assistant-large profile=default
+2026-10-15T08:18:16.809Z INFO  [agent] answer done qid=q1212 tokens_in=3828 tokens_out=278 ms=1230 sources=6
+2026-10-15T09:30:13.333Z INFO  [agent] answer started qid=q1213 model=assistant-large profile=default
+2026-10-15T09:30:13.933Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=158 qid=q1213
+2026-10-15T09:30:14.943Z INFO  [agent] answer done qid=q1213 tokens_in=3958 tokens_out=193 ms=1910 sources=6
+2026-10-15T09:32:39.547Z INFO  [agent] answer started qid=q1214 model=assistant-large profile=default
+2026-10-15T09:32:41.441Z INFO  [agent] answer done qid=q1214 tokens_in=3474 tokens_out=184 ms=2194 sources=0
+2026-10-15T09:52:33.452Z INFO  [agent] answer started qid=q1215 model=assistant-large profile=default
+2026-10-15T09:52:35.993Z INFO  [agent] answer done qid=q1215 tokens_in=3163 tokens_out=512 ms=2841 sources=6
+2026-10-15T11:36:32.042Z INFO  [agent] answer started qid=q1216 model=assistant-large profile=default
+2026-10-15T11:36:33.173Z INFO  [agent] answer done qid=q1216 tokens_in=3823 tokens_out=506 ms=1431 sources=0
+2026-10-15T12:01:26.369Z INFO  [agent] answer started qid=q1217 model=assistant-large profile=default
+2026-10-15T12:01:26.969Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=98 qid=q1217
+2026-10-15T12:01:28.740Z INFO  [agent] answer done qid=q1217 tokens_in=3285 tokens_out=362 ms=2671 sources=6
+2026-10-15T13:56:26.542Z INFO  [agent] answer started qid=q1218 model=assistant-large profile=default
+2026-10-15T13:56:28.098Z INFO  [agent] answer done qid=q1218 tokens_in=4258 tokens_out=348 ms=1856 sources=6
+2026-10-15T14:01:35.665Z INFO  [agent] answer started qid=q1219 model=assistant-large profile=default
+2026-10-15T14:01:38.384Z INFO  [agent] answer done qid=q1219 tokens_in=2686 tokens_out=197 ms=3019 sources=6
+2026-10-15T14:27:36.762Z INFO  [agent] answer started qid=q1220 model=assistant-large profile=default
+2026-10-15T14:27:38.951Z INFO  [agent] answer done qid=q1220 tokens_in=4361 tokens_out=273 ms=2489 sources=6
+2026-10-15T16:26:29.109Z INFO  [agent] answer started qid=q1221 model=assistant-large profile=default
+2026-10-15T16:26:30.815Z INFO  [agent] answer done qid=q1221 tokens_in=3415 tokens_out=436 ms=2006 sources=6
+2026-10-15T16:59:19.261Z INFO  [agent] answer started qid=q1222 model=assistant-large profile=default
+2026-10-15T16:59:20.193Z INFO  [agent] answer done qid=q1222 tokens_in=3019 tokens_out=437 ms=1232 sources=6
+2026-10-15T17:27:56.109Z INFO  [agent] answer started qid=q1223 model=assistant-large profile=default
+2026-10-15T17:27:56.709Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=125 qid=q1223
+2026-10-15T17:27:59.035Z INFO  [agent] answer done qid=q1223 tokens_in=3247 tokens_out=354 ms=3226 sources=6
+2026-10-15T18:28:30.888Z INFO  [agent] answer started qid=q1224 model=assistant-large profile=default
+2026-10-15T18:28:31.488Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=171 qid=q1224
+2026-10-15T18:28:33.125Z INFO  [agent] answer done qid=q1224 tokens_in=3444 tokens_out=453 ms=2537 sources=6
+2026-10-16T02:56:35.650Z INFO  [agent] answer started qid=q1225 model=assistant-large profile=default
+2026-10-16T02:56:36.398Z INFO  [agent] answer done qid=q1225 tokens_in=2967 tokens_out=229 ms=1048 sources=0
+2026-10-16T07:18:33.623Z INFO  [agent] answer started qid=q1226 model=assistant-large profile=default
+2026-10-16T07:18:35.680Z INFO  [agent] answer done qid=q1226 tokens_in=3094 tokens_out=204 ms=2357 sources=0
+2026-10-16T10:49:51.119Z INFO  [agent] answer started qid=q1227 model=assistant-large profile=default
+2026-10-16T10:49:51.719Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=131 qid=q1227
+2026-10-16T10:49:52.966Z INFO  [agent] answer done qid=q1227 tokens_in=2607 tokens_out=280 ms=2147 sources=6
+2026-10-16T12:21:16.528Z INFO  [agent] answer started qid=q1228 model=assistant-large profile=default
+2026-10-16T12:21:18.393Z INFO  [agent] answer done qid=q1228 tokens_in=2467 tokens_out=199 ms=2165 sources=6
+2026-10-16T12:31:45.303Z INFO  [agent] answer started qid=q1229 model=assistant-large profile=default
+2026-10-16T12:31:47.128Z INFO  [agent] answer done qid=q1229 tokens_in=3821 tokens_out=405 ms=2125 sources=6
+2026-10-16T15:24:57.787Z INFO  [agent] answer started qid=q1230 model=assistant-large profile=default
+2026-10-16T15:24:58.387Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=43 qid=q1230
+2026-10-16T15:24:59.404Z INFO  [agent] answer done qid=q1230 tokens_in=3642 tokens_out=284 ms=1917 sources=6
+2026-10-16T15:38:49.470Z INFO  [agent] answer started qid=q1231 model=assistant-large profile=default
+2026-10-16T15:38:50.320Z INFO  [agent] answer done qid=q1231 tokens_in=3646 tokens_out=181 ms=1150 sources=6
+2026-10-16T16:09:14.006Z INFO  [agent] answer started qid=q1232 model=assistant-large profile=default
+2026-10-16T16:09:16.906Z INFO  [agent] answer done qid=q1232 tokens_in=4227 tokens_out=312 ms=3200 sources=6
+2026-10-16T16:42:14.324Z INFO  [agent] answer started qid=q1233 model=assistant-large profile=default
+2026-10-16T16:42:16.743Z INFO  [agent] answer done qid=q1233 tokens_in=3300 tokens_out=377 ms=2719 sources=0
+2026-10-16T18:07:46.624Z INFO  [agent] answer started qid=q1234 model=assistant-large profile=default
+2026-10-16T18:07:47.617Z INFO  [agent] answer done qid=q1234 tokens_in=3081 tokens_out=342 ms=1293 sources=6
+2026-10-16T21:06:12.993Z INFO  [agent] answer started qid=q1235 model=assistant-large profile=default
+2026-10-16T21:06:13.593Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=151 qid=q1235
+2026-10-16T21:06:15.378Z INFO  [agent] answer done qid=q1235 tokens_in=3066 tokens_out=399 ms=2685 sources=6
+2026-10-17T06:57:30.339Z INFO  [agent] answer started qid=q1236 model=assistant-large profile=default
+2026-10-17T06:57:30.939Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=179 qid=q1236
+2026-10-17T06:57:31.933Z INFO  [agent] answer done qid=q1236 tokens_in=3181 tokens_out=235 ms=1894 sources=6
+2026-10-17T08:00:22.357Z INFO  [agent] answer started qid=q1237 model=assistant-large profile=default
+2026-10-17T08:00:24.052Z INFO  [agent] answer done qid=q1237 tokens_in=2768 tokens_out=323 ms=1995 sources=6
+2026-10-17T08:03:12.736Z INFO  [agent] answer started qid=q1238 model=assistant-large profile=default
+2026-10-17T08:03:14.923Z INFO  [agent] answer done qid=q1238 tokens_in=3846 tokens_out=444 ms=2487 sources=6
+2026-10-17T08:27:27.299Z INFO  [agent] answer started qid=q1239 model=assistant-large profile=default
+2026-10-17T08:27:27.899Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=158 qid=q1239
+2026-10-17T08:27:28.680Z INFO  [agent] answer done qid=q1239 tokens_in=3054 tokens_out=216 ms=1681 sources=6
+2026-10-17T09:04:38.011Z INFO  [agent] answer started qid=q1240 model=assistant-large profile=default
+2026-10-17T09:04:38.611Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=102 qid=q1240
+2026-10-17T09:04:40.139Z INFO  [agent] answer done qid=q1240 tokens_in=4192 tokens_out=225 ms=2428 sources=6
+2026-10-17T09:05:29.266Z INFO  [agent] answer started qid=q1241 model=assistant-large profile=default
+2026-10-17T09:05:31.066Z ERROR [agent] tool call timed out name=lookup_endpoint after=2000ms qid=q1241 code=tool_timeout
+2026-10-17T09:05:31.617Z INFO  [agent] answer done qid=q1241 tokens_in=4422 tokens_out=487 ms=2651 sources=6
+2026-10-17T11:06:38.742Z INFO  [agent] answer started qid=q1242 model=assistant-large profile=default
+2026-10-17T11:06:40.061Z INFO  [agent] answer done qid=q1242 tokens_in=2836 tokens_out=403 ms=1619 sources=6
+2026-10-17T11:32:51.281Z INFO  [agent] answer started qid=q1243 model=assistant-large profile=default
+2026-10-17T11:32:53.603Z INFO  [agent] answer done qid=q1243 tokens_in=3855 tokens_out=311 ms=2622 sources=6
+2026-10-17T14:28:23.292Z INFO  [agent] answer started qid=q1244 model=assistant-large profile=default
+2026-10-17T14:28:25.366Z INFO  [agent] answer done qid=q1244 tokens_in=3516 tokens_out=459 ms=2374 sources=6
+2026-10-17T14:51:46.534Z INFO  [agent] answer started qid=q1245 model=assistant-large profile=default
+2026-10-17T14:51:48.376Z INFO  [agent] answer done qid=q1245 tokens_in=3345 tokens_out=494 ms=2142 sources=6
+2026-10-17T15:49:14.573Z INFO  [agent] answer started qid=q1246 model=assistant-large profile=default
+2026-10-17T15:49:16.094Z INFO  [agent] answer done qid=q1246 tokens_in=2822 tokens_out=329 ms=1821 sources=6
+2026-10-17T16:55:08.799Z INFO  [agent] answer started qid=q1247 model=assistant-large profile=default
+2026-10-17T16:55:09.399Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=44 qid=q1247
+2026-10-17T16:55:10.537Z INFO  [agent] answer done qid=q1247 tokens_in=2669 tokens_out=178 ms=2038 sources=6
+2026-10-17T23:48:37.238Z INFO  [agent] answer started qid=q1248 model=assistant-large profile=default
+2026-10-17T23:48:38.803Z INFO  [agent] answer done qid=q1248 tokens_in=2723 tokens_out=222 ms=1865 sources=6
+2026-10-18T07:13:23.076Z INFO  [agent] answer started qid=q1249 model=assistant-large profile=default
+2026-10-18T07:13:25.490Z INFO  [agent] answer done qid=q1249 tokens_in=3470 tokens_out=478 ms=2714 sources=6
+2026-10-18T08:20:38.812Z INFO  [agent] answer started qid=q1250 model=assistant-large profile=default
+2026-10-18T08:20:40.547Z INFO  [agent] answer done qid=q1250 tokens_in=3428 tokens_out=460 ms=2035 sources=0
+2026-10-18T09:50:57.611Z INFO  [agent] answer started qid=q1251 model=assistant-large profile=default
+2026-10-18T09:51:05.473Z INFO  [agent] answer done qid=q1251 tokens_in=2764 tokens_out=393 ms=8162 sources=6
+2026-10-18T15:58:32.110Z INFO  [agent] answer started qid=q1252 model=assistant-large profile=default
+2026-10-18T15:58:33.727Z INFO  [agent] answer done qid=q1252 tokens_in=2778 tokens_out=297 ms=1917 sources=6
+2026-10-19T03:22:09.711Z INFO  [agent] answer started qid=q1253 model=assistant-large profile=default
+2026-10-19T03:22:10.778Z INFO  [agent] answer done qid=q1253 tokens_in=2707 tokens_out=276 ms=1367 sources=6
+2026-10-19T07:24:56.389Z INFO  [agent] answer started qid=q1254 model=assistant-large profile=default
+2026-10-19T07:24:56.989Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=173 qid=q1254
+2026-10-19T07:24:57.383Z INFO  [agent] answer done qid=q1254 tokens_in=2926 tokens_out=285 ms=1294 sources=6
+2026-10-19T07:32:23.276Z INFO  [agent] answer started qid=q1255 model=assistant-large profile=default
+2026-10-19T07:32:24.810Z INFO  [agent] answer done qid=q1255 tokens_in=3404 tokens_out=409 ms=1834 sources=6
+2026-10-19T08:47:23.915Z INFO  [agent] answer started qid=q1256 model=assistant-large profile=default
+2026-10-19T08:47:24.515Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=107 qid=q1256
+2026-10-19T08:47:25.970Z INFO  [agent] answer done qid=q1256 tokens_in=2748 tokens_out=436 ms=2355 sources=6
+2026-10-19T09:45:40.929Z INFO  [agent] answer started qid=q1257 model=assistant-large profile=default
+2026-10-19T09:45:47.436Z INFO  [agent] answer done qid=q1257 tokens_in=3122 tokens_out=443 ms=6807 sources=0
+2026-10-19T09:58:23.570Z INFO  [agent] answer started qid=q1258 model=assistant-large profile=default
+2026-10-19T09:58:24.170Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=97 qid=q1258
+2026-10-19T09:58:24.670Z ERROR [agent] model provider rate limit retries=3 qid=q1258 code=llm_rate_limited
+2026-10-19T14:43:14.439Z INFO  [agent] answer started qid=q1259 model=assistant-large profile=default
+2026-10-19T14:43:16.891Z INFO  [agent] answer done qid=q1259 tokens_in=3730 tokens_out=420 ms=2752 sources=0
+2026-10-19T15:07:25.148Z INFO  [agent] answer started qid=q1260 model=assistant-large profile=default
+2026-10-19T15:07:27.111Z INFO  [agent] answer done qid=q1260 tokens_in=3284 tokens_out=354 ms=2263 sources=6
+2026-10-19T15:38:14.993Z INFO  [agent] answer started qid=q1261 model=assistant-large profile=default
+2026-10-19T15:38:16.244Z INFO  [agent] answer done qid=q1261 tokens_in=3102 tokens_out=402 ms=1551 sources=0
+2026-10-19T16:57:06.018Z INFO  [agent] answer started qid=q1262 model=assistant-large profile=default
+2026-10-19T16:57:07.423Z INFO  [agent] answer done qid=q1262 tokens_in=3684 tokens_out=174 ms=1705 sources=6
+2026-10-19T17:02:52.664Z INFO  [agent] answer started qid=q1263 model=assistant-large profile=default
+2026-10-19T17:02:53.264Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=91 qid=q1263
+2026-10-19T17:02:54.138Z INFO  [agent] answer done qid=q1263 tokens_in=3422 tokens_out=344 ms=1774 sources=6
+2026-10-19T17:06:33.627Z INFO  [agent] answer started qid=q1264 model=assistant-large profile=default
+2026-10-19T17:06:36.201Z INFO  [agent] answer done qid=q1264 tokens_in=3015 tokens_out=491 ms=2874 sources=6
+2026-10-19T17:14:47.360Z INFO  [agent] answer started qid=q1265 model=assistant-large profile=default
+2026-10-19T17:14:47.960Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=161 qid=q1265
+2026-10-19T17:14:49.310Z INFO  [agent] answer done qid=q1265 tokens_in=3336 tokens_out=412 ms=2250 sources=6
+2026-10-20T04:46:44.631Z INFO  [agent] answer started qid=q1266 model=assistant-large profile=default
+2026-10-20T04:46:45.231Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=122 qid=q1266
+2026-10-20T04:46:47.238Z INFO  [agent] answer done qid=q1266 tokens_in=2581 tokens_out=463 ms=2907 sources=6
+2026-10-20T05:17:16.276Z INFO  [agent] answer started qid=q1267 model=assistant-large profile=default
+2026-10-20T05:17:17.904Z INFO  [agent] answer done qid=q1267 tokens_in=3588 tokens_out=340 ms=1928 sources=6
+2026-10-20T06:29:38.647Z INFO  [agent] answer started qid=q1268 model=assistant-large profile=default
+2026-10-20T06:29:40.317Z INFO  [agent] answer done qid=q1268 tokens_in=3893 tokens_out=456 ms=1970 sources=6
+2026-10-20T07:20:16.184Z INFO  [agent] answer started qid=q1269 model=assistant-large profile=default
+2026-10-20T07:20:16.784Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=121 qid=q1269
+2026-10-20T07:20:18.423Z INFO  [agent] answer done qid=q1269 tokens_in=4031 tokens_out=313 ms=2539 sources=6
+2026-10-20T07:46:20.806Z INFO  [agent] answer started qid=q1270 model=assistant-large profile=default
+2026-10-20T07:46:22.606Z ERROR [agent] tool call timed out name=lookup_endpoint after=2000ms qid=q1270 code=tool_timeout
+2026-10-20T07:46:22.717Z INFO  [agent] answer done qid=q1270 tokens_in=4396 tokens_out=308 ms=2211 sources=6
+2026-10-20T08:55:47.107Z INFO  [agent] answer started qid=q1271 model=assistant-large profile=default
+2026-10-20T08:55:47.707Z INFO  [agent] tool_call name=lookup_endpoint ok=true ms=51 qid=q1271
+2026-10-20T08:55:48.516Z INFO  [agent] answer done qid=q1271 tokens_in=3674 tokens_out=480 ms=1709 sources=6

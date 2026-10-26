@@ -1,0 +1,188 @@
+import dataclasses
+
+import pytest
+from langchain_core.documents import Document
+from langchain_core.embeddings import DeterministicFakeEmbedding
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+from core.config import get_settings
+from core.eval import simple_rag
+from core.eval.run_store import EvalRunStore
+from core.eval.runner import EvalConfig, run_eval
+from core.eval.testset import TestItem
+from core.retrieval import Stores
+from core.storage import ChromaVectorStore, SQLiteKeywordStore
+
+CHUNKS = {
+    "d:0": ("POST /v2/checkout\nPays for the cart and creates the order.", {"source": "api.json", "location": "p0", "api_key": "POST /v2/checkout"}),
+    "d:1": ("GET /v2/orders/{orderId}\nReturns one order.", {"source": "api.json", "location": "p1", "api_key": "GET /v2/orders/{orderId}"}),
+    "d:2": ("Rate limits: 120 requests per minute.", {"source": "limits.md", "location": "document"}),
+}
+
+
+@pytest.fixture
+def stores(tmp_data_dir):
+    vec = ChromaVectorStore(DeterministicFakeEmbedding(size=64), tmp_data_dir / "chroma", "tests_chunks")
+    vec.upsert_documents([Document(page_content=t, metadata=m) for t, m in CHUNKS.values()], list(CHUNKS))
+    kw = SQLiteKeywordStore(tmp_data_dir / "kw.sqlite")
+    kw.upsert(list(CHUNKS), [t for t, _ in CHUNKS.values()], [m for _, m in CHUNKS.values()])
+    yield Stores(vec, kw)
+    kw.close()
+
+
+@pytest.fixture
+def settings():
+    return dataclasses.replace(get_settings(), min_similarity=0.0, llm_eval_answer_model="chat-x", llm_eval_judge_model="judge-x",
+                               retrieval_modes=("semantic", "keyword", "hybrid"))
+
+
+ITEMS = [
+    TestItem(id="q1", question="How do I checkout a cart? POST /v2/checkout", expected_apis=["POST /v2/checkout"], reference="r1"),
+    TestItem(id="q2", question="rate limits per minute", expected_apis=[], reference="r2"),
+]
+
+
+async def fake_scorer(name, inp):
+    return {"faithfulness": 0.9, "answer_relevancy": 0.8, "context_precision": 0.5, "context_recall": 0.4}[name]
+
+
+def _chat():
+    return FakeListChatModel(responses=["Use POST /v2/checkout [api.json, p0]"])
+
+
+def test_simple_rag_retrieves_full_text_and_answers(stores, settings):
+    ans = simple_rag.answer_question("POST /v2/checkout", ["hybrid"], 3, None, stores, _chat(), settings)
+    assert ans.answer.startswith("Use POST")
+    assert ans.contexts[0].api_key == "POST /v2/checkout" and "creates the order" in ans.contexts[0].text
+
+
+def test_simple_rag_uses_first_mode_when_not_hybrid(stores, settings):
+    ctx = simple_rag.retrieve_contexts("orders", ["keyword"], 2, None, stores, settings)
+    assert ctx and all(c.id in CHUNKS for c in ctx)
+
+
+def test_run_eval_full(stores, settings, tmp_data_dir):
+    store = EvalRunStore(tmp_data_dir / "eval.sqlite", tmp_data_dir / "runs")
+    ticks = []
+    run = run_eval({"modes": ["hybrid"], "k": 3}, "base", stores=stores, testset=ITEMS, store=store, settings=settings,
+                   chat_llm=_chat(), scorer=fake_scorer, on_progress=lambda d, t: ticks.append((d, t)))
+    assert run["status"] == "done" and run["config"]["chat_model"] == "chat-x" and run["config"]["k"] == 3
+    r1, r2 = run["rows"]
+    assert r1["metrics"]["hit_at_k"] == 1.0 and r1["metrics"]["faithfulness"] == 0.9
+    assert r2["metrics"]["hit_at_k"] is None  # nothing expected: null, not 0
+    assert r1["answer"] and r1["retrieved"][0]["api_key"] == "POST /v2/checkout"
+    s = run["summary"]
+    assert s["ragas"]["context_recall"] == 0.4 and s["retrieval"]["hit_at_k"] == 1.0
+    assert s["status"]["faithfulness"] == "good" and s["status"]["context_recall"] == "bad"
+    assert s["weakest"] and s["tokens"]["input"] >= 0
+    assert ticks[-1] == (4, 4)
+    saved = store.get(run["run_id"])
+    assert saved["status"] == "done" and len(saved["rows"]) == 2
+    assert (tmp_data_dir / "runs" / f"{run['run_id']}.json").exists()
+    assert store.list()[0]["run_id"] == run["run_id"] and "rows" not in store.list()[0]
+    assert store.delete(run["run_id"]) and store.get(run["run_id"]) is None
+
+
+def test_retrieval_only_needs_no_llm(stores, settings):
+    run = run_eval({"groups": ["retrieval"], "answerer": "none"}, stores=stores, testset=ITEMS, settings=settings)
+    assert run["rows"][0]["answer"] is None and set(run["rows"][0]["metrics"]) == {"hit_at_k", "recall_at_k", "mrr"}
+    assert "ragas" not in run["summary"] and run["summary"]["cost_usd"] == 0
+
+
+def test_answerer_none_leaves_answer_metrics_null(stores, settings):
+    run = run_eval({"answerer": "none", "groups": ["ragas"]}, stores=stores, testset=ITEMS, settings=settings,
+                   scorer=fake_scorer)
+    m = run["rows"][0]["metrics"]
+    assert m["faithfulness"] is None and m["answer_relevancy"] is None and m["context_recall"] == 0.4
+    assert run["summary"]["ragas"]["faithfulness"] is None
+
+
+def test_row_error_is_recorded_and_run_continues(stores, settings):
+    class Boom(FakeListChatModel):
+        def _call(self, messages, *a, **k):
+            if "rate limits" in messages[-1].content.split("Question:")[-1]:
+                raise RuntimeError("llm down")
+            return super()._call(messages, *a, **k)
+
+    run = run_eval({}, stores=stores, testset=ITEMS, settings=settings, chat_llm=Boom(responses=["ok"]), scorer=fake_scorer)
+    assert run["status"] == "done"
+    assert "llm down" in run["rows"][1]["error"] and run["rows"][1]["metrics"]["faithfulness"] is None
+    assert run["rows"][0]["error"] is None
+
+
+def test_cost_cap_stops_the_run(stores, settings):
+    class Pricey(FakeListChatModel):
+        def invoke(self, *a, **k):
+            msg = super().invoke(*a, **k)
+            msg.usage_metadata = {"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1_000_000}
+            return msg
+
+    run = run_eval({}, stores=stores, testset=ITEMS * 1 + [ITEMS[0].model_copy(update={"id": "q3"})], settings=settings,
+                   chat_llm=Pricey(responses=["x"]), scorer=fake_scorer, max_cost_usd=0.1, workers=1)
+    assert run["status"] == "failed" and "cost cap" in run["error"]
+    assert any("skipped" in (r["error"] or "") for r in run["rows"])
+
+
+def test_cost_from_usage(stores, settings):
+    class Usage(FakeListChatModel):
+        def invoke(self, *a, **k):
+            msg = super().invoke(*a, **k)
+            msg.usage_metadata = {"input_tokens": 1000, "output_tokens": 500, "total_tokens": 1500}
+            return msg
+
+    run = run_eval({}, stores=stores, testset=ITEMS[:1], settings=settings, chat_llm=Usage(responses=["x"]), scorer=fake_scorer)
+    assert run["summary"]["tokens"] == {"input": 1000, "output": 500}
+    assert run["summary"]["cost_usd"] == pytest.approx((1000 * 0.25 + 500 * 2.0) / 1e6, abs=1e-5)
+
+
+def test_empty_testset_is_rejected(stores, settings):
+    with pytest.raises(ValueError, match="empty"):
+        run_eval({}, stores=stores, testset=[], settings=settings)
+
+
+def test_config_validation():
+    with pytest.raises(ValueError):
+        EvalConfig(answerer="agent", groups=["retrieval"], modes=[])  # no modes
+    with pytest.raises(ValueError, match="agent"):
+        EvalConfig(groups=["retrieval", "tools"])  # tools need the agent answerer
+    with pytest.raises(ValueError, match="agent"):
+        EvalConfig(answerer="none", groups=["tools"])
+    assert EvalConfig(answerer="agent", groups=["retrieval", "ragas", "tools"]).answerer == "agent"
+
+
+def test_tool_facts_carry_what_chunks_do_not():
+    from core.eval.runner import tool_facts
+
+    owner = tool_facts("who_owns", {"api_or_topic": "POST /v2/checkout"},
+                       {"ok": True, "teams": [{"team": "Storefront", "evidence": [
+                           {"id": "c1", "source": "checkout-flow.md", "snippet": "long passage text", "score": 1.0}]}]})
+    assert "Storefront" in owner and "checkout-flow.md" in owner and "long passage text" not in owner
+    miss = tool_facts("find_api", {"method_or_path": "DELETE /x"}, {"ok": True, "found": False, "results": []})
+    assert "no documentation for this endpoint" in miss
+    weak = tool_facts("search_knowledge_base", {"query": "q"}, {"ok": True, "results": [], "no_good_match": True})
+    assert "no good match" in weak
+
+
+def test_agent_tool_facts_do_not_reach_precision_and_recall(stores, settings, monkeypatch, tmp_data_dir):
+    from core.eval import runner
+
+    def fake_agent(item, row, run_id, env, state, lock):
+        row["answer"] = "Owner: Storefront"
+        row["_facts"] = ["Tool result of who_owns(): Storefront"]
+        return simple_rag.retrieve_contexts(item.question, ["hybrid"], 2, None, stores, settings)
+
+    monkeypatch.setattr(runner, "_answer_with_agent", fake_agent)
+    seen = {}
+
+    async def spy(name, inp):
+        seen[name] = (list(inp.contexts), list(inp.tool_facts))
+        return 0.5
+
+    run = run_eval(EvalConfig(answerer="agent", groups=["retrieval", "ragas"]), "t", stores=stores, testset=ITEMS[:1],
+                   store=EvalRunStore(tmp_data_dir / "e.sqlite", tmp_data_dir / "runs"), settings=settings,
+                   scorer=spy, agent_env={})
+    row = run["rows"][0]
+    assert row["tool_facts"] == ["Tool result of who_owns(): Storefront"]
+    assert row["retrieved"] and "tool_facts" not in row["retrieved"][0]
+    assert all("Tool result" not in c for c in seen["context_precision"][0])
+    assert seen["context_precision"][1] == ["Tool result of who_owns(): Storefront"]  # carried, but not used as context

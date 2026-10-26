@@ -1,0 +1,168 @@
+/* Developer console shell and shared UI. Colours come from tokens only. Class prefix: dc-  (modules use their own prefix, e.g. ingest-) */
+
+/* Helper tokens. Defaults for glass-dark; glass-light overrides them below. */
+:root {
+  --rule: var(--edge);
+  --field-edge: var(--edge);
+  --ok-text: var(--ok);
+  --warn-text: var(--warn);
+  --bad-text: var(--bad);
+  --brain-text: var(--brain);
+}
+
+/* The page backdrop is drawn on the console too. */
+.dc { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; background-color: var(--ground); background-image: var(--backdrop); background-attachment: fixed; color: var(--text); }
+
+/* ---- glass surfaces: one recipe, shared. Inner boxes of a card do NOT blur again (no nested backdrop-filter). ---- */
+.dc-top, .dc-rail-wrap, .dc-card, .dc-kpi, .dc-table-wrap, .dc-rawlog, .dc-dialog, .dc-btn, .dc-seg {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+.dc-top, .dc-rail-wrap, .dc-card, .dc-kpi, .dc-table-wrap, .dc-rawlog, .dc-dialog, .dc-btn, .dc-seg {
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+/* ---- top bar ---- */
+.dc-top { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--glass-edge); background: var(--surface-glass); flex-wrap: wrap; }
+.dc-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; color: var(--text); text-decoration: none; }
+.dc-brand__mark { color: var(--brain); filter: drop-shadow(0 0 6px var(--brain-glow)); }
+.dc-brand__sub { font-weight: 300; color: var(--text-muted); padding-left: 10px; border-left: 1px solid var(--edge-strong); }
+.dc-env { padding: 2px 9px; border: 1px solid var(--edge-strong); border-radius: 999px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--warn-text); }
+.dc-top__right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dc-menu-btn { display: none; place-items: center; width: 36px; height: 36px; border: 1px solid var(--field-edge); border-radius: 8px; background: var(--surface-raised); }
+.dc-seg { display: flex; border: 1px solid var(--glass-edge); border-radius: 999px; overflow: hidden; }
+.dc-seg__btn { padding: 5px 12px; border: 0; background: var(--surface-glass); color: var(--text-muted); font-size: 13px; }
+.dc-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* ---- body: rail + main ---- */
+.dc-body { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 0; position: relative; }
+.dc-rail-wrap { border-right: 1px solid var(--glass-edge); background: var(--surface-glass); padding: 12px 10px; overflow-y: auto; }
+.dc-rail { display: grid; gap: 2px; }
+.dc-rail__item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; color: var(--text-muted); text-decoration: none; font-size: 14px; }
+.dc-rail__item:hover { background: var(--surface-raised); color: var(--text); }
+.dc-rail__item.active { background: var(--row-highlight); color: var(--text); font-weight: 600; }
+.dc-rail__item .dc-tag { margin-left: auto; }
+.dc-main { overflow: auto; min-width: 0; }
+.dc-scrim { display: none; }
+
+/* ---- page ---- */
+.dc-page { padding: 20px 24px 40px; max-width: 1360px; margin: 0 auto; }
+.dc-page__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 18px; }
+.dc-page__title { margin: 0; font-size: 24px; font-weight: 600; }
+.dc-page__sub { margin: 4px 0 0; color: var(--text-muted); font-weight: 300; }
+.dc-page__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dc-section { margin: 28px 0 12px; font-size: 17px; font-weight: 600; }
+
+/* ---- cards, grid, kpi ---- */
+.dc-card { background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-panel); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); padding: 16px; min-width: 0; }
+.dc-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.dc-card__title { margin: 0; font-size: 15px; font-weight: 600; }
+.dc-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(var(--dc-min, 280px), 100%), 1fr)); }
+.dc-stack { display: grid; gap: 16px; }
+.dc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dc-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.dc-kpi { background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-card); padding: 12px 14px; }
+.dc-kpi__label { font-size: 12px; color: var(--text-muted); }
+.dc-kpi__value { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.dc-kpi__hint { font-size: 12px; color: var(--text-faint); }
+.dc-spark-row { display: grid; grid-template-columns: minmax(0, 1.2fr) auto minmax(80px, 1fr); align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; }
+.dc-spark-row span { color: var(--text-muted); }
+
+/* ---- text helpers ---- */
+.dc-muted { color: var(--text-muted); }
+.dc-faint { color: var(--text-faint); font-size: 12px; }
+.dc-link { color: var(--accent-strong); text-decoration: none; font-size: 13px; }
+.dc-link:hover { text-decoration: underline; }
+.dc-briefing { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.dc-briefing li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-weight: 300; }
+.dc-empty { color: var(--text-muted); text-align: center; padding: 28px 16px; }
+.dc-error { color: var(--bad-text); border-color: var(--bad); }
+
+/* ---- buttons, tags ---- */
+.dc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--edge-strong); border-radius: 8px; background: var(--surface-raised); color: var(--text); text-decoration: none; font-size: 14px; }
+.dc-btn:hover:not(:disabled) { border-color: var(--accent-strong); }
+.dc-btn:disabled, .dc-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.dc-btn--sm { padding: 5px 11px; font-size: 13px; }
+.dc-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+.dc-btn--danger { background: var(--bad); border-color: var(--bad); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+.dc-btn--ghost { background: none; border: 0; color: var(--accent-strong); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dc-tag { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--edge-strong); border-radius: 999px; font-size: 11px; color: var(--text-muted); background: var(--surface-raised); white-space: nowrap; }
+.dc-tag--ok { color: var(--ok-text); border-color: var(--ok); }
+.dc-tag--warn { color: var(--warn-text); border-color: var(--warn); }
+.dc-tag--bad { color: var(--bad-text); border-color: var(--bad); }
+.dc-tag--slice { color: var(--brain-text); border-color: var(--brain); }
+
+/* ---- tables, tabs, form controls ---- */
+.dc-table-wrap { overflow-x: auto; border: 1px solid var(--glass-edge); border-radius: var(--radius-card); background: var(--surface-glass); }
+.dc-card .dc-table-wrap { border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dc-table th { text-align: left; font-weight: 600; color: var(--text-muted); padding: 9px 12px; border-bottom: 1px solid var(--edge-strong); white-space: nowrap; }
+.dc-table td { padding: 9px 12px; border-bottom: 1px solid var(--rule); font-weight: 300; vertical-align: top; }
+.dc-table tr:last-child td { border-bottom: 0; }
+.dc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin-bottom: 16px; overflow-x: auto; }
+.dc-tab { padding: 8px 14px; border: 0; background: none; color: var(--text-muted); white-space: nowrap; }
+.dc-tab[aria-selected='true'] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent-strong); font-weight: 600; }
+.dc-input { padding: 6px 10px; border: 1px solid var(--field-edge); border-radius: 8px; background: var(--surface); box-shadow: inset 0 1px 0 var(--glass-highlight); color: var(--text); min-width: 0; }
+.dc-field { display: grid; gap: 4px; font-size: 13px; color: var(--text-muted); }
+
+/* ---- confirm dialog ---- */
+.dc-dialog { padding: 0; border: 1px solid var(--glass-edge); border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--text); max-width: min(440px, calc(100vw - 32px)); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); }
+.dc-dialog::backdrop { background: var(--scrim); }
+.dc-dialog__body { padding: 20px; display: grid; gap: 12px; }
+.dc-dialog__title { margin: 0; font-size: 17px; }
+.dc-dialog__text { color: var(--text-muted); font-weight: 300; }
+.dc-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- raw log viewer ---- */
+.dc-rawlog { border: 1px solid var(--glass-edge); border-radius: var(--radius-card); background: var(--surface-glass); overflow-x: auto; padding: 6px 0; font-size: 12.5px; }
+.dc-rawlog__line { display: flex; min-width: max-content; border-left: 3px solid transparent; }
+.dc-rawlog__line code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; padding: 1px 12px 1px 0; }
+.dc-rawlog__no { flex: none; width: 56px; padding-right: 12px; text-align: right; color: var(--text-faint); text-decoration: none; user-select: none; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dc-rawlog__line.is-range { border-left-color: var(--edge-strong); }
+.dc-rawlog__line.is-warn code { color: var(--warn-text); }
+.dc-rawlog__line.is-error code { color: var(--bad-text); }
+.dc-rawlog__line.is-target { background: var(--row-highlight); border-left-color: var(--accent-strong); }
+.dc-rawlog__line.is-target .dc-rawlog__no { color: var(--text); }
+
+/* ---- phone: rail becomes a drawer behind the menu button ---- */
+@media (max-width: 760px) {
+  .dc-top { padding: 8px 12px; gap: 8px; }
+  .dc-menu-btn { display: grid; }
+  .dc-brand__sub { display: none; }
+  .dc-top__right { margin-left: 0; flex: 1 1 100%; justify-content: space-between; gap: 6px; flex-wrap: wrap; } /* themes may not fit one row at phone width */
+  .dc-top__right .dc-btn--sm { padding: 5px 8px; font-size: 12px; white-space: nowrap; }
+  .dc-seg__btn { padding: 5px 9px; font-size: 12px; }
+  .dc-body { grid-template-columns: minmax(0, 1fr); }
+  .dc-rail-wrap { position: absolute; z-index: 20; inset: 0 auto 0 0; width: 240px; transform: translateX(-102%); transition: transform 0.18s ease; box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); background: linear-gradient(var(--surface-glass), var(--surface-glass)), var(--ground); }
+  .dc.is-menu-open .dc-rail-wrap { transform: none; }
+  .dc.is-menu-open .dc-scrim { display: block; position: absolute; z-index: 10; inset: 0; border: 0; background: var(--scrim); }
+  .dc-page { padding: 16px 14px 32px; }
+  /* phone: no blur on the many cards (as on the chat page); the drawer stays opaque so content never shows through */
+  .dc-card, .dc-kpi, .dc-table-wrap, .dc-rawlog { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .dc-page__title { font-size: 21px; }
+}
+
+/* ---- glass-light: tokens alone fall short here (WCAG AA, visible edges) ---- */
+:root[data-theme='glass-light'] {
+  /* status colours are mid-tone: darken them for small text, as on the chat page */
+  --ok-text: color-mix(in srgb, var(--ok) 55%, var(--text));
+  --warn-text: color-mix(in srgb, var(--warn) 50%, var(--text));
+  --bad-text: color-mix(in srgb, var(--bad) 60%, var(--text));
+  --brain-text: color-mix(in srgb, var(--brain) 60%, var(--text));
+  /* white hairlines vanish on a light page: use a faint ink line for dividers and field borders */
+  --rule: color-mix(in srgb, var(--text) 14%, transparent);
+  --field-edge: var(--line);
+}
+:root[data-theme='glass-light'] .dc { --text-faint: var(--text-muted); }
+/* glass-dark: small tag text sits on a lighter glass chip, so lift the status colours a little toward the text colour */
+:root[data-theme='glass-dark'] {
+  --ok-text: color-mix(in srgb, var(--ok) 70%, var(--text));
+  --warn-text: color-mix(in srgb, var(--warn) 70%, var(--text));
+  --bad-text: color-mix(in srgb, var(--bad) 65%, var(--text));
+  --brain-text: color-mix(in srgb, var(--brain) 45%, var(--text));
+}
+
+/* change against the previous period (arrow + amount) */
+.dc-delta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dc-delta--good { color: var(--ok-text); }
+.dc-delta--bad { color: var(--bad-text); }
+.dc-delta--tie { color: var(--text-faint); font-weight: 400; }

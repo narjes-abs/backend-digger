@@ -1,0 +1,37 @@
+/* SchemaForm. Colours come from tokens only. Class prefix: sf- */
+.sf { display: grid; gap: 16px; }
+.sf__row { display: grid; gap: 6px; min-width: 0; }
+.sf__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.sf__row--toggle .sf__head { justify-content: flex-start; }
+.sf__row--toggle .sf__switch { margin-left: auto; }
+.sf__label { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sf__unit { color: var(--text-faint); font-weight: 400; }
+.sf__req { color: var(--bad-text); }
+.sf__tags { display: inline-flex; gap: 4px; flex: none; }
+.sf__pill {
+  display: inline-flex; padding: 1px 8px; border: 1px solid var(--edge-strong); border-radius: 999px;
+  font-size: 11px; line-height: 1.5; white-space: nowrap; color: var(--text-muted); background: var(--surface-raised);
+}
+.sf__control { min-width: 0; }
+.sf__input {
+  width: 100%; padding: 6px 9px; border: 1px solid var(--field-edge); border-radius: 8px; min-width: 0;
+  background: var(--surface); box-shadow: inset 0 1px 0 var(--glass-highlight); color: var(--text);
+  text-overflow: ellipsis;
+}
+.sf__input--number { max-width: 180px; }
+.sf__input:focus-visible { border-color: var(--accent-strong); }
+.sf__textarea { resize: vertical; min-height: 84px; font-family: inherit; line-height: 1.4; }
+.sf__range { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 0; }
+.sf__range input { min-width: 0; accent-color: var(--accent); margin: 0; }
+.sf__value { min-width: 3em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.sf__ticks { grid-column: 1; display: flex; justify-content: space-between; font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.sf__switch { width: 38px; height: 22px; accent-color: var(--accent); margin: 0; }
+.sf__hint { margin: 0; font-size: 12px; font-weight: 300; line-height: 1.4; color: var(--text-faint); }
+.sf__hint.is-error { color: var(--bad-text); font-weight: 400; }
+.sf__row.has-error .sf__input { border-color: var(--bad); }
+.sf__row.is-locked .sf__label { color: var(--text-muted); }
+.sf__row.is-locked .sf__control { opacity: 0.55; }
+.sf__input:disabled, .sf__switch:disabled, .sf__range input:disabled { cursor: not-allowed; }
+/* read-only profile: values stay fully readable, but clearly locked (dashed, flat fields) */
+.sf--readonly .sf__input { border-style: dashed; background: transparent; box-shadow: none; color: var(--text-muted); opacity: 1; -webkit-text-fill-color: currentColor; }
+.sf--readonly .sf__range input, .sf--readonly .sf__switch { opacity: 0.6; }

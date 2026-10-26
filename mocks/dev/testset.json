@@ -1,0 +1,74 @@
+[
+  {
+    "id": "t01",
+    "question": "How do I create an order?",
+    "expected_apis": [
+      "POST /orders"
+    ]
+  },
+  {
+    "id": "t02",
+    "question": "What headers does POST /payments need?",
+    "expected_apis": [
+      "POST /payments"
+    ]
+  },
+  {
+    "id": "t03",
+    "question": "Which endpoint returns a customer's addresses?",
+    "expected_apis": [
+      "GET /customers/{id}/addresses"
+    ]
+  },
+  {
+    "id": "t04",
+    "question": "How do I add an item to a cart?",
+    "expected_apis": [
+      "POST /carts/{id}/items"
+    ]
+  },
+  {
+    "id": "t05",
+    "question": "How do I apply a discount code at checkout?",
+    "expected_apis": [
+      "POST /checkout"
+    ]
+  },
+  {
+    "id": "t06",
+    "question": "Can I cancel an order after payment?",
+    "expected_apis": [
+      "POST /orders/{id}/cancel"
+    ]
+  },
+  {
+    "id": "t07",
+    "question": "How do I refund a payment?",
+    "expected_apis": [
+      "POST /payments/{id}/refunds"
+    ]
+  },
+  {
+    "id": "t08",
+    "question": "How do I save a card for a customer?",
+    "expected_apis": [
+      "POST /customers/{id}/cards"
+    ]
+  },
+  {
+    "id": "t09",
+    "question": "How do I verify a payment webhook signature?",
+    "expected_apis": [
+      "POST /webhooks/payments"
+    ]
+  },
+  {
+    "id": "t10",
+    "question": "Which API creates a customer and then a cart?",
+    "expected_apis": [
+      "POST /customers",
+      "POST /carts/{id}/items"
+    ],
+    "note": "Needs two APIs"
+  }
+]

@@ -1,0 +1,477 @@
+# One model of the project. Every diagram is a view of this file; nothing is drawn by hand.
+#
+# Nodes nest by packaging (each node has one parent). Siblings are listed in flow order.
+#   L1 area  > L2 part  > L3 leaf feature  > (details text)
+# Every node may carry: slice (S1..S6 | Later), details, code (folder or file).
+# A node without a slice inherits its parent's slice.
+# Edges cross packages. Types: flow (data moves), calls (ask and answer), reads, writes, loop, governs.
+
+meta:
+  title: Backend Digger
+  slices:
+    S1: core runs, semantic search only
+    S2: BM25 and hybrid search
+    S3: tools and agent memory
+    S4: advanced RAG
+    S5: safety and polish
+    S6: bonus
+    Later: not scheduled yet
+
+system:
+  - id: ui
+    title: Frontend (React)
+    code: frontend/src
+    details: Two separate pages over one API. For the demo both run at the same time, but each has its own access.
+    children:
+      - id: ui.admin
+        title: Developer console (separate page)
+        slice: S1
+        details: Used by the developer who builds and feeds the system. Not visible to users.
+        children:
+          - id: ui.ingest
+            title: Add-data panel (feed the knowledge base)
+            slice: S1
+            code: frontend/src/features/ingest-panel
+            children:
+              - {id: ui.ingest.files, title: "Pick files: json, latex, text, pdf", slice: S1}
+              - id: ui.ingest.progress
+                title: Per-file progress (stage checklist)
+                slice: S1
+                details: "One row per file, one line per stage. Icons: ✓ done, spinner running, ○ waiting, ✕ failed (with the reason). Counts where useful, e.g. embedding 120 / 340 chunks."
+                children:
+                  - {id: ui.ingest.progress.received, title: "✓ File received"}
+                  - {id: ui.ingest.progress.loaded, title: Loaded into one Document}
+                  - {id: ui.ingest.progress.chunked, title: "Chunked (n chunks)"}
+                  - {id: ui.ingest.progress.embedding, title: "Embedding (done / total)"}
+                  - {id: ui.ingest.progress.vectors, title: Written to vector store}
+                  - {id: ui.ingest.progress.saved, title: "Saved in database (file + metadata)"}
+                  - {id: ui.ingest.progress.failed, title: "Failed: reason and retry"}
+              - {id: ui.ingest.docs, title: "Documents by feed (load more, log links) and failed / flagged files", slice: S1}
+              - {id: ui.ingest.swagger, title: Import Swagger / Postman, slice: Later}
+              - {id: ui.ingest.git, title: Connect a git repo, slice: Later}
+          - id: ui.overview
+            title: Overview module
+            slice: S6
+            details: Health, usage, freshness and a briefing. Reads GET /analytics/overview; mock data is the offline fallback.
+          - id: ui.pipeline
+            title: Pipeline config (settings and profiles)
+            slice: S4
+            details: Schema-driven settings, saved profiles; the active profile is applied at runtime to search, agent and eval A/B.
+          - id: ui.testlab
+            title: Test lab
+            slice: S2
+            children:
+              - {id: ui.testlab.playground, title: "Playground: chat with debug trace", slice: S3}
+              - {id: ui.testlab.compare, title: "Search compare: semantic / keyword / hybrid", slice: S2}
+          - id: ui.eval
+            title: Evaluation module
+            slice: S4
+            code: frontend/src/features/dev-console/modules/evaluation
+            children:
+              - {id: ui.eval.testset, title: Test set editor}
+              - {id: ui.eval.runs, title: Runs (retrieval / RAGAs / tools metrics)}
+              - {id: ui.eval.compare, title: Compare A/B}
+          - {id: ui.vectors, title: "Vector map (PCA of all chunks, query star, near-duplicates)", slice: S4, code: frontend/src/features/dev-console/modules/vectors}
+          - {id: ui.reports, title: "Reports (coverage, gaps, quality trends)", slice: S6}
+          - id: ui.logs
+            title: Logs module
+            slice: Later
+            children:
+              - {id: ui.logs.view, title: Entries box and raw-file viewer}
+              - {id: ui.logs.search, title: "Search box: autocomplete, chips, syntax help"}
+          - {id: ui.diagrams, title: "Diagrams module (views + pending count)", slice: Later, code: frontend/src/features/dev-console/modules/diagrams}
+          - id: ui.assistant
+            title: Developer assistant (floating chat)
+            slice: Later
+            code: frontend/src/features/dev-console/assistant
+            details: Reads page context first; voice input; can navigate and highlight console parts.
+            children:
+              - {id: ui.assistant.panel, title: "Panel: chat, voice, clear"}
+              - {id: ui.assistant.context, title: Page context per module}
+              - {id: ui.assistant.actions, title: "ui_action: navigate / highlight / scroll (console map)"}
+      - id: ui.app
+        title: User app (chat page)
+        slice: S1
+        details: What the end user sees. Asks questions against the knowledge base the developer fed.
+        children:
+          - id: ui.chat
+            title: Chat view
+            slice: S1
+            children:
+              - {id: ui.chat.input, title: Chat box, slice: S1}
+              - {id: ui.chat.mode, title: "Pick a mode: APIs a feature uses / needs / free", slice: S3}
+              - {id: ui.chat.stream, title: Answer streams in, slice: S1}
+              - {id: ui.chat.orb, title: "Brain orb with up to 5 result leaves by source group + evidence arc", slice: S1}
+              - {id: ui.chat.detail, title: "Detail panel: focused chat, Request and Response sections", slice: S1}
+              - {id: ui.chat.followups, title: Follow-up suggestions and coverage, slice: S3}
+              - {id: ui.chat.sources, title: Sources under the answer, slice: S1}
+              - {id: ui.chat.citations, title: Inline citations, slice: S6}
+              - {id: ui.chat.cost, title: Token and cost display, slice: S6}
+              - {id: ui.chat.export, title: "Export conversation: pdf, csv, json", slice: S6}
+          - {id: ui.tools, title: Tool-call cards, slice: S3}
+          - {id: ui.states, title: Errors and progress indicators, slice: S5}
+      - id: ui.client
+        title: API client (one switch, mock or real)
+        slice: S1
+        code: frontend/src/api
+        details: Shared by both pages. Components never know whether data is mock or real.
+      - {id: ui.mocks, title: Mock event files, slice: S1, code: mocks/, details: One file per scenario in the contract shapes.}
+
+  - id: api
+    title: API (FastAPI, thin)
+    code: backend/api
+    details: Turns core events into streaming HTTP. No logic.
+    children:
+      - {id: api.chat, title: "POST /chat (SSE events)", slice: S1}
+      - {id: api.ingest, title: "/ingest: upload, run progress (SSE), runs, feeds, documents, reindex, delete, failed, raw", slice: S1}
+      - {id: api.search, title: "/retrieval: search, config", slice: S1}
+      - {id: api.health, title: "GET /health", slice: S1}
+      - {id: api.eval, title: "/eval: testset, runs, compare", slice: S4}
+      - {id: api.vectors, title: "/vectors: map, query, chunk", slice: S4}
+      - {id: api.profiles, title: "/profiles: schema, CRUD, activate", slice: S4}
+      - {id: api.analytics, title: "/analytics: overview, reports", slice: S6}
+      - {id: api.logs, title: "/logs: areas, entries, stats, fields, search, raw", slice: Later}
+      - {id: api.assistant, title: "/assistant: chat (SSE), reindex, status", slice: Later}
+
+  - id: guards
+    title: Guards
+    slice: S5
+    code: backend/core/guards
+    children:
+      - {id: guards.validate, title: Input validation}
+      - {id: guards.injection, title: Prompt-injection check on the question}
+      - {id: guards.scan, title: Injection scan on ingested chunks (flag and quarantine), slice: S1}
+      - {id: guards.domain, title: Domain-limited system prompt}
+
+  - id: agent
+    title: Agent (LangChain)
+    code: backend/core/agent
+    children:
+      - {id: agent.chat, title: "chat(session_id, message)", slice: S1, details: The one entry point every UI uses. Yields contract events.}
+      - {id: agent.rewrite, title: Query translation, slice: S4, code: backend/core/retrieval/query_translation.py, details: Rewrites follow-ups into full questions and splits broad ones. Runs before the agent.}
+      - {id: agent.decide, title: Decide to retrieve, slice: S1, details: "S1: always retrieves. S3: retrieval becomes a tool the model chooses."}
+      - {id: agent.prompt, title: "Build prompt: [System] [Context] [User]", slice: S1}
+      - {id: agent.generate, title: Generate and stream events, slice: S1}
+      - id: agent.tools
+        title: "Domain tools (4)"
+        slice: S3
+        code: backend/core/tools
+        details: "create_agent chooses; at most 4 tool calls per question."
+        children:
+          - {id: agent.tools.search, title: search_knowledge_base}
+          - {id: agent.tools.find, title: find_api}
+          - {id: agent.tools.owner, title: who_owns}
+          - {id: agent.tools.suggest, title: "suggest_missing_api (takes a proposed endpoint)"}
+      - {id: agent.results, title: "Result builder: tool chunks to result events (focus_id, follow_ups, coverage)", slice: S3}
+      - {id: agent.memory, title: "Memory per session (SQLite checkpointer)", slice: S3}
+
+  - id: retrieval
+    title: Retrieval
+    code: backend/core/retrieval
+    details: One interface; semantic in S1, hybrid from S2. The agent does not change.
+    children:
+      - {id: retrieval.embed_query, title: Embed the query, slice: S1}
+      - {id: retrieval.semantic, title: Semantic search (top-k), slice: S1}
+      - {id: retrieval.bm25, title: "Keyword search (FTS5 BM25)", slice: S2}
+      - {id: retrieval.fusion, title: "Rank fusion (RRF), weak-match cut-off, exact API boost", slice: S2}
+      - {id: retrieval.modes, title: "Mode switch: semantic / keyword / hybrid (default hybrid)", slice: S2}
+      - {id: retrieval.projection, title: PCA projection of chunks, slice: S4}
+      - {id: retrieval.filters, title: Metadata filters, slice: S4}
+      - {id: retrieval.enough, title: "Enough facts?", slice: S4}
+
+  - id: ingest
+    title: Ingest (build the database)
+    code: backend/core/ingest
+    children:
+      - id: ingest.load
+        title: Load into one Document shape
+        slice: S1
+        code: backend/core/ingest/loaders
+        children:
+          - {id: ingest.load.json, title: json loader, slice: S1, details: "Open: which fields count as text."}
+          - {id: ingest.load.latex, title: latex loader, slice: S1, details: "Open: keep or strip markup."}
+          - {id: ingest.load.text, title: text loader, slice: S1}
+          - {id: ingest.load.pdf, title: pdf loader, slice: S1, details: "Text layer only; scanned pdf later."}
+          - {id: ingest.load.swagger, title: Swagger / Postman loader, slice: Later}
+          - {id: ingest.load.curl, title: curl example loader, slice: Later}
+          - {id: ingest.load.git, title: git repo scraper, slice: Later}
+      - {id: ingest.meta, title: Metadata and feed catalog, slice: S1}
+      - {id: ingest.chunk, title: Chunking, slice: S1, details: "S1 basic (keeps metadata); S4 strategy tested on 10 questions."}
+      - {id: ingest.embed, title: "Embedding batches (parallel, bounded)", slice: S1}
+      - {id: ingest.write, title: Write through the storage interface, slice: S1}
+      - {id: ingest.raw, title: "Keep originals (raw store) and quarantine bad files", slice: S1}
+      - {id: ingest.live, title: "Live run: upload, SSE progress, reindex, delete, CLI", slice: S1}
+      - id: ingest.verify
+        title: Verify
+        slice: S1
+        children:
+          - {id: ingest.verify.report, title: "Ingest report: files, chunks, failures"}
+          - {id: ingest.verify.smoke, title: "Smoke query: known question, known chunk"}
+      - id: ingest.refresh
+        title: Refresh
+        slice: Later
+        children:
+          - {id: ingest.refresh.changed, title: Re-ingest changed files}
+          - {id: ingest.refresh.dedupe, title: Remove duplicates}
+          - {id: ingest.refresh.schedule, title: Scheduled refresh}
+
+  - id: storage
+    title: Storage layer (generic CRUD)
+    slice: S1
+    code: backend/core/storage
+    details: "create, read, update, delete, query, batch. Files live in data/db. Many readers, one write lock per store."
+    children:
+      - {id: storage.vector, title: "Vector store (Chroma)", slice: S1}
+      - {id: storage.docs, title: "Records store (SQLite: runs, stages, documents, status)", slice: S1, details: Saved last; also holds each file's ingest status so progress survives a page reload.}
+      - {id: storage.raw, title: "Raw files (data/raw) and quarantine (data/failed)", slice: S1}
+      - {id: storage.bm25, title: "Keyword index (SQLite FTS5)", slice: S2}
+      - {id: storage.memory, title: "Checkpoint store (checkpoints.sqlite)", slice: S3}
+      - {id: storage.profiles, title: Profile store (pipeline settings), slice: S4}
+      - {id: storage.eval, title: "Eval store (testset + run JSON)", slice: S4}
+      - {id: storage.project_docs, title: "Project docs index (own collection)", slice: Later}
+
+  - id: eval
+    title: Evaluation
+    slice: S4
+    code: backend/core/eval
+    details: Scores retrieval and answers on a test set; compares two runs.
+    children:
+      - {id: eval.testset, title: "Test set (questions, expected sources, expected_tools)"}
+      - id: eval.metrics
+        title: Metric groups
+        children:
+          - {id: eval.metrics.retrieval, title: Retrieval metrics}
+          - {id: eval.metrics.ragas, title: RAGAs}
+          - {id: eval.metrics.tools, title: "Tool metrics (selection, arguments, no-tool, avg calls)"}
+      - {id: eval.simple_rag, title: Simple RAG chain answerer}
+      - {id: eval.runner, title: "Runner (simple RAG or agent answerer, fresh session)"}
+      - {id: eval.compare, title: "Compare A/B on shared questions"}
+
+  - id: analytics
+    title: Analytics
+    slice: S6
+    code: backend/core/analytics
+    details: Read-only numbers for Overview and Reports.
+    children:
+      - {id: analytics.usage, title: Usage and freshness}
+      - {id: analytics.errors, title: Errors and API gaps}
+      - {id: analytics.briefing, title: Briefing}
+
+  - id: assistant
+    title: Developer assistant (core)
+    slice: Later
+    code: backend/core/assistant
+    details: Tooling for the developer, not part of the product. Read-only.
+    children:
+      - {id: assistant.index, title: "Project docs and code index"}
+      - {id: assistant.tools, title: "Read-only tools over eval, logs, ingest, profiles"}
+      - {id: assistant.agent, title: Assistant agent (page context first)}
+      - {id: assistant.map, title: "Console map (json)"}
+
+  - id: models
+    title: External models
+    details: Keys come from the environment.
+    children:
+      - {id: models.llm, title: LLM via OpenRouter, slice: S1}
+      - {id: models.embed, title: Embedding model, slice: S1}
+
+  - id: obs
+    title: Observability
+    slice: S1
+    code: backend/core/logs
+    children:
+      - {id: obs.logs, title: "Area logs (data/logs) with redaction", slice: S1}
+      - {id: obs.reader, title: Log reader, slice: Later}
+      - {id: obs.query, title: "Log search language (parse, predicate)", slice: Later}
+      - {id: obs.cost, title: Token and cost tracking, slice: Later}
+      - {id: obs.traces, title: Traces per stage, slice: Later}
+
+rules:
+  - {id: rule.shape, title: One Document shape, governs: ingest.load, slice: S1}
+  - {id: rule.badfile, title: One bad file never stops the rest, governs: api.ingest, slice: S1}
+  - {id: rule.parallel_embed, title: Limit parallelism (rate limits), governs: ingest.embed, slice: S1}
+  - {id: rule.idempotent, title: Idempotent writes, governs: ingest.write, slice: S1}
+  - {id: rule.progress, title: Every stage reports its status, governs: ingest, slice: S1}
+  - {id: rule.storage, title: "Generic, thread-safe storage", governs: storage, slice: S1}
+  - {id: rule.events, title: UI reads events only, governs: ui.client, slice: S1}
+  - {id: rule.parallel_search, title: Both searches run in parallel, governs: retrieval, slice: S2}
+  - {id: rule.loop, title: Retry at most twice, governs: retrieval.enough, slice: S4}
+  - {id: rule.quarantine, title: Flagged or failed files never reach the stores, governs: ingest.raw, slice: S1}
+  - {id: rule.budget, title: At most 4 tool calls per question, governs: agent.tools, slice: S3}
+  - {id: rule.readonly, title: Assistant tools only read, governs: assistant.tools, slice: Later}
+  - {id: rule.sources, title: No answer without sources, governs: agent.generate, slice: S1}
+
+edges:
+  # build the database
+  - {from: ui.ingest, to: ui.client, type: flow, label: files}
+  - {from: ui.client, to: api.ingest, type: calls, label: upload}
+  - {from: api.ingest, to: ingest.load, type: flow, label: files}
+  - {from: ingest.load, to: ingest.chunk, type: flow, label: Documents}
+  - {from: ingest.chunk, to: ingest.embed, type: flow, label: chunks}
+  - {from: ingest.embed, to: models.embed, type: calls, label: texts}
+  - {from: ingest.embed, to: ingest.write, type: flow, label: vectors}
+  - {from: ingest.write, to: storage.vector, type: writes, label: chunks + vectors}
+  - {from: ingest.write, to: storage.bm25, type: writes, label: text for keywords, slice: S2}
+  - {from: ingest.write, to: ingest.verify, type: flow, label: counts}
+  - {from: ingest.load, to: api.ingest, type: flow, label: "stage status: waiting / running / done / failed"}
+  - {from: ingest.write, to: storage.docs, type: writes, label: file + metadata + status}
+  - {from: api.ingest, to: ui.client, type: flow, label: ingest_progress events}
+  - {from: ui.client, to: ui.ingest.progress, type: flow, label: stage updates}
+  # build the database, as built
+  - {from: ingest.load, to: ingest.meta, type: flow, label: Documents}
+  - {from: ingest.chunk, to: guards.scan, type: calls, label: chunk text}
+  - {from: guards.scan, to: ingest.raw, type: flow, label: flagged to quarantine}
+  - {from: ingest.raw, to: storage.raw, type: writes, label: originals + failed}
+  - {from: ingest.live, to: ingest.load, type: calls, label: run}
+  - {from: api.ingest, to: ingest.live, type: calls, label: upload / reindex / delete}
+  - {from: ingest.live, to: api.ingest, type: flow, label: SSE progress events}
+  - {from: ingest.write, to: obs.logs, type: flow, label: ingest log}
+  - {from: ui.ingest.docs, to: ui.client, type: calls, label: feeds, failed, raw files}
+  - {from: ui.client, to: api.ingest, type: calls, label: feeds / documents / reindex}
+  - {from: api.ingest, to: storage.raw, type: reads, label: raw and failed files}
+  # one question
+  - {from: ui.chat.input, to: ui.client, type: flow, label: question}
+  - {from: ui.mocks, to: ui.client, type: flow, label: demo mode}
+  - {from: ui.client, to: api.chat, type: calls, label: HTTP}
+  - {from: api.chat, to: guards.validate, type: flow, label: message, slice: S5}
+  - {from: guards.validate, to: guards.injection, type: flow, slice: S5}
+  - {from: guards.injection, to: agent.chat, type: flow, label: checked input, slice: S5}
+  - {from: api.chat, to: agent.chat, type: calls, label: "session_id, message"}
+  - {from: agent.chat, to: agent.rewrite, type: flow, label: question, slice: S4}
+  - {from: agent.rewrite, to: agent.decide, type: flow, label: full question, slice: S4}
+  - {from: agent.chat, to: agent.decide, type: flow, label: question}
+  - {from: agent.memory, to: agent.chat, type: flow, label: earlier turns, slice: S3}
+  - {from: agent.memory, to: storage.memory, type: writes, slice: S3}
+  - {from: agent.decide, to: agent.tools, type: calls, label: tool call, slice: S3}
+  - {from: agent.decide, to: retrieval.embed_query, type: calls, label: query}
+  - {from: retrieval.embed_query, to: models.embed, type: calls, label: query text}
+  - {from: retrieval.embed_query, to: retrieval.semantic, type: flow, label: query vector}
+  - {from: retrieval.semantic, to: storage.vector, type: reads, label: search vectors}
+  - {from: agent.decide, to: retrieval.bm25, type: calls, label: keywords, slice: S2}
+  - {from: retrieval.bm25, to: storage.bm25, type: reads, label: search keywords, slice: S2}
+  - {from: retrieval.semantic, to: retrieval.fusion, type: flow, label: ranked list, slice: S2}
+  - {from: retrieval.bm25, to: retrieval.fusion, type: flow, label: ranked list, slice: S2}
+  - {from: retrieval.fusion, to: retrieval.enough, type: flow, label: top-k, slice: S4}
+  - {from: retrieval.enough, to: agent.rewrite, type: loop, label: "weak facts, retry", slice: S4}
+  - {from: retrieval.semantic, to: agent.prompt, type: flow, label: top-k chunks}
+  - {from: retrieval.enough, to: agent.prompt, type: flow, label: facts + source ids, slice: S4}
+  - {from: guards.domain, to: agent.prompt, type: flow, label: system rules, slice: S5}
+  - {from: agent.prompt, to: agent.generate, type: flow, label: prompt}
+  - {from: agent.generate, to: models.llm, type: calls, label: prompt}
+  - {from: agent.generate, to: api.chat, type: flow, label: events}
+  - {from: api.chat, to: ui.client, type: flow, label: event stream}
+  - {from: ui.client, to: ui.chat.stream, type: flow, label: tokens}
+  - {from: ui.client, to: ui.chat.sources, type: flow, label: sources}
+  - {from: ui.client, to: ui.tools, type: flow, label: tool events, slice: S3}
+  - {from: ui.client, to: ui.states, type: flow, label: status and errors, slice: S5}
+  - {from: agent.decide, to: agent.tools.search, type: calls, label: tool call, slice: S3}
+  - {from: agent.decide, to: agent.tools.find, type: calls, label: tool call, slice: S3}
+  - {from: agent.decide, to: agent.tools.owner, type: calls, label: tool call, slice: S3}
+  - {from: agent.decide, to: agent.tools.suggest, type: calls, label: tool call, slice: S3}
+  - {from: agent.tools.search, to: retrieval.modes, type: calls, label: query, slice: S3}
+  - {from: agent.tools.find, to: retrieval.modes, type: calls, label: query, slice: S3}
+  - {from: agent.tools.owner, to: retrieval.modes, type: calls, label: query, slice: S3}
+  - {from: agent.tools.suggest, to: retrieval.modes, type: calls, label: proposed endpoint, slice: S3}
+  - {from: retrieval.modes, to: retrieval.embed_query, type: flow, label: semantic / hybrid, slice: S2}
+  - {from: retrieval.modes, to: retrieval.bm25, type: flow, label: keyword / hybrid, slice: S2}
+  - {from: agent.tools, to: agent.results, type: flow, label: tool chunks, slice: S3}
+  - {from: agent.results, to: api.chat, type: flow, label: result events, slice: S3}
+  - {from: agent.memory, to: storage.memory, type: writes, label: checkpoints, slice: S3}
+  - {from: ui.client, to: ui.chat.orb, type: flow, label: result events, slice: S3}
+  - {from: ui.client, to: ui.chat.detail, type: flow, label: result detail, slice: S3}
+  - {from: ui.chat.detail, to: ui.client, type: flow, label: focus_id, slice: S3}
+  - {from: ui.chat.followups, to: ui.client, type: flow, label: follow-up question, slice: S3}
+  - {from: ui.client, to: ui.chat.followups, type: flow, label: follow_ups, coverage, slice: S3}
+  - {from: guards.scan, to: obs.logs, type: flow, label: flag log, slice: S1}
+  # console modules and their API routers
+  - {from: ui.testlab.compare, to: ui.client, type: calls, label: search, slice: S2}
+  - {from: ui.client, to: api.search, type: calls, label: HTTP, slice: S2}
+  - {from: api.search, to: retrieval.modes, type: calls, label: query + mode, slice: S2}
+  - {from: ui.testlab.playground, to: ui.client, type: calls, label: chat with debug trace, slice: S3}
+  - {from: ui.pipeline, to: ui.client, type: calls, label: profiles, slice: S4}
+  - {from: ui.client, to: api.profiles, type: calls, label: HTTP, slice: S4}
+  - {from: api.profiles, to: storage.profiles, type: writes, label: profiles, slice: S4}
+  - {from: storage.profiles, to: retrieval.modes, type: governs, label: active profile, slice: S4}
+  - {from: storage.profiles, to: agent.chat, type: governs, label: active profile, slice: S4}
+  - {from: ui.eval, to: ui.client, type: calls, label: test set, runs, compare, slice: S4}
+  - {from: ui.client, to: api.eval, type: calls, label: HTTP, slice: S4}
+  - {from: api.eval, to: eval.runner, type: calls, label: start run, slice: S4}
+  - {from: eval.runner, to: eval.testset, type: reads, label: questions, slice: S4}
+  - {from: eval.runner, to: retrieval.modes, type: calls, label: search, slice: S4}
+  - {from: eval.runner, to: agent.chat, type: calls, label: chat() per question, slice: S4}
+  - {from: eval.runner, to: eval.simple_rag, type: calls, label: question, slice: S4}
+  - {from: eval.simple_rag, to: models.llm, type: calls, label: prompt, slice: S4}
+  - {from: eval.runner, to: eval.metrics, type: flow, label: answers, sources, tool calls, slice: S4}
+  - {from: eval.metrics.ragas, to: models.llm, type: calls, label: judge, slice: S4}
+  - {from: eval.metrics, to: storage.eval, type: writes, label: run results, slice: S4}
+  - {from: eval.compare, to: storage.eval, type: reads, label: two runs, slice: S4}
+  - {from: eval.testset, to: storage.eval, type: reads, label: test set file, slice: S4}
+  - {from: api.eval, to: eval.compare, type: calls, label: compare, slice: S4}
+  - {from: ui.vectors, to: ui.client, type: calls, label: map, query, slice: S4}
+  - {from: ui.client, to: api.vectors, type: calls, label: HTTP, slice: S4}
+  - {from: api.vectors, to: retrieval.projection, type: calls, label: project, slice: S4}
+  - {from: retrieval.projection, to: storage.vector, type: reads, label: all chunks, slice: S4}
+  - {from: api.vectors, to: retrieval.modes, type: calls, label: query top-k, slice: S4}
+  - {from: ui.overview, to: ui.client, type: calls, label: overview, slice: S6}
+  - {from: ui.reports, to: ui.client, type: calls, label: reports, slice: S6}
+  - {from: ui.client, to: api.analytics, type: calls, label: HTTP, slice: S6}
+  - {from: api.analytics, to: analytics.usage, type: calls, label: overview / reports, slice: S6}
+  - {from: api.analytics, to: analytics.errors, type: calls, slice: S6}
+  - {from: api.analytics, to: analytics.briefing, type: calls, slice: S6}
+  - {from: analytics.usage, to: obs.reader, type: reads, label: log entries, slice: S6}
+  - {from: analytics.errors, to: obs.reader, type: reads, label: log entries, slice: S6}
+  - {from: analytics.usage, to: storage.docs, type: reads, label: records, slice: S6}
+  - {from: analytics.briefing, to: storage.eval, type: reads, label: eval runs, slice: S6}
+  - {from: ui.logs, to: ui.client, type: calls, label: entries, search, slice: Later}
+  - {from: ui.client, to: api.logs, type: calls, label: HTTP, slice: Later}
+  - {from: api.logs, to: obs.query, type: calls, label: q=, slice: Later}
+  - {from: api.logs, to: obs.reader, type: calls, label: entries, slice: Later}
+  - {from: obs.query, to: obs.reader, type: flow, label: predicate, slice: Later}
+  - {from: obs.reader, to: obs.logs, type: reads, label: log files, slice: Later}
+  - {from: ui.diagrams, to: ui.client, type: reads, label: docs/diagrams/views, slice: Later}
+  # developer assistant
+  - {from: ui.assistant.context, to: ui.assistant.panel, type: flow, label: page context, slice: Later}
+  - {from: ui.assistant.panel, to: ui.client, type: calls, label: question, slice: Later}
+  - {from: ui.client, to: api.assistant, type: calls, label: HTTP (SSE), slice: Later}
+  - {from: api.assistant, to: assistant.agent, type: calls, label: message + context, slice: Later}
+  - {from: assistant.agent, to: assistant.tools, type: calls, label: tool call, slice: Later}
+  - {from: assistant.agent, to: assistant.index, type: calls, label: docs and code query, slice: Later}
+  - {from: assistant.index, to: storage.project_docs, type: reads, slice: Later}
+  - {from: assistant.tools, to: storage.eval, type: reads, label: eval runs, slice: Later}
+  - {from: assistant.tools, to: obs.reader, type: reads, label: logs, slice: Later}
+  - {from: assistant.tools, to: storage.docs, type: reads, label: ingest records, slice: Later}
+  - {from: assistant.tools, to: storage.profiles, type: reads, label: profiles, slice: Later}
+  - {from: assistant.agent, to: models.llm, type: calls, label: prompt, slice: Later}
+  - {from: assistant.map, to: ui.assistant.actions, type: flow, label: ui_action targets, slice: Later}
+  - {from: assistant.agent, to: ui.assistant.actions, type: flow, label: ui_action events, slice: Later}
+  - {from: agent.generate, to: obs.cost, type: flow, label: usage, slice: Later}
+  - {from: api.chat, to: obs.logs, type: flow, label: request log, slice: Later}
+
+# Two actors on separate pages. The developer designs and feeds the system; the user only asks.
+actors:
+  - {id: developer, title: Developer, details: "Builds the system and feeds the knowledge base through the developer console."}
+  - {id: user, title: User, details: "Uses the chat page. Never adds data."}
+
+journey:
+  - {id: d1, actor: developer, title: Feed the knowledge base, uses: [ui.ingest, api.ingest, ingest]}
+  - {id: d2, actor: developer, title: Check what was ingested, uses: [ui.ingest.progress, ingest.verify]}
+  - {id: d3, actor: developer, title: Tune the pipeline and test it, uses: [ui.pipeline, ui.testlab, ui.vectors, storage.profiles], slice: S4}
+  - {id: d4, actor: developer, title: Measure quality, uses: [ui.eval, eval, ui.reports, analytics], slice: S4}
+  - {id: d5, actor: developer, title: Read logs and ask the assistant, uses: [ui.logs, obs, ui.assistant, assistant], slice: Later}
+  - {id: j1, actor: user, title: Ask a question, uses: [ui.chat.input, ui.chat.mode, agent.chat]}
+  - {id: j2, actor: user, title: Read and trust the answer, uses: [ui.chat.stream, ui.chat.orb, ui.chat.detail, ui.chat.sources, ui.chat.citations, retrieval, agent.generate]}
+  - {id: j3, actor: user, title: Go deeper, uses: [ui.tools, agent.tools, agent.memory, ui.chat.export]}
+  - {id: j4, actor: user, title: When something goes wrong, uses: [ui.states, guards]}
+
+# Paths for the "follow one ..." mode, in time order. Steps beyond the chosen slice are skipped by the viewer.
+paths:
+  - id: ask
+    title: Follow one question
+    steps: [ui.chat.input, ui.client, api.chat, guards.validate, guards.injection, agent.chat, agent.rewrite, agent.decide,
+            agent.tools, retrieval.modes, retrieval.embed_query, models.embed, retrieval.semantic, storage.vector, retrieval.bm25, storage.bm25,
+            retrieval.fusion, retrieval.enough, agent.results, agent.prompt, agent.generate, models.llm, api.chat, ui.client,
+            ui.chat.stream, ui.chat.sources]
+  - id: upload
+    title: Follow one upload
+    steps: [ui.ingest, ui.client, api.ingest, ingest.live, ingest.load, ingest.meta, ingest.chunk, guards.scan, ingest.raw, ingest.embed, models.embed, ingest.write,
+            storage.vector, storage.bm25, storage.docs, ingest.verify, api.ingest, ui.client, ui.ingest.progress]

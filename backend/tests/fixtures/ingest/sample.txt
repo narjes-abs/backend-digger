@@ -1,0 +1,1 @@
+Checkout notes: the cart is locked when payment starts.

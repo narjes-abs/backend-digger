@@ -1,0 +1,422 @@
+[
+  {
+    "run_id": "run-2026-10-20-0900",
+    "category": "file",
+    "started_at": "2026-10-20T09:00:00Z",
+    "status": "completed",
+    "files_count": 25,
+    "chunks": 450,
+    "failed": 0,
+    "files": [
+      {
+        "name": "report-01.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 6,
+        "error": null,
+        "raw_path": "raw/report-01.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-02.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 7,
+        "error": null,
+        "raw_path": "raw/report-02.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-03.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 8,
+        "error": null,
+        "raw_path": "raw/report-03.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-04.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 9,
+        "error": null,
+        "raw_path": "raw/report-04.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-05.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 10,
+        "error": null,
+        "raw_path": "raw/report-05.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-06.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 11,
+        "error": null,
+        "raw_path": "raw/report-06.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-07.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 12,
+        "error": null,
+        "raw_path": "raw/report-07.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-08.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 13,
+        "error": null,
+        "raw_path": "raw/report-08.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-09.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 14,
+        "error": null,
+        "raw_path": "raw/report-09.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-10.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 15,
+        "error": null,
+        "raw_path": "raw/report-10.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-11.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 16,
+        "error": null,
+        "raw_path": "raw/report-11.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-12.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 17,
+        "error": null,
+        "raw_path": "raw/report-12.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-13.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 18,
+        "error": null,
+        "raw_path": "raw/report-13.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-14.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 19,
+        "error": null,
+        "raw_path": "raw/report-14.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-15.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 20,
+        "error": null,
+        "raw_path": "raw/report-15.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-16.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 21,
+        "error": null,
+        "raw_path": "raw/report-16.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-17.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 22,
+        "error": null,
+        "raw_path": "raw/report-17.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-18.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 23,
+        "error": null,
+        "raw_path": "raw/report-18.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-19.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 24,
+        "error": null,
+        "raw_path": "raw/report-19.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-20.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 25,
+        "error": null,
+        "raw_path": "raw/report-20.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-21.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 26,
+        "error": null,
+        "raw_path": "raw/report-21.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-22.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 27,
+        "error": null,
+        "raw_path": "raw/report-22.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-23.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 28,
+        "error": null,
+        "raw_path": "raw/report-23.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-24.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 29,
+        "error": null,
+        "raw_path": "raw/report-24.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "report-25.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 30,
+        "error": null,
+        "raw_path": "raw/report-25.json",
+        "failed_dir": null,
+        "log_line": null
+      }
+    ]
+  },
+  {
+    "run_id": "run-2026-10-15-1042",
+    "category": "file",
+    "started_at": "2026-10-15T10:42:00Z",
+    "status": "failed",
+    "files_count": 1,
+    "chunks": 0,
+    "failed": 1,
+    "files": [
+      {
+        "name": "notes.docx",
+        "category": "file",
+        "status": "failed",
+        "chunks": 0,
+        "error": {
+          "stage": "loading",
+          "code": "unsupported_type",
+          "message": "unsupported file type .docx"
+        },
+        "raw_path": "raw/notes.docx",
+        "failed_dir": "failed/notes.docx",
+        "log_line": 3
+      }
+    ]
+  },
+  {
+    "run_id": "run-2026-10-12-0800",
+    "category": "file",
+    "started_at": "2026-10-12T08:00:00Z",
+    "status": "completed",
+    "files_count": 3,
+    "chunks": 99,
+    "failed": 0,
+    "files": [
+      {
+        "name": "orders.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 34,
+        "error": null,
+        "raw_path": "raw/orders.json",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "legacy-dump.txt",
+        "category": "file",
+        "status": "flagged",
+        "chunks": 2,
+        "error": null,
+        "raw_path": "raw/legacy-dump.txt",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "carts.json",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 63,
+        "error": null,
+        "raw_path": "raw/carts.json",
+        "failed_dir": null,
+        "log_line": null
+      }
+    ]
+  },
+  {
+    "run_id": "run-2026-10-08-0730",
+    "category": "file",
+    "started_at": "2026-10-08T07:30:00Z",
+    "status": "completed",
+    "files_count": 2,
+    "chunks": 17,
+    "failed": 0,
+    "files": [
+      {
+        "name": "guide-0-0.md",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 8,
+        "error": null,
+        "raw_path": "raw/guide-0-0.md",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "guide-0-1.md",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 9,
+        "error": null,
+        "raw_path": "raw/guide-0-1.md",
+        "failed_dir": null,
+        "log_line": null
+      }
+    ]
+  },
+  {
+    "run_id": "run-2026-10-03-1210",
+    "category": "file",
+    "started_at": "2026-10-03T12:10:00Z",
+    "status": "completed",
+    "files_count": 2,
+    "chunks": 17,
+    "failed": 0,
+    "files": [
+      {
+        "name": "guide-1-0.md",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 8,
+        "error": null,
+        "raw_path": "raw/guide-1-0.md",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "guide-1-1.md",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 9,
+        "error": null,
+        "raw_path": "raw/guide-1-1.md",
+        "failed_dir": null,
+        "log_line": null
+      }
+    ]
+  },
+  {
+    "run_id": "run-2026-09-28-1545",
+    "category": "file",
+    "started_at": "2026-09-28T15:45:00Z",
+    "status": "completed",
+    "files_count": 2,
+    "chunks": 17,
+    "failed": 0,
+    "files": [
+      {
+        "name": "guide-2-0.md",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 8,
+        "error": null,
+        "raw_path": "raw/guide-2-0.md",
+        "failed_dir": null,
+        "log_line": null
+      },
+      {
+        "name": "guide-2-1.md",
+        "category": "file",
+        "status": "indexed",
+        "chunks": 9,
+        "error": null,
+        "raw_path": "raw/guide-2-1.md",
+        "failed_dir": null,
+        "log_line": null
+      }
+    ]
+  }
+]

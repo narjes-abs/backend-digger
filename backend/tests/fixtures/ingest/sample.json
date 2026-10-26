@@ -1,0 +1,1 @@
+{"info": {"title": "Shop API"}, "paths": {"/orders": {"get": {"summary": "List orders"}}}, "count": 3, "tags": ["a", "b"]}

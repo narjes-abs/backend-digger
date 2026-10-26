@@ -1,0 +1,61 @@
+[
+  {
+    "id": "src-shop",
+    "kind": "swagger_url",
+    "name": "Shop API (Swagger)",
+    "documents": 12,
+    "chunks": 405,
+    "last_indexed": "2026-10-19T14:00:00Z",
+    "status": "indexed",
+    "location": "https://shop.example.com/openapi.json"
+  },
+  {
+    "id": "src-pay",
+    "kind": "postman_url",
+    "name": "Payments (Postman)",
+    "documents": 8,
+    "chunks": 373,
+    "last_indexed": "2026-10-17T07:50:00Z",
+    "status": "indexed",
+    "location": "https://pay.example.com/collections/payments.json"
+  },
+  {
+    "id": "src-cust",
+    "kind": "swagger_url",
+    "name": "Customers API (Swagger)",
+    "documents": 5,
+    "chunks": 195,
+    "last_indexed": "2026-10-11T07:00:00Z",
+    "status": "stale",
+    "location": "https://customers.example.com/openapi.json"
+  },
+  {
+    "id": "src-git",
+    "kind": "git_repo",
+    "name": "checkout-service (git)",
+    "documents": 6,
+    "chunks": 198,
+    "last_indexed": "2026-10-18T08:06:00Z",
+    "status": "indexed",
+    "location": "https://git.example.com/shop/checkout-service.git",
+    "slice": "S6"
+  },
+  {
+    "id": "src-run",
+    "kind": "file_upload",
+    "name": "Runbooks & guides",
+    "documents": 3,
+    "chunks": 99,
+    "last_indexed": "2026-10-09T08:00:00Z",
+    "status": "stale"
+  },
+  {
+    "id": "src-up",
+    "kind": "file_upload",
+    "name": "Uploaded files",
+    "documents": 2,
+    "chunks": 17,
+    "last_indexed": "2026-10-19T14:00:00Z",
+    "status": "indexed"
+  }
+]

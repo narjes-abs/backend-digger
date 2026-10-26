@@ -1,0 +1,12 @@
+# Tooling and generated folders are not part of the project knowledge
+.claude/
+_bmad/
+.taste-skill/
+graphify-out/
+skills-lock.json
+.DS_Store
+# Copies and outputs built from docs/diagrams/model/system.yaml (the model itself is indexed)
+docs/diagrams/model/.snapshot/
+docs/diagrams/views/
+# Reference screenshots: indexed for search, still kept out of git
+!design/reference/

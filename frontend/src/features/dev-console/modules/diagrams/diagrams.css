@@ -1,0 +1,21 @@
+.dg-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.dg-pending { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 14px; }
+.dg-pending__hint { font-size: 13px; color: var(--text-muted); font-weight: 300; }
+.dg-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.dg-list .dc-tab { display: grid; text-align: left; gap: 1px; }
+.dg-when { font-size: 11px; color: var(--text-faint); font-weight: 300; }
+.dg-frame { display: block; width: 100%; height: max(420px, calc(100dvh - 330px)); border: 1px solid var(--glass-edge); border-radius: var(--radius-card); background: var(--surface-raised); }
+.dg-stage { position: relative; height: max(380px, calc(100dvh - 400px)); overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--radius-card); background: var(--surface-raised); touch-action: none; cursor: grab; outline-offset: 2px; user-select: none; }
+.dg-stage--drag { cursor: grabbing; }
+.dg-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; -webkit-user-drag: none; pointer-events: none; }
+.dg-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dg-zoom { min-width: 48px; text-align: center; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dg-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; margin-top: 10px; }
+.dg-thumb { flex: 0 0 auto; width: 120px; display: grid; gap: 4px; padding: 5px; border: 1px solid var(--glass-edge); border-radius: var(--radius-card); background: var(--surface-glass); color: var(--text-muted); font-size: 11px; text-align: left; }
+.dg-thumb[aria-current='true'] { border-color: var(--accent); color: var(--text); }
+.dg-thumb img { width: 100%; height: 64px; object-fit: contain; border-radius: 4px; background: var(--surface-raised); }
+.dg-thumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+  .dg-frame { height: max(380px, calc(100dvh - 300px)); }
+  .dg-stage { height: max(320px, calc(100dvh - 420px)); }
+}
