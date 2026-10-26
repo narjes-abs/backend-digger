@@ -72,16 +72,17 @@ STEPS: list[dict[str, Any]] = [
      ]},
     {"id": "generation", "label": "LLM", "slice": "S3",
      "description": "Which model does each job, its backup if the provider fails, and how hard it thinks.",
-     "group_selector": {"label": "Use for", "options": [{"value": u.key, "label": u.label} for u in USES]},
-     "settings": [*(s for u in USES for s in _llm_settings(u.key)),
+     "group_selector": {"label": "Use for", "options": [{"value": u.key, "label": u.label} for u in USES if u.area != "eval"]},
+     "settings": [*(s for u in USES if u.area != "eval" for s in _llm_settings(u.key)),  # evaluation models are chosen per run
                   _s("llm_backup_cooldown_s", "Backup cooldown (seconds)", "number", None, "S3", min=0, max=600, step=10,
                      help="After the main model fails, use the backup straight away for this long. "
                           "0 = always try the main first.")]},
     {"id": "agent", "label": "Agent", "slice": "S3",
      "description": "How the chat agent uses its tools.",
      "settings": [
-         _s("agent_max_tool_calls", "Max tool calls per answer", "number", None, "S3", min=1, max=12, step=1,
-            help="After this many calls the agent must answer from what it has."),
+         _s("agent_max_tool_calls", "Max tool calls in the one tool round", "number", None, "S3", min=1, max=12, step=1,
+            help="The agent names its tools in one reply and they run in parallel; extra calls are dropped. "
+                 "Then it answers from all results and cannot search again."),
      ]},
     {"id": "answer_check", "label": "Corrective RAG", "slice": "S3",
      "description": "Drop weak results, check the answer against the results and retry when it fails.",

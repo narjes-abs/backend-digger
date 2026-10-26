@@ -281,3 +281,15 @@ def test_traversal_rejected(client, folder, name):
 
 def test_missing_file_is_404(client):
     assert client.get("/ingest/mock/file", params={"folder": "20260101-000000", "name": "nope.txt"}).status_code == 404
+
+
+def test_open_folder(client):
+    opened = []
+    client.app.state.folder_opener = opened.append
+    ts = client.post("/ingest/mock", json={"buggy_chance": 0}).json()["folder"].rsplit("/", 1)[1]
+    assert client.post("/ingest/mock/open", json={"folder": ts}).json() == {"opened": True}
+    assert len(opened) == 1 and opened[0].name == ts
+    assert client.post("/ingest/mock/open", json={"folder": "20260101-000000"}).status_code == 404
+    for bad in ("../db", "..", "2026", "a/b"):
+        assert client.post("/ingest/mock/open", json={"folder": bad}).status_code == 422
+    assert len(opened) == 1

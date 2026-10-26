@@ -2,15 +2,16 @@ import { useSearchParams } from 'react-router-dom'
 import { useBackendStatus } from '../../../../api/dev-real'
 import { usePageContext } from '../../assistant/page-context'
 import { BackendOffline, ModulePage } from '../../components'
+import { COMPARE_TAB_LABEL } from './eval-logic'
 import { CompareTab } from './CompareTab'
 import { RunsTab } from './RunsTab'
 import { TestSetTab } from './TestSetTab'
 import './evaluation.css'
 
 const TABS = [
-  { id: 'testset', label: 'Test set' },
   { id: 'runs', label: 'Runs' },
-  { id: 'compare', label: 'Compare (A/B)' },
+  { id: 'testset', label: 'Test set' },
+  { id: 'compare', label: COMPARE_TAB_LABEL },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -24,11 +25,11 @@ export default function Module() {
   const [params, setParams] = useSearchParams()
   const { status, recheck } = useBackendStatus()
   const raw = params.get('tab')
-  const tab: TabId = TABS.some((t) => t.id === raw) ? (raw as TabId) : 'testset'
+  const tab: TabId = TABS.some((t) => t.id === raw) ? (raw as TabId) : 'runs'
   const go = (id: TabId) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', id); return n }, { replace: true })
 
   return (
-    <ModulePage title="Evaluation" subtitle="Measure it: score the test set, run it, and compare two runs side by side.">
+    <ModulePage title="Evaluation" subtitle="Measure it: score the test set, run it, and compare runs and find the winner.">
       <div className="dc-tabs" role="tablist" aria-label="Evaluation sections">
         {TABS.map((t, i) => (
           <button key={t.id} type="button" role="tab" id={`eval-tab-${t.id}`} aria-controls="eval-panel" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} className="dc-tab" data-assist-id={`eval-tab-${t.id}`} onClick={() => go(t.id)}

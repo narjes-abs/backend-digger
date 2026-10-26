@@ -3,7 +3,7 @@ import { failedFileUrl, getIngestFailed, useBackendStatus } from '../../../../ap
 import type { IngestFailed } from '../../../../api/dev-real'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { BarChart } from '../../../../components/charts'
-import { BackendOffline } from '../../components'
+import { BackendOffline, ScrollList, useShown } from '../../components'
 import { countByCode, failedRows, failureTotals, groupByFile } from './failed-logic'
 import type { FailedFileGroup, FailedRow } from './failed-logic'
 
@@ -32,9 +32,10 @@ export function FailedFilesCard() {
 
 function Body({ data, details, onDetails }: { data: IngestFailed; details: boolean; onDetails: () => void }) {
   const rows = failedRows(data)
+  const groups = groupByFile(rows)
+  const { shown, moreCount, more } = useShown(groups.length, 20, groups.length)
   if (rows.length === 0) return <p className="dc-empty">Nothing failed or flagged. Every file in the last runs went through.</p>
   const codes = countByCode(rows)
-  const groups = groupByFile(rows)
   const totals = failureTotals(data)
   return (
     <>
@@ -46,12 +47,12 @@ function Body({ data, details, onDetails }: { data: IngestFailed; details: boole
       </div>
       <BarChart orientation="horizontal" title="Failed and flagged by error code" desc="Number of failed files and flagged chunks per code"
         data={codes.map((c) => ({ label: c.code, value: c.count, tone: 'bad' as const }))} />
-      <div className="dc-table-wrap">
+      <ScrollList label="Failed and flagged files" height={320} resetKey={groups.length} moreCount={moreCount} onMore={more}>
         <table className="dc-table">
           <thead><tr><th scope="col">File</th><th scope="col">Run</th><th scope="col">Stage</th><th scope="col">Code</th><th scope="col">Message</th><th scope="col">Time</th><th scope="col">Open</th></tr></thead>
-          <tbody>{groups.map((g) => <Group key={g.file} group={g} />)}</tbody>
+          <tbody>{groups.slice(0, shown).map((g) => <Group key={g.file} group={g} />)}</tbody>
         </table>
-      </div>
+      </ScrollList>
       <p><button type="button" className="dc-btn dc-btn--sm" aria-expanded={details} onClick={onDetails}>{details ? 'Hide details' : 'Show details'}</button></p>
       {details && (
         <pre className="ingest-failed-json" tabIndex={0}>{JSON.stringify(data, null, 2)}</pre>

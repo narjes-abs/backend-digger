@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { ChangeEvent } from 'react'
-import { ConfirmDialog } from '../../components'
+import { ConfirmDialog, ScrollList, useShown } from '../../components'
 import { exportTestsetJson, fromForm, nextId, parseTestsetJson, parseToolsText, toForm, toolsSummary, validateTestset } from './eval-logic'
 import type { FormQuestion } from './eval-logic'
 import { getTestset, putTestset } from './eval-api'
@@ -24,6 +24,7 @@ export function TestSetTab() {
   useEffect(load, [])
 
   const problems = useMemo(() => validateTestset(rows), [rows])
+  const page = useShown(rows.length, 25)
   const dirty = saved !== undefined && JSON.stringify(saved) !== JSON.stringify(rows)
 
   usePageContext({
@@ -82,7 +83,7 @@ export function TestSetTab() {
       <div className="eval-toolbar">
         <button type="button" className="dc-btn dc-btn--primary" disabled={!dirty || problems.size > 0 || saving} onClick={() => { void save() }}>{saving ? 'Saving...' : 'Save'}</button>
         <button type="button" className="dc-btn" disabled={!dirty || saving} onClick={() => { setRows(saved); setMsg(undefined) }}>Discard changes</button>
-        <button type="button" className="dc-btn" onClick={() => setRows((r) => [...r, { id: nextId(r), question: '', apis: '', sources: '', reference: '', tags: '', expected_tool: null, tools: '' }])}>Add question</button>
+        <button type="button" className="dc-btn" onClick={() => { for (let k = Math.ceil((rows.length + 1 - page.shown) / 25); k > 0; k--) page.more(); setRows((r) => [...r, { id: nextId(r), question: '', apis: '', sources: '', reference: '', tags: '', expected_tool: null, tools: '' }]) }}>Add question</button>
         <button type="button" className="dc-btn" onClick={() => file.current?.click()}>Import JSON</button>
         <input ref={file} type="file" accept="application/json,.json" hidden aria-label="Import test set JSON file" onChange={importJson} />
         <button type="button" className="dc-btn" disabled={rows.length === 0} onClick={exportJson}>Export JSON</button>
@@ -91,11 +92,11 @@ export function TestSetTab() {
       <div role="status" aria-live="polite">{msg && <p className={`eval-msg ${msg.ok ? 'eval-msg--ok' : 'eval-msg--bad'}`}>{msg.text}</p>}</div>
 
       {rows.length === 0 ? <p className="dc-empty">The test set is empty. Add a question or import a JSON file.</p> : (
-        <div className="dc-table-wrap">
+        <ScrollList label="Test set questions" height={560} moreCount={page.moreCount} onMore={page.more}>
           <table className="dc-table eval-ts" data-assist-id="eval-testset-table">
             <thead><tr><th scope="col">Id</th><th scope="col">Question</th><th scope="col">Expected APIs</th><th scope="col">Expected sources</th><th scope="col">Expected tools</th><th scope="col">Tags</th><th scope="col"><span className="testlab-sr">Remove</span></th></tr></thead>
             <tbody>
-              {rows.map((r, i) => {
+              {rows.slice(0, page.shown).map((r, i) => {
                 const errs = problems.get(i)
                 return (
                   <tr key={i} data-invalid={errs ? 'true' : undefined}>
@@ -125,7 +126,7 @@ export function TestSetTab() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollList>
       )}
       <ConfirmDialog open={removeAt !== null} title="Remove this question?" danger confirmLabel="Remove"
         onCancel={() => setRemoveAt(null)} onConfirm={() => { setRows((r) => r.filter((_, k) => k !== removeAt)); setRemoveAt(null) }}>

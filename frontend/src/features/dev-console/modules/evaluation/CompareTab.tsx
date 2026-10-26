@@ -7,7 +7,7 @@ import { realSettingLabels } from '../pipeline/profile-api'
 import { compareRuns, listRuns } from './eval-api'
 import { ManyCompare } from './ManyCompare'
 import {
-  deltaDirection, deltaOf, formatDelta, formatFlipped, formatMismatchText, groupCompare, groupLabel, defaultPair, resolveRunAlias, withPair, lowerIsBetter, metricInfo, metricLabel, verdictLine, winnerLabel, winnerOf,
+  PAIR_TITLE, deltaDirection, deltaOf, formatDelta, formatFlipped, formatMismatchText, groupCompare, groupLabel, defaultPair, resolveRunAlias, withPair, lowerIsBetter, metricInfo, metricLabel, verdictLine, winnerLabel, winnerOf,
 } from './eval-logic'
 import { PairedBars } from './EvalCharts'
 import { MetricNum } from './RunsTab'
@@ -67,7 +67,7 @@ function PairCompare({ runs }: { runs: EvalRun[] }) {
   const labelOf = (id: string) => { const r = done.find((x) => x.run_id === id); return r ? (r.label || r.run_id) : id }
   usePageContext({
     tab: 'compare',
-    title: 'Compare (A/B)',
+    title: 'Compare two runs in detail',
     context: {
       run_a: a ? labelOf(a) : undefined,
       run_b: b ? labelOf(b) : undefined,
@@ -85,6 +85,7 @@ function PairCompare({ runs }: { runs: EvalRun[] }) {
   const opt = (r: EvalRun) => <option key={r.run_id} value={r.run_id}>{r.label || r.run_id} ({formatDateTime(r.started_at)})</option>
   return (
     <>
+      <h2 className="eval-cmp__title">{PAIR_TITLE}</h2>
       <div className="eval-toolbar">
         <label className="dc-field" data-assist-id="eval-run-a">Run A (baseline)<select className="dc-input" value={a} onChange={(e) => set('a', e.target.value)}>{done.map(opt)}</select></label>
         <label className="dc-field" data-assist-id="eval-run-b">Run B (candidate)<select className="dc-input" value={b} onChange={(e) => set('b', e.target.value)}>{done.map(opt)}</select></label>

@@ -455,6 +455,16 @@
        "description": "Candidate run."
       },
       {
+       "id": "eval-best-line",
+       "label": "Best run",
+       "description": "One line under the winner: Best run name and overall score, or the closest run when none passes all metrics."
+      },
+      {
+       "id": "eval-use-config",
+       "label": "Use this config",
+       "description": "Saves the winner run's settings as a new profile (optionally activates it); never overwrites an existing profile."
+      },
+      {
        "id": "eval-verdict",
        "label": "Verdict",
        "description": "One-line verdict of which run is better."

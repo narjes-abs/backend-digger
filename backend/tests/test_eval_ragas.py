@@ -1,7 +1,17 @@
+import asyncio
 import math
 
+import pytest
+
 from core.eval import ragas_metrics as rm
-from core.eval.ragas_metrics import RagasInput, score_row, score_rows
+from core.eval.ragas_metrics import (
+    JudgeVerdicts,
+    RagasInput,
+    average_precision,
+    score_row,
+    score_rows,
+    single_call_scorer,
+)
 
 
 def _scorer(values):
@@ -78,3 +88,136 @@ def test_faithfulness_can_run_on_tool_facts_alone():
     s = score_row(RagasInput("q", "a", [], "r", tool_facts=["fact"]), _scorer({n: 0.5 for n in rm.METRICS}))
     assert s.metrics["faithfulness"] == 0.5
     assert s.metrics["context_precision"] is None and s.metrics["context_recall"] is None
+
+
+# ---- single-call judge ----
+
+class _FakeStructured:
+    def __init__(self, owner):
+        self.owner = owner
+
+    async def ainvoke(self, prompt):
+        self.owner.prompts.append(prompt)
+        await asyncio.sleep(0)
+        if self.owner.error:
+            raise self.owner.error
+        return self.owner.verdicts
+
+
+class FakeJudge:
+    def __init__(self, verdicts=None, error=None):
+        self.verdicts, self.error, self.prompts = verdicts, error, []
+
+    def with_structured_output(self, _schema):
+        return _FakeStructured(self)
+
+
+class FakeEmb:
+    def __init__(self, vectors):
+        self.vectors = vectors
+
+    async def aembed_query(self, text):
+        return self.vectors[text]
+
+
+VERDICTS = JudgeVerdicts.model_validate({
+    "claims": [{"statement": "a", "supported": True}, {"statement": "b", "supported": False}],
+    "chunks": [{"index": 0, "useful": False}, {"index": 1, "useful": True}, {"index": 2, "useful": True}],
+    "reference_sentences": [{"sentence": "s1", "found": True}, {"sentence": "s2", "found": False},
+                            {"sentence": "s3", "found": False}, {"sentence": "s4", "found": True}],
+    "generated_question": "gq",
+})
+EMB = FakeEmb({"q": [1.0, 0.0], "gq": [1.0, 1.0]})
+
+
+def test_single_call_one_call_per_row_and_numbers():
+    judge = FakeJudge(VERDICTS)
+    inp = RagasInput("q", "answer", ["c0", "c1", "c2"], "reference", ["fact"])
+    res = score_row(inp, single_call_scorer(judge, EMB))
+    assert len(judge.prompts) == 1
+    assert "[2] c2" in judge.prompts[0] and "- fact" in judge.prompts[0] and "reference" in judge.prompts[0]
+    m = res.metrics
+    assert m["faithfulness"] == 0.5 and res.notes["faithfulness"] == "unsupported: b"
+    assert m["context_recall"] == 0.5
+    assert m["context_precision"] == pytest.approx((1 / 2 + 2 / 3) / 2)
+    assert m["answer_relevancy"] == pytest.approx(math.sqrt(0.5))
+
+
+def test_single_call_is_per_input_across_rows():
+    judge = FakeJudge(VERDICTS)
+    rows_ = [RagasInput("q", "a", ["c0", "c1", "c2"], "r") for _ in range(3)]
+    out = score_rows(rows_, single_call_scorer(judge, EMB))
+    assert len(judge.prompts) == 3 and all(r.metrics["faithfulness"] == 0.5 for r in out)
+
+
+def test_average_precision_matches_ragas_and_handles_no_useful_chunks():
+    assert average_precision([True, False, True]) == pytest.approx((1 + 2 / 3) / 2)
+    assert average_precision([False, False]) == 0.0
+    assert average_precision([]) == 0.0
+
+
+def test_no_useful_chunks_scores_zero_and_no_claims_is_null():
+    judge = FakeJudge(JudgeVerdicts(chunks=[{"index": 0, "useful": False}], reference_sentences=[], claims=[]))
+    res = score_row(RagasInput("q", "a", ["c0"], "r"), single_call_scorer(judge, EMB))
+    assert res.metrics["context_precision"] == 0.0
+    assert res.metrics["faithfulness"] is None and res.metrics["context_recall"] is None
+    assert res.metrics["answer_relevancy"] is None  # no generated question
+
+
+def test_single_call_missing_inputs_stay_null_and_no_call_when_all_missing():
+    judge = FakeJudge(VERDICTS)
+    res = score_row(RagasInput("q", "a", ["c0"], None), single_call_scorer(judge, EMB))
+    assert res.metrics["context_recall"] is None and res.metrics["context_precision"] is None
+    assert res.metrics["faithfulness"] == 0.5 and len(judge.prompts) == 1
+    judge2 = FakeJudge(VERDICTS)
+    res2 = score_row(RagasInput("q", None, [], None), single_call_scorer(judge2, EMB))
+    assert all(v is None for v in res2.metrics.values()) and judge2.prompts == []
+
+
+def test_single_call_failure_notes_every_metric():
+    judge = FakeJudge(error=RuntimeError("boom"))
+    res = score_row(RagasInput("q", "a", ["c0"], "r"), single_call_scorer(judge, EMB))
+    assert all(v is None for v in res.metrics.values())
+    assert all(n.startswith("failed: RuntimeError: boom") for n in res.notes.values())
+    assert len(judge.prompts) == 1
+
+
+# ---- subset of metrics ----
+
+def test_single_call_subset_asks_only_for_what_it_needs():
+    judge = FakeJudge(VERDICTS)
+    inp = RagasInput("q", "answer", ["c0", "c1", "c2"], "reference", ["fact"])
+    res = score_row(inp, single_call_scorer(judge, EMB, ("context_recall",)), ("context_recall",))
+    assert list(res.metrics) == ["context_recall"] and res.metrics["context_recall"] == 0.5
+    assert len(judge.prompts) == 1
+    p = judge.prompts[0]
+    assert "reference_sentences" in p and "REFERENCE ANSWER" in p and "[2] c2" in p
+    assert "claims" not in p and "generated_question" not in p and "- chunks:" not in p
+    assert "ANSWER:\nanswer" not in p and "TOOL FACTS" not in p
+
+
+def test_single_call_subset_schema_and_prompt_per_metric():
+    from core.eval.ragas_metrics import _judge_prompt, _verdict_schema
+
+    assert _verdict_schema(rm.METRICS) is JudgeVerdicts
+    assert set(_verdict_schema(("faithfulness", "answer_relevancy")).model_fields) == {"claims", "generated_question"}
+    inp = RagasInput("q", "answer", ["c0"], "reference", ["fact"])
+    p = _judge_prompt(inp, ("answer_relevancy",))
+    assert "generated_question" in p and "claims" not in p and "RETRIEVED CHUNKS" not in p and "REFERENCE" not in p
+    assert "- chunks:" in _judge_prompt(inp, ("context_precision",))
+
+
+def test_single_call_subset_still_scores_and_calls_once_per_row():
+    judge = FakeJudge(VERDICTS)
+    names = ("faithfulness", "answer_relevancy")
+    out = score_rows([RagasInput("q", "a", ["c0"], None)] * 1, single_call_scorer(judge, EMB, names), names)
+    assert len(judge.prompts) == 1
+    assert out[0].metrics["faithfulness"] == 0.5 and out[0].metrics["answer_relevancy"] == pytest.approx(math.sqrt(0.5))
+    assert set(out[0].metrics) == set(names)
+
+
+def test_subset_makes_no_call_when_the_chosen_metric_cannot_be_scored():
+    judge = FakeJudge(VERDICTS)
+    res = score_row(RagasInput("q", "a", ["c0"], None), single_call_scorer(judge, EMB, ("context_recall",)),
+                    ("context_recall",))
+    assert res.metrics == {"context_recall": None} and judge.prompts == []

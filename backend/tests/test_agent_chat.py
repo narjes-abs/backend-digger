@@ -173,17 +173,16 @@ def test_log_line_per_turn(tmp_data_dir, monkeypatch):
     assert "session=s-log" in line and "tools=search_knowledge_base" in line and "input_tokens=20" in line and "status=ok" in line
 
 
-def test_runaway_tool_loop_is_capped_and_still_answers(tmp_data_dir):
+def test_runaway_tool_loop_is_cut_to_one_round_and_still_answers(tmp_data_dir):
     from fakes import AnswerLLM
 
     llm = AnswerLLM()
-    # the model never stops asking for tools (the last scripted message repeats)
+    # the model never stops asking for tools (the last scripted message repeats): the answer step drops the stray call
     env, _model, _ = make_env(tmp_data_dir, [tool_msg(("search_knowledge_base", {"query": "checkout"}))], llm=llm)
     ev = run(env)
     assert "error" not in types(ev)
-    assert types(ev).count("tool_call") <= 8  # 4 allowed; further calls are blocked, then the safety net ends it
     ran = [e for e in ev if e.type == "tool_result" and e.data.ok]
-    assert len(ran) == 4  # exactly the budget ran; the rest were blocked by the limit middleware
+    assert len(ran) == 1  # one round only; the repeated search never runs
     assert "".join(e.data.text for e in ev if e.type == "token").startswith("Best effort answer")
     assert "Search results" in llm.seen[0][1].content and "POST /v2/checkout" in llm.seen[0][1].content
     assert any(e.type == "result" for e in ev) and len(ev[-1].data.follow_ups) >= 2
@@ -197,38 +196,117 @@ def test_fallback_without_a_model_lists_the_found_apis(tmp_data_dir):
     assert "error" not in types(ev) and "POST /v2/checkout" in text
 
 
-def test_tool_budget_follows_the_setting(tmp_data_dir):
-    from fakes import STUB_TOOLS, ScriptedChatModel
+def _agent(model, max_tool_calls=None, tools=None):
+    from fakes import STUB_TOOLS
     from langgraph.checkpoint.memory import InMemorySaver
 
     from core.agent.agent import build_agent
+
+    return build_agent(InMemorySaver(), tools=tools or STUB_TOOLS, model=model, max_tool_calls=max_tool_calls)
+
+
+def _invoke(agent):
+    return agent.invoke({"messages": [HumanMessage(content="q")]}, {"configurable": {"thread_id": "t"}})
+
+
+ANSWER_CALL = ("AgentAnswer", {"kind": "no_answer", "headline": "Nothing found."})
+
+
+def test_requested_calls_are_capped_to_the_setting(tmp_data_dir):
+    from fakes import ScriptedChatModel
 
     model = ScriptedChatModel(script=[tool_msg(("search_knowledge_base", {"query": "a"}), ("search_knowledge_base", {"query": "b"}),
-                                               ("search_knowledge_base", {"query": "c"})), AIMessage(content="Done.")])
-    agent = build_agent(InMemorySaver(), tools=STUB_TOOLS, model=model, max_tool_calls=2)
-    out = agent.invoke({"messages": [HumanMessage(content="q")]}, {"configurable": {"thread_id": "t"}})
-    tool_msgs = [m for m in out["messages"] if m.type == "tool"]
-    assert sum(1 for m in tool_msgs if m.status != "error") == 2 and any("limit" in str(m.content).lower() for m in tool_msgs)
+                                               ("search_knowledge_base", {"query": "c"})), tool_msg(ANSWER_CALL)])
+    out = _invoke(_agent(model, max_tool_calls=2))
+    search_msgs = [m for m in out["messages"] if m.type == "tool" and m.name == "search_knowledge_base"]
+    assert len(search_msgs) == 2 and all(m.status != "error" for m in search_msgs)
+    first_ai = next(m for m in out["messages"] if m.type == "ai")
+    assert len(first_ai.tool_calls) == 2  # the third call is gone from the reply, so the history stays valid
+    assert out["structured_response"] is not None and model.calls == 2
 
 
-def test_structured_answer_is_not_counted_by_the_tool_limit(tmp_data_dir):
-    """Pins RealToolLimit (a private LangChain hook): N real searches run, the N+1th is blocked, the AgentAnswer call
-    still arrives and gets exactly one tool reply."""
-    from collections import Counter
+def test_one_pick_then_answer_only_offering(tmp_data_dir):
+    from fakes import ScriptedChatModel
 
-    from fakes import STUB_TOOLS, ScriptedChatModel
+    model = ScriptedChatModel(script=[tool_msg(("search_knowledge_base", {"query": "a"})), tool_msg(ANSWER_CALL)])
+    out = _invoke(_agent(model))
+    assert model.calls == 2  # exactly one pick and one answer
+    pick, answer = model.bound
+    assert "search_knowledge_base" in pick[0] and "AgentAnswer" in pick[0]
+    assert answer[0] == ["AgentAnswer"] and answer[1] == "any"  # nothing but the answer, tool use forced
+    assert out["structured_response"].headline == "Nothing found."
+
+
+def test_parallel_tools_run_in_one_step_and_the_answer_sees_all_results(tmp_data_dir):
+    from fakes import ScriptedChatModel
+
+    model = ScriptedChatModel(script=[tool_msg(("search_knowledge_base", {"query": "a"}), ("find_api", {"method_or_path": "POST /x"})),
+                                      tool_msg(ANSWER_CALL)])
+    out = _invoke(_agent(model))
+    assert model.calls == 2
+    assert {m.name for m in model.seen[1] if m.type == "tool"} == {"search_knowledge_base", "find_api"}
+    assert sum(1 for m in out["messages"] if m.type == "ai" and m.tool_calls) == 2  # the pick and the answer call
+
+
+def test_direct_answer_without_tools(tmp_data_dir):
+    from fakes import ScriptedChatModel
+
+    model = ScriptedChatModel(script=[tool_msg(("AgentAnswer", {"kind": "unrelated", "headline": "I can only help with your backend APIs."}))])
+    out = _invoke(_agent(model))
+    assert model.calls == 1 and not [m for m in out["messages"] if m.type == "tool" and m.name != "AgentAnswer"]
+    assert out["structured_response"].kind == "unrelated"
+
+
+def test_answer_call_with_searches_in_the_same_reply_keeps_only_the_answer(tmp_data_dir):
+    from fakes import ScriptedChatModel
+
+    model = ScriptedChatModel(script=[tool_msg(("search_knowledge_base", {"query": "a"}), ANSWER_CALL)])
+    out = _invoke(_agent(model))
+    assert model.calls == 1 and not [m for m in out["messages"] if m.name == "search_knowledge_base"]
+    assert out["structured_response"] is not None
+
+
+def test_repeated_answer_calls_keep_every_reply_matched(tmp_data_dir):
+    """LangChain answers a second structured answer in the same reply with an error message; the cap must not drop
+    that call, or the history holds a tool reply without a call and the provider rejects every later turn."""
+    from fakes import ScriptedChatModel
+    from langchain_core.messages import AIMessage
+
+    twice = AIMessage(content="", tool_calls=[{"name": "AgentAnswer", "args": ANSWER_CALL[1], "id": "a1"},
+                                              {"name": "AgentAnswer", "args": ANSWER_CALL[1], "id": "a2"}])
+    model = ScriptedChatModel(script=[twice, tool_msg(ANSWER_CALL)])
+    out = _invoke(_agent(model))
+    for seen in model.seen:
+        calls = {c["id"] for m in seen if m.type == "ai" for c in m.tool_calls}
+        assert all(m.tool_call_id in calls for m in seen if m.type == "tool")  # no orphaned tool reply
+    assert out["structured_response"] is not None
+
+
+def test_scripted_pick_tools_answer_makes_exactly_two_model_calls(tmp_data_dir):
+    """Offline drive of the built agent through pick -> parallel tools -> answer."""
+    from fakes import ScriptedChatModel
+
+    model = ScriptedChatModel(script=[tool_msg(("search_knowledge_base", {"query": "checkout"}), ("who_owns", {"api_or_topic": "checkout"})),
+                                      tool_msg(("AgentAnswer", {"kind": "question", "headline": "Checkout is owned by Storefront."}))])
+    out = _invoke(_agent(model))
+    assert model.calls == 2 and out["structured_response"].kind == "question"
+
+
+def test_assistant_agent_keeps_its_tool_loop(tmp_data_dir):
+    """The dev assistant is not one-round: it may search again after seeing results, and is offered its tools every step."""
+    from fakes import ScriptedChatModel
+    from langchain_core.tools import tool
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from core.agent.agent import build_agent
+    from core.assistant import assistant as A
 
-    script = [tool_msg(("search_knowledge_base", {"query": str(i)})) for i in range(3)]
-    script.append(tool_msg(("AgentAnswer", {"kind": "no_answer", "headline": "Nothing found."})))
-    for i, msg in enumerate(script):
-        msg.tool_calls[0]["id"] = f"c{i}"
-    agent = build_agent(InMemorySaver(), tools=STUB_TOOLS, model=ScriptedChatModel(script=script), max_tool_calls=2)
-    out = agent.invoke({"messages": [HumanMessage(content="q")]}, {"configurable": {"thread_id": "t"}})
-    tool_msgs = [m for m in out["messages"] if m.type == "tool"]
-    assert sum(1 for m in tool_msgs if m.status != "error" and m.name != "AgentAnswer") == 2
-    assert any(m.tool_call_id == "c2" and m.status == "error" for m in tool_msgs)  # the third search was blocked
-    assert out.get("structured_response") is not None
-    assert all(n == 1 for n in Counter(m.tool_call_id for m in tool_msgs).values())
+    @tool("look_up")
+    def look_up(q: str) -> dict:
+        """Look up."""
+        return {"ok": True, "q": q}
+
+    model = ScriptedChatModel(script=[tool_msg(("look_up", {"q": "a"})), tool_msg(("look_up", {"q": "b"})), AIMessage(content="Done.")])
+    agent = A.build_assistant_agent(InMemorySaver(), [look_up], model)
+    out = _invoke(agent)
+    assert model.calls == 3 and sum(1 for m in out["messages"] if m.type == "tool") == 2
+    assert all(names == ["look_up"] for names, _ in model.bound)

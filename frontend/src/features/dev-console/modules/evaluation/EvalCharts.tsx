@@ -95,7 +95,7 @@ export function PairedBars({ items, nameA, nameB, title, height = 190 }: { items
   )
 }
 
-export interface ManySeries { id: string; name: string; model: string; winner: boolean }
+export interface ManySeries { id: string; name: string; model: string; winner: boolean; detail?: string }
 export interface ManyGroup { key: string; label: string; values: Array<number | null> }
 
 /** Grouped bars: x = metrics (Overall first), one colour per run, the winner's bars emphasised. Values 0-1 shown as %. */
@@ -137,7 +137,7 @@ export function GroupedBars({ groups, series, title, hasWinner = false, height =
       </svg>
       </div>
       <ul className="chart__legend">
-        {series.map((s, i) => <li key={s.id}><span className={`chart__swatch eval-sw--${(i % 6) + 1}${i >= 6 ? ' eval-sw--alt' : ''}`} />{s.winner ? '🏆 ' : ''}{s.name} ({s.model})</li>)}
+        {series.map((s, i) => <li key={s.id} title={s.detail} tabIndex={s.detail ? 0 : undefined} aria-label={s.detail}><span className={`chart__swatch eval-sw--${(i % 6) + 1}${i >= 6 ? ' eval-sw--alt' : ''}`} />{s.winner ? '🏆 ' : ''}{s.name} ({s.model})</li>)}
       </ul>
     </div>
   )

@@ -29,6 +29,30 @@ export const GROUPS: Array<{ id: MetricGroup; label: string }> = [
   { id: 'ragas', label: 'RAGAs' },
   { id: 'tools', label: 'Tools' },
 ]
+/** The four RAGAs metrics in the backend's canonical order. */
+export const RAGAS_METRICS = ['faithfulness', 'answer_relevancy', 'context_precision', 'context_recall'] as const
+export interface RagasChoice { groups: string[]; ragasMetrics: string[] }
+/** Tick or untick the whole RAGAs group: ticking chooses all four metrics, unticking resets the choice to all four. */
+export function toggleRagasGroup(c: RagasChoice): RagasChoice {
+  const on = c.groups.includes('ragas')
+  return { groups: on ? c.groups.filter((g) => g !== 'ragas') : [...c.groups, 'ragas'], ragasMetrics: [...RAGAS_METRICS] }
+}
+/** Tick or untick one RAGAs metric (canonical order kept). Ticking one adds the group; unticking the last one removes it. */
+export function toggleRagasMetric(c: RagasChoice, name: string): RagasChoice {
+  const has = c.ragasMetrics.includes(name)
+  const chosen = RAGAS_METRICS.filter((m) => (m === name ? !has : c.ragasMetrics.includes(m)))
+  if (chosen.length === 0) return { groups: c.groups.filter((g) => g !== 'ragas'), ragasMetrics: [...RAGAS_METRICS] }
+  return { groups: c.groups.includes('ragas') ? c.groups : [...c.groups, 'ragas'], ragasMetrics: chosen }
+}
+/** `ragas_metrics` of the new-run body: only when the group is ticked and the choice is a proper subset. */
+export function ragasMetricsBody(groups: string[], chosen: string[]): { ragas_metrics?: string[] } {
+  const subset = RAGAS_METRICS.filter((m) => chosen.includes(m))
+  return groups.includes('ragas') && subset.length > 0 && subset.length < RAGAS_METRICS.length ? { ragas_metrics: subset } : {}
+}
+/** "ragas (2 of 4)" for a proper subset, else the group id. */
+export function groupSummaryLabel(id: string, chosen: string[]): string {
+  return id === 'ragas' && chosen.length < RAGAS_METRICS.length ? `ragas (${chosen.length} of ${RAGAS_METRICS.length})` : id
+}
 export const NOT_MEASURED = 'not measured in this run'
 
 export function metricInfo(name: string): MetricInfo | undefined {
@@ -225,9 +249,13 @@ export function trendBriefing(runs: EvalRun[]): string {
 
 // ---------- runs list ----------
 
+/** `agent` runs are with or without corrective RAG; runs saved before the switch had it on. */
+export function answererLabel(answerer: string, crag?: boolean | null): string {
+  return answerer === 'agent' ? (crag === false ? 'agent (no CRAG)' : 'agent + CRAG') : answerer
+}
 export function configChips(run: Pick<EvalRun, 'config'>): string[] {
   const c = run.config
-  return [...(c.profile ? [`profile ${c.profile.name}`] : []), c.answerer, ...c.modes, `k=${c.k}`, ...c.groups]
+  return [...(c.profile ? [`profile ${c.profile.name}`] : []), answererLabel(c.answerer, c.crag), ...c.modes, `k=${c.k}`, ...c.groups, ...(c.groups.includes('ragas') && c.ragas_metrics && c.ragas_metrics.length > 0 && c.ragas_metrics.length < RAGAS_METRICS.length ? [`${c.ragas_metrics.length} of ${RAGAS_METRICS.length} RAGAs metrics`] : []), ...(c.judge_mode === 'ragas' ? ['stock RAGAs'] : c.judge_mode === 'single' && c.groups.includes('ragas') ? ['custom judge'] : [])]
 }
 /** Progress 0..1 of a running run. */
 export function progressOf(run: Pick<EvalRun, 'done' | 'total'>): number {
@@ -252,15 +280,80 @@ export function resolveRunAlias(value: string | null | undefined, runs: Pick<Eva
   return done[value === 'latest' ? 0 : 1]?.run_id
 }
 
-/** Rough cost hint before starting: calls per question by group. No prices (they change); counts only. */
-export function costHint(questions: number, groups: string[], modes: number, answerer = 'simple_rag'): string {
+/** One line of the cost hint: what is called, how many per question, and who does it (free = code, no model). */
+export interface CostPart { title: string; per: string; who: string; total?: string; model?: string }
+
+/** Rough cost before starting: one line per call type. Counts only, no prices (they change). */
+export function costParts(questions: number, groups: string[], modes: number, answerer = 'simple_rag', opts: { answer?: string; judge?: string; cragModel?: string; judgeMode?: 'single' | 'ragas'; crag?: boolean; k?: number; ragasMetrics?: readonly string[] } = {}): CostPart[] {
+  const llm = (m?: string) => `LLM ${m ?? ''}`.trim()
+  const parts: CostPart[] = []
+  if (answerer === 'agent') {
+    parts.push({ title: 'Query split', per: 'up to 1 (6+ word questions)', who: llm(opts.answer), total: `up to ${questions} calls` })
+    parts.push({ title: 'Tool pick', per: '1 (one reply names all tools)', who: llm(opts.answer), total: `${questions} calls` })
+    parts.push({ title: 'Answer', per: '1', who: llm(opts.answer), total: `${questions} calls` })
+    parts.push({ title: 'Tool calls (search, lookups)', per: '1 to 4 (in parallel)', who: 'free (code)', total: `${questions} to ${questions * 4} calls` })
+    if (opts.crag !== false) parts.push({ title: 'CRAG retry', per: '0 to 1, only when the answer check fails', who: 'LLM CRAG model' })
+  } else {
+    if (groups.includes('retrieval')) parts.push({ title: 'Search', per: String(Math.max(1, modes)), who: 'free (code)', total: `${questions * Math.max(1, modes)} searches` })
+    if (groups.includes('ragas')) parts.push({ title: 'Answer', per: '1', who: llm(opts.answer), total: `${questions} calls` })
+  }
+  if (groups.includes('ragas')) {
+    const k = Math.max(1, opts.k ?? 8)
+    const chosen = RAGAS_METRICS.filter((m) => !opts.ragasMetrics || opts.ragasMetrics.includes(m))
+    if (chosen.length === 0) { /* nothing to judge: no calls */ }
+    else if (opts.judgeMode !== 'ragas') parts.push({ title: 'RAGAs judging', per: '1', who: llm(opts.judge), total: `~${questions} judge calls` })
+    else {
+      const calls: Array<[string, string, number]> = [['faithfulness', 'faithfulness', 2], ['answer_relevancy', 'relevancy', 1], ['context_recall', 'recall', 1], ['context_precision', 'precision', k]]
+      const used = calls.filter(([m]) => chosen.includes(m as (typeof RAGAS_METRICS)[number]))
+      const per = used.reduce((s, c) => s + c[2], 0)
+      const detail = used.map(([, label, n]) => `${label} ${n}`).join(', ')
+      parts.push({ title: 'RAGAs judging', per: `${per} (${detail})`, who: llm(opts.judge), total: `~${questions * per} judge calls` })
+    }
+  }
+  if (groups.includes('tools')) parts.push({ title: 'Tool check', per: '1', who: 'free (code)' })
+  return parts.map((p) => (p.who.startsWith('LLM') ? { ...p, model: (p.title === 'RAGAs judging' ? opts.judge : p.title === 'CRAG retry' ? opts.cragModel : opts.answer) || NO_MODEL } : p))
+}
+
+/** Key for a job whose model is not known on this form (it comes from the profile). */
+export const NO_MODEL = 'from the profile'
+
+/** Chart colours for LLMs; the green one is kept for work done in code. */
+const LLM_SLOTS = [1, 2, 4, 5, 6]
+export const FREE_COLOR = 'var(--ok)'
+
+/** One colour per LLM, in order of first use, from the chart palette: the same colour marks that LLM everywhere in the form. */
+export function llmColors(models: string[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const m of models) if (!(m in out)) out[m] = `var(--chart-${LLM_SLOTS[Object.keys(out).length % LLM_SLOTS.length]})`
+  return out
+}
+
+/** The cost hint as one sentence (tests, tooltips). */
+export function costHint(questions: number, groups: string[], modes: number, answerer = 'simple_rag', opts: { answer?: string; judge?: string; judgeMode?: 'single' | 'ragas'; crag?: boolean; k?: number; ragasMetrics?: readonly string[] } = {}): string {
   if (questions === 0) return 'The test set is empty.'
-  const parts: string[] = []
-  if (answerer === 'agent') parts.push(`agent: about ${questions * 3} model calls (tool loop, query translation, follow-ups; roughly 2 to 4 times the cost of simple_rag per question)`)
-  else if (groups.includes('retrieval')) parts.push(`retrieval: ${questions * Math.max(1, modes)} searches, free`)
-  if (groups.includes('ragas')) parts.push(`RAGAs: about ${questions * (answerer === 'agent' ? 4 : 5)} ${answerer === 'agent' ? 'judge' : 'LLM'} calls${answerer === 'agent' ? ' (4 per question that has context)' : ' (1 answer + 4 judge per question)'}`)
-  if (groups.includes('tools')) parts.push('tools: checked in code, free')
-  return parts.length ? `${questions} questions. ${parts.join('; ')}.` : 'Pick at least one group.'
+  const parts = costParts(questions, groups, modes, answerer, opts)
+  return parts.length ? `${questions} questions. ${parts.map((p) => `${p.title}: ${p.per} per question, ${p.who}${p.total ? `, ${p.total}` : ''}`).join('; ')}.` : 'Pick at least one group.'
+}
+
+/** One LLM job of a run and the model that does it. */
+export interface LlmRole { job: string; model: string; effort?: string }
+
+/** Which LLM does what in a run, for the outline next to the form: nothing for the jobs the run does not have. */
+export function llmRoles(o: {
+  answerer: string; crag: boolean; ragas: boolean
+  answer: { model: string; effort?: string }; judge: { model: string; effort?: string }; cragModel?: { model: string; effort?: string }
+}): LlmRole[] {
+  const out: LlmRole[] = []
+  if (o.answerer === 'agent') {
+    out.push({ job: 'Splits and rewrites the question', ...o.answer })
+    out.push({ job: 'Picks the tools (one reply)', ...o.answer })
+    out.push({ job: 'Writes the answer from all tool results', ...o.answer })
+    if (o.crag) out.push({ job: 'Corrective RAG: rewrites the search queries and the answer when the check fails', ...(o.cragModel ?? { model: '' }) })
+  } else if (o.answerer === 'simple_rag' && o.ragas) {
+    out.push({ job: 'Writes the answer from the chunks', ...o.answer })
+  }
+  if (o.ragas) out.push({ job: 'Judges the answers (RAGAs)', ...o.judge })
+  return out
 }
 
 // ---------- test set editing ----------
@@ -401,3 +494,42 @@ export function withPair(prev: URLSearchParams, a: string, b: string): URLSearch
   next.set('b', b)
   return next
 }
+
+// ---------- Compare tab: titles and "Use this config" ----------
+
+export const COMPARE_TAB_LABEL = 'Compare'
+export const MANY_TITLE = 'Compare runs · find the winner (2 to 10 runs)'
+export const PAIR_TITLE = 'Compare two runs in detail (A and B)'
+/** Heading of the run picker: how many finished runs the chosen test set has. */
+export const savedRunsLabel = (n: number): string => `Saved runs (${n}), newest first`
+
+const MODE_SETTING = { semantic: 'mode_semantic', keyword: 'mode_keyword', hybrid: 'mode_hybrid' } as const
+export type SettingVal = number | string | boolean
+
+/**
+ * The profile values a run's stored config stands for (only the keys the run decides).
+ * `base` is the profile they are laid over: attempts are raised to 2 for corrective RAG unless it already retries.
+ */
+export function valuesFromRunConfig(config: Pick<EvalRun['config'], 'answerer' | 'crag' | 'modes' | 'k' | 'fusion_weight'>, base: Record<string, SettingVal> = {}): Record<string, SettingVal> {
+  const out: Record<string, SettingVal> = {}
+  if (config.modes.length > 0) {
+    for (const [m, key] of Object.entries(MODE_SETTING)) out[key] = config.modes.includes(m)
+    out.retrieval_default_mode = config.modes[0]
+  }
+  out.retrieval_k = config.k
+  if (typeof config.fusion_weight === 'number') out.fusion_weight = config.fusion_weight
+  if (config.answerer === 'agent') {
+    if (config.crag === false) { out.crag_drop_weak = false; out.answer_max_attempts = 1 }
+    else { out.crag_drop_weak = true; out.answer_max_attempts = Number(base.answer_max_attempts) > 1 ? Number(base.answer_max_attempts) : 2 }
+  }
+  return out
+}
+
+export interface SettingChange { key: string; label: string; from: SettingVal | undefined; to: SettingVal }
+/** The keys of `next` whose value differs from `base`, as "label: old → new" rows. */
+export function profileChanges(base: Record<string, SettingVal>, next: Record<string, SettingVal>, labels: Map<string, string> = new Map()): SettingChange[] {
+  return Object.keys(next).filter((k) => base[k] !== next[k]).map((k) => ({ key: k, label: labels.get(k) ?? k, from: base[k], to: next[k] }))
+}
+export const showVal = (v: SettingVal | undefined): string => (typeof v === 'boolean' ? (v ? 'on' : 'off') : v === undefined || v === '' ? '(not set)' : String(v))
+export const changeText = (c: SettingChange): string => `${c.label}: ${showVal(c.from)} → ${showVal(c.to)}`
+export const winnerProfileName = (runName: string): string => `${runName} (winner)`

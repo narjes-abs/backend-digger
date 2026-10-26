@@ -55,7 +55,8 @@ export interface SearchRequestBody {
 export interface RetrievalPrices { chat_in: number; chat_out: number; judge_in: number; judge_out: number; unit: 'usd_per_1m_tokens'; chat_model: string }
 /** Model registry entry, USD per 1M tokens */
 export interface RegistryModel { id: string; label: string; price_in: number; price_out: number }
-export interface RetrievalConfig { modes: string[]; default_mode: string; k: number; fusion_weight: number; prices?: RetrievalPrices; models?: RegistryModel[] }
+export interface ModelPick { model: string; backup: string; effort: string }
+export interface RetrievalConfig { modes: string[]; default_mode: string; k: number; fusion_weight: number; prices?: RetrievalPrices; models?: RegistryModel[]; /** what a new evaluation run starts with */ eval_defaults?: { answer: ModelPick; judge: ModelPick } }
 
 export interface IngestRun {
   run_id: string; name?: string; started_at: string; finished_at?: string | null

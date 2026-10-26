@@ -197,6 +197,7 @@ def compare_many(runs: list[dict[str, Any]]) -> dict[str, Any]:
         out_runs.append({
             "run_id": r["run_id"], "label": r.get("label") or "", "started_at": r.get("started_at"),
             "answer_model": cfg.get("chat_model"), "judge_model": cfg.get("judge_model"),
+            "judge_mode": cfg.get("judge_mode") or ("ragas" if cfg.get("judge_model") else None),
             "answer_format": answer_format(r), "testset": run_testset(r), "questions": questions,
             "metrics": metrics, "overall": round(sum(vals) / len(vals), 4) if vals else None,
             "passes": bool(vals) and not bad, "bad_metrics": bad,
@@ -219,6 +220,11 @@ def _many_warnings(runs: list[dict[str, Any]]) -> list[dict[str, str]]:
         out.append({"kind": "judge_differs",
                     "text": f"The runs were scored by different judge models ({', '.join(judges)}); RAGAs scores are "
                             "not fully comparable."})
+    modes = sorted({r["judge_mode"] for r in runs if r.get("judge_mode")})
+    if len(modes) > 1:
+        out.append({"kind": "judge_mode_differs",
+                    "text": f"The runs were scored by different judging methods ({', '.join(modes)}); the scores are "
+                            "not directly comparable."})
     sets = {r["testset"] for r in runs if r["testset"]}
     if len(sets) > 1:
         out.append({"kind": "testset_differs",

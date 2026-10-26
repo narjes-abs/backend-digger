@@ -76,3 +76,15 @@ export function pairParams(ids: string[], runs: Array<Pick<EvalRun, 'run_id' | '
   const [a, b] = [...ids].sort((x, y) => at(x).localeCompare(at(y)))
   return { a, b }
 }
+
+/** The one line under the winner: "Best: <run> · <overall>", or the closest run when none passes every metric. */
+export function bestLine(res: CompareManyResult): string {
+  const { winner, closest } = winnerSummary(res)
+  if (winner) return `Best: ${runName(winner)} · ${pct(winner.overall)}`
+  return closest ? `No run passes all metrics. Closest: ${runName(closest)} · ${pct(closest.overall)}` : 'No run passes all metrics.'
+}
+
+/** Every metric of one run in a sentence (hover and screen-reader text of a legend entry). */
+export function runMetricsText(r: ManyRun, shared: string[]): string {
+  return `${runName(r)} (${runModel(r)}): Overall ${pct(r.overall)}, ${shared.map((m) => `${metricLabel(m)} ${pct(r.metrics[m])}`).join(', ')}`
+}

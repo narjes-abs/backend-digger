@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import type { IngestInput } from '../../../../api/dev-types'
 import { isHttpUrl, kindFromName, SUPPORTED_KINDS } from './helpers'
-import { feedMock, getMockFile } from './ingest-api'
-import { clampPercent, DEFAULT_BUGGY_PERCENT, isUploadable, mockSummary, pickSupported } from './ingest-logic'
+import { feedMock, openMockFolder } from './ingest-api'
+import { clampPercent, DEFAULT_BUGGY_PERCENT, isUploadable, mockSummary } from './ingest-logic'
 
 interface Props {
   busy: boolean
@@ -56,16 +56,16 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
     }
   }
   async function feedMockData() {
-    if (!onStartFiles) return
     const pct = clampPercent(buggy)
     setBuggy(String(pct))
     setFeeding(true)
     setMockMsg(null)
     try {
       const res = await feedMock(pct)
-      const files = await Promise.all(pickSupported(res.files).map((n) => getMockFile(res.folder, n)))
-      setMockMsg(mockSummary(res))
-      if (files.length) onStartFiles(files)
+      const summary = mockSummary(res)
+      let opened = false
+      try { opened = (await openMockFolder(res.folder)).opened } catch { /* the path in the message is the fallback */ }
+      setMockMsg({ tone: summary.tone, text: `${summary.text} ${opened ? 'The folder is open.' : 'Open the folder yourself.'}` })
     } catch (err) {
       setMockMsg({ tone: 'bad', text: err instanceof Error ? err.message : 'Could not generate mock data.' })
     } finally {
@@ -101,7 +101,7 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
           <button type="button" className="dc-btn dc-btn--primary" disabled={busy || queue.length === 0 || (real && unsupported.length > 0)} onClick={() => { if (onStartFiles) onStartFiles(queue.map((q) => q.file)); else onStart(queue); setQueue([]) }}>Start ingest</button>
           {!real && <button type="button" className="dc-btn" disabled={busy} onClick={onDemo}>Run demo files</button>}
           {real && <>
-            <button type="button" className="dc-btn" disabled={busy || feeding} onClick={() => void feedMockData()}>{feeding ? 'Generating mock data…' : 'Feed mock'}</button>
+            <button type="button" className="dc-btn ingest-feed" disabled={busy || feeding} onClick={() => void feedMockData()}>{feeding ? 'Generating mock data…' : 'Feed mock'}</button>
             <label className="ingest-filter">Buggy chance
               <input className="dc-input ingest-pct" type="number" inputMode="numeric" min={0} max={100} step={1} value={buggy} disabled={feeding} aria-label="Buggy chance in percent" onChange={(e) => setBuggy(e.target.value)} onBlur={() => setBuggy(String(clampPercent(buggy)))} />%
             </label>

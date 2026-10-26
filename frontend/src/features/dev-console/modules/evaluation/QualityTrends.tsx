@@ -1,4 +1,5 @@
 import { formatDateTime } from '../../../../api/dev-logic'
+import { ScrollList, useShown } from '../../components'
 import { TrendChart } from './EvalCharts'
 import { TREND_METRICS, bestIndex, formatMetric, metricInfo, metricLabel, metricStatus, trendPoints } from './eval-logic'
 import type { EvalRun } from './eval-types'
@@ -8,6 +9,7 @@ import './evaluation.css'
 export function QualityTrends({ runs }: { runs: EvalRun[] }) {
   const sorted = [...runs].sort((a, b) => b.started_at.localeCompare(a.started_at))
   const latest = sorted[0]
+  const page = useShown(sorted.length, 25)
   return (
     <div className="dc-stack">
       <p className="eval-note" style={{ margin: 0 }}>From the evaluation runs, oldest to newest. Dashed line = target; the ringed point is the best run for that metric. Gaps mean the metric was not measured in that run.</p>
@@ -31,11 +33,11 @@ export function QualityTrends({ runs }: { runs: EvalRun[] }) {
       </div>
       <section className="dc-card" aria-label="Evaluation runs">
         <div className="dc-card__head"><h3 className="dc-card__title">Runs</h3></div>
-        <div className="dc-table-wrap">
+        <ScrollList label="Runs" moreCount={page.moreCount} onMore={page.more}>
           <table className="dc-table">
             <thead><tr><th scope="col">Run</th><th scope="col">When</th>{TREND_METRICS.map((m) => <th key={m} scope="col" className="reports-num">{metricLabel(m)}</th>)}</tr></thead>
             <tbody>
-              {sorted.map((r) => (
+              {sorted.slice(0, page.shown).map((r) => (
                 <tr key={r.run_id}>
                   <td>{r.label || r.run_id}{r === latest ? ' (latest)' : ''}</td><td>{formatDateTime(r.started_at)}</td>
                   {TREND_METRICS.map((m) => { const v = trendPoints([r], m)[0]?.value ?? null; return <td key={m} className="reports-num" title={v === null ? 'not measured in this run' : undefined}>{formatMetric(v)}</td> })}
@@ -43,7 +45,7 @@ export function QualityTrends({ runs }: { runs: EvalRun[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollList>
       </section>
     </div>
   )

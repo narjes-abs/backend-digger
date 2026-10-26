@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { IngestRunRecord } from '../../../../api/dev-types'
 import { applyIngestEvent, formatAgo, newRunRecord } from '../../../../api/dev-logic'
-import { ConfirmDialog, ModulePage } from '../../components'
+import { ConfirmDialog, ModulePage, ScrollList, useShown } from '../../components'
 import { AddData } from './AddData'
 import { FailedFilesCard } from './FailedFiles'
 import { FeedsCard } from './FeedsCard'
+import { IngestOrb, RunViewToggle } from './IngestOrb'
+import type { RunView } from './IngestOrb'
 import { RunPanel } from './RunPanel'
 import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, streamRunEvents, uploadFiles } from './ingest-api'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict } from './ingest-logic'
@@ -31,12 +33,12 @@ export function LiveIngest() {
   const [notice, setNotice] = useState<string>()
   const [run, setRun] = useState<IngestRunRecord | null>(null)
   const [running, setRunning] = useState(false)
+  const [runView, setRunView] = useState<RunView>('animation')
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<Pending>()
   const [force, setForce] = useState(true)
   const [filter, setFilter] = useState<DocFilter>('all')
   const [query, setQuery] = useState('')
-  const [shown, setShown] = useState(DOCS_PAGE)
   const [feedsKey, setFeedsKey] = useState(0)
   const abort = useRef<AbortController | undefined>(undefined)
   const touched = useRef(false)
@@ -146,6 +148,7 @@ export function LiveIngest() {
   const v = verdict(summary, STALE_DAYS)
   const counts = statusCounts(all)
   const rows = filterDocs(all, filter, query)
+  const { shown, moreCount, more } = useShown(rows.length, DOCS_PAGE, `${query}|${filter}`)
   const visible = rows.slice(0, shown)
 
   usePageContext({
@@ -227,8 +230,8 @@ export function LiveIngest() {
 
       <section className="dc-section" data-assist-id="ingest-run" aria-labelledby="ingest-h-run">
         <div className="dc-card">
-          <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-run">Run progress</h2></div>
-          <RunPanel run={run} busy={running || busy} onRetry={(file) => void startReindex({ files: [file], force: true }, run)} />
+          <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-run">Run progress</h2><RunViewToggle view={runView} onChange={setRunView} /></div>
+          {runView === 'animation' ? <IngestOrb run={run} running={running} /> : <RunPanel run={run} busy={running || busy} onRetry={(file) => void startReindex({ files: [file], force: true }, run)} />}
         </div>
       </section>
 
@@ -238,10 +241,10 @@ export function LiveIngest() {
             <h2 className="dc-card__title" id="ingest-h-docs">Documents</h2>
             <div className="dc-row">
               <label className="ingest-filter">Search
-                <input className="dc-input" type="search" value={query} onChange={(e) => { setQuery(e.target.value); setShown(DOCS_PAGE) }} placeholder="File name" />
+                <input className="dc-input" type="search" value={query} onChange={(e) => { setQuery(e.target.value) }} placeholder="File name" />
               </label>
               <label className="ingest-filter">Status
-                <select className="dc-input" data-assist-id="ingest-doc-filter" value={filter} onChange={(e) => { setFilter(e.target.value as DocFilter); setShown(DOCS_PAGE) }}>
+                <select className="dc-input" data-assist-id="ingest-doc-filter" value={filter} onChange={(e) => { setFilter(e.target.value as DocFilter) }}>
                   <option value="all">All ({counts.all})</option>
                   {LIVE_DOC_STATUSES.map((s) => <option key={s} value={s}>{s} ({counts[s]})</option>)}
                 </select>
@@ -250,7 +253,7 @@ export function LiveIngest() {
           </div>
           {docs === undefined ? <p className="dc-empty" role="status">Loading...</p> : all.length === 0 ? <p className="dc-empty">No documents yet. Add data above.</p> : rows.length === 0 ? <p className="dc-empty">No document matches the filter.</p> : (
             <>
-              <div className="dc-table-wrap">
+              <ScrollList label="Documents" moreCount={moreCount} onMore={more} resetKey={`${query}|${filter}`}>
                 <table className="dc-table">
                   <thead><tr><th scope="col">Name</th><th scope="col">Source</th><th scope="col">Chunks</th><th scope="col">Status</th><th scope="col">Last update</th><th scope="col">Actions</th></tr></thead>
                   <tbody>
@@ -271,8 +274,7 @@ export function LiveIngest() {
                     ))}
                   </tbody>
                 </table>
-              </div>
-              {rows.length > shown && <p><button type="button" className="dc-btn dc-btn--sm" onClick={() => setShown((n) => n + DOCS_PAGE)}>Show more ({rows.length - shown} left)</button></p>}
+              </ScrollList>
             </>
           )}
         </div>

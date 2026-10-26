@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Feed, FeedFile, FeedFileStatus } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
-import { RawLogLink } from '../../components'
+import { RawLogLink, ScrollList } from '../../components'
 import { useDevClient } from '../../context'
 import { DEV_API_URL, isRealDevApi } from '../../../../api/dev-real'
 import { ActionsMenu, MenuLink } from './ActionsMenu'
@@ -97,12 +97,11 @@ function FeedBlock({ feed, status, onPath }: { feed: Feed; status: FeedStatusFil
         return (
           <section key={g.category} aria-label={headings ? CATEGORY_LABEL[g.category] : undefined}>
             {headings && <h3 className="feed__cat">{CATEGORY_LABEL[g.category]}</h3>}
-            <ul className="feed__files">
-              {visible.map((file) => <FileRow key={file.name} file={file} onPath={onPath} />)}
-            </ul>
-            {left > 0 && (
-              <button type="button" className="dc-btn dc-btn--sm" onClick={() => setShown((s) => ({ ...s, [g.category]: nextShown(shownN, g.files.length, FILES_PAGE) }))}>Load more ({left} left)</button>
-            )}
+            <ScrollList label={headings ? `${CATEGORY_LABEL[g.category]} files` : 'Files'} fit height={260} moreCount={Math.min(FILES_PAGE, left)} onMore={() => setShown((s) => ({ ...s, [g.category]: nextShown(shownN, g.files.length, FILES_PAGE) }))}>
+              <ul className="feed__files">
+                {visible.map((file) => <FileRow key={file.name} file={file} onPath={onPath} />)}
+              </ul>
+            </ScrollList>
           </section>
         )
       })}

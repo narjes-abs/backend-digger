@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { CompareMetric, EvalRun, RunRow } from './eval-types'
 import {
-  bestIndex, configChips, costHint, formatCalls, lowerIsBetter, parseToolsText, toolsSummary, toolsVerdict, defaultPair, deltaDirection, deltaOf, exportTestsetJson, formatDelta, formatFlipped, formatMetric, fromForm,
+  answererLabel, FREE_COLOR, llmColors, NO_MODEL, llmRoles, costParts, toggleRagasGroup, toggleRagasMetric, ragasMetricsBody, groupSummaryLabel, RAGAS_METRICS, bestIndex, configChips, costHint, formatCalls, lowerIsBetter, parseToolsText, toolsSummary, toolsVerdict, defaultPair, deltaDirection, deltaOf, exportTestsetJson, formatDelta, formatFlipped, formatMetric, fromForm,
   withPair, groupCompare, keyMetrics, metricStatus, nextId, parseTestsetJson, progressOf, resolveRunAlias, runMetrics, targetText, toForm, trendPoints, validateTestset,
   verdictLine, weakestQuestions, winnerLabel, winnerOf, answerFormatOf, checkRates, formatMismatchText,
+  COMPARE_TAB_LABEL, MANY_TITLE, PAIR_TITLE, savedRunsLabel, valuesFromRunConfig, profileChanges, changeText, winnerProfileName,
 } from './eval-logic'
 
 const run = (id: string, at: string, faith: number | null, extra: Partial<EvalRun> = {}): EvalRun => ({
@@ -123,7 +124,7 @@ describe('trends and runs', () => {
     expect(progressOf({ done: 3, total: 12 })).toBe(0.25)
     expect(progressOf({})).toBe(0)
     expect(costHint(12, ['retrieval'], 2)).toContain('24 searches')
-    expect(costHint(12, ['ragas'], 1)).toContain('60 LLM calls')
+    expect(costHint(12, ['ragas'], 1)).toContain('12 calls')
     expect(costHint(12, [], 1)).toBe('Pick at least one group.')
     expect(costHint(0, ['ragas'], 1)).toBe('The test set is empty.')
   })
@@ -216,8 +217,8 @@ describe('tools metrics', () => {
   })
   it('cost hint mentions the agent and the free tools check', () => {
     const h = costHint(26, ['retrieval', 'ragas', 'tools'], 1, 'agent')
-    expect(h).toContain('agent: about 78 model calls')
-    expect(h).toContain('tools: checked in code, free')
+    expect(h).toContain('Answer: 1 per question, LLM, 26 calls')
+    expect(h).toContain('Tool check: 1 per question, free (code)')
   })
 })
 
@@ -269,5 +270,146 @@ describe('withPair', () => {
     expect(next.get('tab')).toBe('compare')
     expect(next.get('a')).toBe('r1')
     expect(next.get('b')).toBe('r2')
+  })
+})
+
+describe('answererLabel', () => {
+  it('tells the agent runs apart by corrective RAG; older runs count as on', () => {
+    expect(answererLabel('simple_rag')).toBe('simple_rag')
+    expect(answererLabel('agent', false)).toBe('agent (no CRAG)')
+    expect(answererLabel('agent', true)).toBe('agent + CRAG')
+    expect(answererLabel('agent')).toBe('agent + CRAG')
+    expect(answererLabel('agent', null)).toBe('agent + CRAG')
+  })
+})
+
+describe('cost hint with models', () => {
+  it('names the model that makes each kind of call', () => {
+    const simple = costHint(12, ['ragas'], 1, 'simple_rag', { answer: 'gpt-5-mini', judge: 'gemini-2.5-flash', judgeMode: 'ragas' })
+    expect(simple).toContain('RAGAs judging: 12 (faithfulness 2, relevancy 1, recall 1, precision 8) per question, LLM gemini-2.5-flash, ~144 judge calls')
+    expect(simple).toContain('Answer: 1 per question, LLM gpt-5-mini, 12 calls')
+    const agent = costHint(10, ['retrieval', 'ragas'], 1, 'agent', { answer: 'gpt-5-mini', judge: 'gemini-2.5-flash', judgeMode: 'ragas', crag: false })
+    expect(agent).toContain('Answer: 1 per question, LLM gpt-5-mini, 10 calls')
+    expect(agent).not.toContain('CRAG retry')
+    expect(agent).toContain('LLM gemini-2.5-flash, ~120 judge calls')
+    expect(agent).toContain('Tool calls (search, lookups): 1 to 4 (in parallel) per question, free (code)')
+    expect(agent).toContain('Tool pick: 1 (one reply names all tools) per question')
+    expect(costHint(10, ['ragas'], 1, 'agent', { crag: true })).toContain('CRAG retry')
+  })
+  it('judges once per question by default and k + 4 per question with stock RAGAs', () => {
+    const one = costHint(12, ['ragas'], 1, 'simple_rag', { judge: 'gemini-2.5-flash', k: 8 })
+    expect(one).toContain('RAGAs judging: 1 per question, LLM gemini-2.5-flash, ~12 judge calls')
+    expect(costHint(12, ['ragas'], 1, 'simple_rag', { judge: 'gemini-2.5-flash', judgeMode: 'single' })).toBe(one)
+    const stock = costHint(12, ['ragas'], 1, 'simple_rag', { judge: 'gemini-2.5-flash', judgeMode: 'ragas', k: 8 })
+    expect(stock).toContain('RAGAs judging: 12 (faithfulness 2, relevancy 1, recall 1, precision 8) per question, LLM gemini-2.5-flash, ~144 judge calls')
+  })
+  it('shows the judge mode chip only for stock RAGAs', () => {
+    const run = (judge_mode?: 'single' | 'ragas' | null) => ({ config: { answerer: 'simple_rag' as const, modes: ['hybrid'], k: 5, groups: ['ragas'], judge_mode } })
+    expect(configChips(run('single'))).not.toContain('stock RAGAs')
+    expect(configChips(run('single'))).toContain('custom judge')
+    expect(configChips(run())).not.toContain('stock RAGAs')
+    expect(configChips(run('ragas'))).toContain('stock RAGAs')
+  })
+})
+
+describe('llmRoles', () => {
+  const m = (model: string) => ({ model, effort: 'low' })
+  const base = { answer: m('a'), judge: m('j'), cragModel: m('c') }
+  it('lists only the jobs a run has, with the model that does each', () => {
+    expect(llmRoles({ ...base, answerer: 'simple_rag', crag: true, ragas: false })).toEqual([])
+    expect(llmRoles({ ...base, answerer: 'simple_rag', crag: true, ragas: true }).map((r) => r.model)).toEqual(['a', 'j'])
+    expect(llmRoles({ ...base, answerer: 'agent', crag: false, ragas: true }).map((r) => r.model)).toEqual(['a', 'a', 'a', 'j'])
+    const crag = llmRoles({ ...base, answerer: 'agent', crag: true, ragas: false })
+    expect(crag.map((r) => r.model)).toEqual(['a', 'a', 'a', 'c'])
+    expect(crag[3].job).toContain('Corrective RAG')
+  })
+})
+
+
+describe('choosing RAGAs metrics', () => {
+  it('judges once per question in single mode while any metric is chosen, never when none is', () => {
+    const h = costHint(12, ['ragas'], 1, 'simple_rag', { judge: 'j', ragasMetrics: ['context_recall'] })
+    expect(h).toContain('RAGAs judging: 1 per question, LLM j, ~12 judge calls')
+    expect(costParts(12, ['ragas'], 1, 'simple_rag', { ragasMetrics: [] }).some((p) => p.title === 'RAGAs judging')).toBe(false)
+  })
+  it('counts only the chosen metrics with stock RAGAs', () => {
+    const h = (m: string[]) => costHint(10, ['ragas'], 1, 'simple_rag', { judge: 'j', judgeMode: 'ragas', k: 8, ragasMetrics: m })
+    expect(h(['faithfulness', 'context_precision'])).toContain('RAGAs judging: 10 (faithfulness 2, precision 8) per question, LLM j, ~100 judge calls')
+    expect(h(['answer_relevancy'])).toContain('RAGAs judging: 1 (relevancy 1) per question, LLM j, ~10 judge calls')
+    expect(h([...RAGAS_METRICS])).toContain('12 (faithfulness 2, relevancy 1, recall 1, precision 8)')
+  })
+  it('shows a chip only for a proper subset', () => {
+    const run = (ragas_metrics?: string[] | null) => ({ config: { answerer: 'simple_rag' as const, modes: ['hybrid'], k: 5, groups: ['ragas'], ragas_metrics } })
+    expect(configChips(run(['faithfulness', 'context_recall']))).toContain('2 of 4 RAGAs metrics')
+    expect(configChips(run(null)).join()).not.toContain('RAGAs metrics')
+    expect(configChips(run([...RAGAS_METRICS])).join()).not.toContain('RAGAs metrics')
+  })
+  it('toggles the group and single metrics', () => {
+    const all = { groups: ['retrieval', 'ragas'], ragasMetrics: [...RAGAS_METRICS] }
+    const two = toggleRagasMetric(toggleRagasMetric(all, 'faithfulness'), 'context_recall')
+    expect(two.ragasMetrics).toEqual(['answer_relevancy', 'context_precision'])
+    expect(groupSummaryLabel('ragas', two.ragasMetrics)).toBe('ragas (2 of 4)')
+    expect(groupSummaryLabel('ragas', [...RAGAS_METRICS])).toBe('ragas')
+    let c = two
+    c = toggleRagasMetric(toggleRagasMetric(c, 'answer_relevancy'), 'context_precision')
+    expect(c.groups).toEqual(['retrieval']) // the last metric unticked removes the group
+    expect(toggleRagasMetric({ groups: ['retrieval'], ragasMetrics: [] }, 'faithfulness').groups).toContain('ragas')
+    expect(toggleRagasGroup(two)).toEqual({ groups: ['retrieval'], ragasMetrics: [...RAGAS_METRICS] })
+    expect(toggleRagasGroup({ groups: ['retrieval'], ragasMetrics: [...RAGAS_METRICS] }).groups).toEqual(['retrieval', 'ragas'])
+  })
+  it('sends ragas_metrics only for a proper subset with the group ticked', () => {
+    expect(ragasMetricsBody(['ragas'], ['context_recall', 'faithfulness'])).toEqual({ ragas_metrics: ['faithfulness', 'context_recall'] })
+    expect(ragasMetricsBody(['ragas'], [...RAGAS_METRICS])).toEqual({})
+    expect(ragasMetricsBody(['retrieval'], ['faithfulness'])).toEqual({})
+  })
+})
+
+describe('Compare tab: use this config', () => {
+  const cfg = (o: Partial<EvalRun['config']> = {}): EvalRun['config'] => ({ answerer: 'simple_rag', modes: ['hybrid'], k: 8, groups: [], ...o })
+  it('titles and saved runs label', () => {
+    expect(COMPARE_TAB_LABEL).toBe('Compare')
+    expect(MANY_TITLE).toContain('find the winner')
+    expect(PAIR_TITLE).toContain('A and B')
+    expect(savedRunsLabel(4)).toBe('Saved runs (4), newest first')
+  })
+  it('maps modes and k, one mode on, first mode default', () => {
+    expect(valuesFromRunConfig(cfg({ modes: ['semantic'], k: 5 }))).toEqual({ mode_semantic: true, mode_keyword: false, mode_hybrid: false, retrieval_default_mode: 'semantic', retrieval_k: 5 })
+    expect(valuesFromRunConfig(cfg({ modes: ['keyword'] })).mode_keyword).toBe(true)
+  })
+  it('hybrid with and without fusion weight', () => {
+    expect(valuesFromRunConfig(cfg({ fusion_weight: 0.7 })).fusion_weight).toBe(0.7)
+    expect('fusion_weight' in valuesFromRunConfig(cfg())).toBe(false)
+  })
+  it('agent crag on/off, never for simple runs', () => {
+    expect(valuesFromRunConfig(cfg({ answerer: 'agent', crag: true }))).toMatchObject({ crag_drop_weak: true, answer_max_attempts: 2 })
+    expect(valuesFromRunConfig(cfg({ answerer: 'agent' }))).toMatchObject({ crag_drop_weak: true, answer_max_attempts: 2 })
+    expect(valuesFromRunConfig(cfg({ answerer: 'agent', crag: true }), { answer_max_attempts: 3 }).answer_max_attempts).toBe(3)
+    expect(valuesFromRunConfig(cfg({ answerer: 'agent', crag: false }), { answer_max_attempts: 3 })).toMatchObject({ crag_drop_weak: false, answer_max_attempts: 1 })
+    expect('crag_drop_weak' in valuesFromRunConfig(cfg())).toBe(false)
+  })
+  it('lists only the changed settings', () => {
+    const next = valuesFromRunConfig(cfg({ k: 5 }))
+    const ch = profileChanges({ mode_semantic: true, mode_keyword: false, mode_hybrid: true, retrieval_default_mode: 'hybrid', retrieval_k: 8 }, next, new Map([['retrieval_k', 'Results (top-k)']]))
+    expect(ch.map(changeText)).toEqual(['mode_semantic: on → off', 'Results (top-k): 8 → 5'])
+    expect(profileChanges({ retrieval_k: 8 }, { retrieval_k: 8 })).toEqual([])
+    expect(winnerProfileName('v3')).toBe('v3 (winner)')
+  })
+})
+
+describe('llmColors and cost models', () => {
+  it('gives each LLM its own colour in order of first use and reuses it', () => {
+    const c = llmColors(['a', 'b', 'a', 'c'])
+    expect(Object.keys(c)).toEqual(['a', 'b', 'c'])
+    expect(new Set(Object.values(c)).size).toBe(3)
+    expect(llmColors(['x', 'y', 'z', 'w', 'v', 'u'])['u']).toBe(llmColors(['x'])['x'])
+    expect(Object.values(llmColors(['a', 'b', 'c', 'd', 'e']))).not.toContain(FREE_COLOR)
+  })
+  it('names the model on LLM cost lines and none on free ones', () => {
+    const parts = costParts(10, ['retrieval', 'ragas', 'tools'], 1, 'agent', { answer: 'gpt-5-mini', judge: 'gemini-2.5-flash', cragModel: 'haiku', crag: true })
+    expect(parts.find((p) => p.title === 'Answer')?.model).toBe('gpt-5-mini')
+    expect(parts.find((p) => p.title === 'RAGAs judging')?.model).toBe('gemini-2.5-flash')
+    expect(parts.find((p) => p.title === 'CRAG retry')?.model).toBe('haiku')
+    expect(parts.find((p) => p.title === 'Tool calls (search, lookups)')?.model).toBeUndefined()
+    expect(costParts(10, ['ragas'], 1, 'simple_rag', {}).find((p) => p.title === 'Answer')?.model).toBe(NO_MODEL)
   })
 })

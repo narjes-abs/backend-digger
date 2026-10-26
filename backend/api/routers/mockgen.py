@@ -1,6 +1,8 @@
 """Feed mock endpoints: generate a messy mock documentation corpus and serve its files. No logic lives here."""
 
 import re
+import subprocess
+import sys
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -33,6 +35,37 @@ def make_mock(body: MockRequest, request: Request):
         "expected": "EXPECTED.txt",
         "counts": m["counts"],
     }
+
+
+class OpenRequest(BaseModel):
+    folder: str = Field(min_length=1, max_length=32)  # the timestamp, as in the file endpoint
+
+
+def _open_in_file_manager(path) -> None:
+    """Show a folder in the OS file manager (the dev console runs on the same machine as the backend)."""
+    if sys.platform == "darwin":
+        cmd = ["open", str(path)]
+    elif sys.platform == "win32":
+        cmd = ["explorer", str(path)]
+    else:
+        cmd = ["xdg-open", str(path)]
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603 - fixed command, validated path
+
+
+@router.post("/open")
+def open_mock_folder(body: OpenRequest, request: Request):
+    """Open one generated folder (data/mock/<timestamp>) in the file manager. Never ingests anything."""
+    if not FOLDER_RE.fullmatch(body.folder):
+        raise HTTPException(422, "Invalid folder.")
+    target = (get_settings().data_dir / "mock" / body.folder).resolve()
+    if not target.is_dir():
+        raise HTTPException(404, "Folder not found")
+    opener = getattr(request.app.state, "folder_opener", _open_in_file_manager)  # tests inject a fake
+    try:
+        opener(target)
+    except OSError:
+        return {"opened": False}
+    return {"opened": True}
 
 
 @router.get("/file")

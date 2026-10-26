@@ -51,6 +51,8 @@ def test_config(client):
     body = client.get("/retrieval/config").json()
     prices = body.pop("prices")
     models = body.pop("models")
+    defaults = body.pop("eval_defaults")
+    assert set(defaults) == {"answer", "judge"} and set(defaults["answer"]) == {"model", "backup", "effort"}
     assert body == {"modes": ["semantic", "keyword", "hybrid"], "default_mode": "hybrid", "k": 8, "fusion_weight": 0.5}
     assert prices["unit"] == "usd_per_1m_tokens"
     assert {"chat_in", "chat_out", "judge_in", "judge_out", "chat_model"} <= prices.keys()

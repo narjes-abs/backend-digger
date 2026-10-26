@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Highlight } from '../../../../api/analytics-types'
 import type { LogRef, ModuleId } from '../../../../api/dev-types'
 import { DEV_MODULES, modulePath } from '../../registry'
-import { Delta, RawLogLink } from '../../components'
+import { Delta, RawLogLink, ScrollList, useShown } from '../../components'
 import type { KpiCompare } from '../../../../api/dev-types'
 
 /** One summary number; when it comes from the real API it links to the module and raw log it was counted from. */
@@ -53,4 +53,18 @@ export function Fold({ title, children, open }: { title: string; children: React
       {children}
     </details>
   )
+}
+
+/** A long table in the shared scroll box with a "Show N more" footer; a table that fits on one page stays a plain table. */
+export function PagedTable<T>({ label, rows, head, row, caption, page = 20, height = 320, resetKey }: { label: string; rows: T[]; head: ReactNode; row: (r: T) => ReactNode; caption?: ReactNode; page?: number; height?: number; resetKey?: unknown }) {
+  const { shown, moreCount, more } = useShown(rows.length, page, resetKey)
+  const table = (list: T[]) => (
+    <table className="dc-table">
+      {caption}
+      <thead>{head}</thead>
+      <tbody>{list.map(row)}</tbody>
+    </table>
+  )
+  if (rows.length <= page) return <div className="dc-table-wrap">{table(rows)}</div>
+  return <ScrollList label={label} height={height} resetKey={resetKey} moreCount={moreCount} onMore={more}>{table(rows.slice(0, shown))}</ScrollList>
 }

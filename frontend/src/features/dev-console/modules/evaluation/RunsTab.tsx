@@ -3,19 +3,54 @@ import { usePageContext } from '../../assistant/page-context'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '../../../../api/dev-logic'
+import { getRetrievalConfig } from '../../../../api/dev-real'
+import type { ModelPick, RegistryModel } from '../../../../api/dev-real'
 import type { Profile } from '../../../../api/dev-types'
 import { BarChart } from '../../../../components/charts'
-import { CheckChip, ConfirmDialog } from '../../components'
+import { CheckChip, ConfirmDialog, ScrollList, useShown } from '../../components'
 import { listRealProfiles } from '../pipeline/profile-api'
 import { deleteRun, getRun, getTestset, listRuns, startRun } from './eval-api'
 import {
-  GROUPS, NOT_MEASURED, answerFormatOf, checkRates, configChips, costHint, formatCalls, formatCost, formatMetric, formatMs, formatTokens, keyMetrics, metricInfo, metricLabel,
+  GROUPS, METRICS, RAGAS_METRICS, groupSummaryLabel, ragasMetricsBody, toggleRagasGroup, toggleRagasMetric, answererLabel, costParts, FREE_COLOR, llmColors, llmRoles, NO_MODEL, NOT_MEASURED, ROW_ONLY, answerFormatOf, checkRates, configChips, formatCalls, formatCost, formatMetric, formatMs, formatTokens, keyMetrics, metricInfo, metricLabel,
   metricStatus, progressOf, resolveRunAlias, rowMetricNames, runMetrics, targetText, toolsVerdict, toolsSummary, weakestQuestions,
 } from './eval-logic'
-import type { Answerer, EvalRun, RunRow } from './eval-types'
+import type { Answerer, EvalRun, JudgeMode, RunRow } from './eval-types'
 
 const MODES = ['semantic', 'keyword', 'hybrid']
+const JUDGE_MODES: { id: JudgeMode; label: string; help: string }[] = [
+  { id: 'single', label: 'Custom prompt · 1 call', help: 'One LangChain prompt returns verdicts for claims, chunks and reference sentences; our code computes the same four scores. 1 judge call per question.' },
+  { id: 'ragas', label: 'RAGAs library · 4 + 1 per chunk', help: 'The stock RAGAs metric classes, each with its own prompts: faithfulness 2, relevancy 1, recall 1, precision 1 per retrieved chunk. The reference method, and the most judge calls.' },
+]
 const K_OPTIONS = [3, 5, 8, 10, 15, 20]
+const EFFORTS = [{ value: '', label: 'Model default' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]
+const modelLabel = (m: RegistryModel) => `${m.label} ($${m.price_in.toFixed(2)} / $${m.price_out.toFixed(2)} per 1M)`
+type Step = { title: string; text: string }
+const SIMPLE_STEPS: Step[] = [
+  { title: 'Search', text: 'Finds the top chunks with the chosen retrieval mode.' },
+  { title: 'Prompt', text: 'Puts the chunks in a fixed prompt: answer only from this context, cite the sources.' },
+  { title: 'Answer', text: 'One model call writes the answer. No tools, no checks.' },
+]
+const AGENT_STEPS: Step[] = [
+  { title: 'Guardrails', text: 'Checks the question first (length, what is allowed).' },
+  { title: 'Query split', text: 'Rewrites a follow-up and splits a broad question into searches.' },
+  { title: 'Tool pick', text: 'One model reply names every tool it needs (search, find an API, who owns it, suggest a missing API, up to the tool limit), or none for a greeting or off-domain question.' },
+  { title: 'Tools in parallel', text: 'The named tools run at the same time in code (free). There is no second search round; only a CRAG retry searches again.' },
+  { title: 'Structured answer', text: 'One more model call sees only the answer format and writes the answer from all tool results together, following the system prompt.' },
+]
+const ANSWERERS = [
+  { id: 'simple_rag', title: 'simple_rag', steps: () => SIMPLE_STEPS },
+  { id: 'agent_plain', title: 'agent (no CRAG)', steps: () => AGENT_STEPS },
+  { id: 'agent_crag', title: 'agent + CRAG', steps: (retries: number): Step[] => [
+    ...AGENT_STEPS.slice(0, 3),
+    { title: 'Grade results', text: 'Drops weak hits before the model reads them.' },
+    AGENT_STEPS[3],
+    { title: 'Check and retry', text: `Checks the answer against the results; a weak one is retried with a new search (${retries === 1 ? '1 retry' : `${retries} retries`}, from the profile). The CRAG model rewrites the search queries and the answer.` },
+  ] },
+] as const
+const shortModel = (id: string) => id.split('/').pop() ?? id
+const metricNames = (group: string) => METRICS.filter((m) => m.group === group && !ROW_ONLY.has(m.name)).map((m) => m.label).join(', ')
+/** One line under each metric group: what it scores. */
+const GROUP_HELP: Record<string, string> = { retrieval: metricNames('retrieval'), ragas: metricNames('ragas'), tools: 'called the right tools' }
 
 export function RunsTab() {
   const [params, setParams] = useSearchParams()
@@ -35,6 +70,7 @@ export function RunsTab() {
   }, [reload])
 
   const sorted = useMemo(() => [...(runs ?? [])].sort((a, b) => b.started_at.localeCompare(a.started_at)), [runs])
+  const page = useShown(sorted.length, 25)
   // `run=latest` (from the assistant) becomes the id of the newest finished run, in the URL too
   const selected = rawSelected === 'latest' ? (runs ? resolveRunAlias('latest', runs) ?? null : null) : rawSelected
   useEffect(() => {
@@ -94,11 +130,11 @@ export function RunsTab() {
         {!runs && !error && <p className="dc-empty" role="status">Loading...</p>}
         {runs && sorted.length === 0 && <p className="dc-empty">No runs yet. Start one above.</p>}
         {sorted.length > 0 && (
-          <div className="dc-table-wrap">
+          <ScrollList label="Runs" moreCount={page.moreCount} onMore={page.more}>
             <table className="dc-table">
               <thead><tr><th scope="col">Label</th><th scope="col">Started</th><th scope="col">Config</th><th scope="col">Key metrics</th><th scope="col">Status</th><th scope="col"><span className="testlab-sr">Actions</span></th></tr></thead>
               <tbody>
-                {sorted.map((r) => (
+                {sorted.slice(0, page.shown).map((r) => (
                   <tr key={r.run_id} data-assist-id={`eval-run-${r.run_id}`} className="eval-runrow" data-selected={r.run_id === selected}>
                     <td><b>{r.label || r.run_id}</b><div className="dc-faint eval-mono">{r.run_id}</div></td>
                     <td>{formatDateTime(r.started_at)}</td>
@@ -115,7 +151,7 @@ export function RunsTab() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollList>
         )}
       </section>
 
@@ -144,17 +180,46 @@ function Progress({ run }: { run: EvalRun }) {
 }
 
 function NewRun({ questions, busy, onStarted }: { questions: number; busy: boolean; onStarted: (id: string) => void }) {
-  const [label, setLabel] = useState('')
   const [modes, setModes] = useState<string[]>(['hybrid'])
   const [k, setK] = useState(8)
   const [groups, setGroups] = useState<string[]>(['retrieval', 'ragas'])
+  const [ragasMetrics, setRagasMetrics] = useState<string[]>([...RAGAS_METRICS])
   const [answerer, setAnswerer] = useState<Answerer>('simple_rag')
+  const [crag, setCrag] = useState(true)
   const [err, setErr] = useState('')
   const [starting, setStarting] = useState(false)
   const [params] = useSearchParams()
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [profileId, setProfileId] = useState(params.get('profile') ?? '') // '' = the active profile
   const profile = profiles.find((p) => (profileId ? p.id === profileId : p.active))
+  // models of this run: what the user changed, else the defaults of the backend
+  const [models, setModels] = useState<RegistryModel[]>([])
+  const [defaults, setDefaults] = useState<{ answer: ModelPick; judge: ModelPick }>()
+  const [picked, setPicked] = useState<{ answer: Partial<ModelPick>; judge: Partial<ModelPick> }>({ answer: {}, judge: {} })
+  useEffect(() => {
+    getRetrievalConfig().then((c) => { setModels(c.models ?? []); setDefaults(c.eval_defaults) }, () => { /* no models: the run uses the defaults */ })
+  }, [])
+  const pick = (part: 'answer' | 'judge'): ModelPick => ({ model: '', backup: '', effort: '', ...defaults?.[part], ...picked[part] })
+  const setPick = (part: 'answer' | 'judge', field: keyof ModelPick, value: string) => setPicked((p) => {
+    const next = { ...p[part], [field]: value }
+    const cur = { ...pick(part), ...next }
+    if (field === 'model' && cur.backup === value) next.backup = models.find((m) => m.id !== value)?.id ?? cur.backup // the backup must differ
+    return { ...p, [part]: next }
+  })
+  const [judgeMode, setJudgeMode] = useState<JudgeMode>('single')
+  const answerPick = pick('answer')
+  const judgePick = pick('judge')
+  const attempts = Number(profile?.values.answer_max_attempts)
+  const retries = Number.isFinite(attempts) && attempts >= 1 ? attempts - 1 : 1
+  const answererKey = answerer === 'simple_rag' ? 'simple_rag' : crag ? 'agent_crag' : 'agent_plain'
+  const answererSteps: Step[] = ANSWERERS.find((a) => a.id === answererKey)?.steps(retries) ?? []
+  const cragUse = { model: String(profile?.values.llm_crag_model ?? ''), effort: String(profile?.values.llm_crag_effort ?? '') }
+  const costs = costParts(questions, groups, modes.length, answerer, { answer: answerPick.model ? shortModel(answerPick.model) : undefined, judge: judgePick.model ? shortModel(judgePick.model) : undefined, judgeMode, crag, k, cragModel: cragUse.model ? shortModel(cragUse.model) : undefined, ragasMetrics })
+  const roles = llmRoles({ answerer, crag, ragas: groups.includes('ragas'), answer: answerPick, judge: judgePick, cragModel: cragUse })
+  const roleKey = (m?: string) => (m ? shortModel(m) : NO_MODEL)
+  const llmKeys = [...new Set([...roles.map((r) => roleKey(r.model)), ...costs.flatMap((c) => (c.model ? [c.model] : []))])]
+  const llmColor = llmColors(llmKeys)
+  const efforts = Object.fromEntries(llmKeys.map((m) => [m, [...new Set(roles.filter((r) => roleKey(r.model) === m && r.effort).map((r) => r.effort))].join(', ')]))
   const profileModes = profile ? MODES.filter((m) => profile.values[`mode_${m}`] === true) : MODES
   // choosing a profile fills in its retrieval settings (still editable)
   const applyProfile = (p: Profile | undefined) => {
@@ -174,8 +239,9 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
-  const pickAnswerer = (a: Answerer) => {
+  const pickAnswerer = (a: Answerer, withCrag = true) => {
     setAnswerer(a)
+    setCrag(withCrag)
     setGroups((l) => (a === 'agent' ? (l.includes('tools') ? l : [...l, 'tools']) : l.filter((x) => x !== 'tools'))) // tools need the agent
   }
   const ok = modes.length > 0 && groups.length > 0 && !busy && !starting
@@ -186,8 +252,8 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
     setStarting(true)
     setErr('')
     try {
-      const r = await startRun({ label: label.trim() || undefined, answerer, modes: MODES.filter((m) => modes.includes(m)), k, groups, profile_id: profileId || undefined })
-      setLabel('')
+      const r = await startRun({ label: answerPick.model ? `${shortModel(answerPick.model)} \u00b7 ${answererLabel(answerer, crag)}` : undefined, answerer, ...(answerer === 'agent' ? { crag } : {}), modes: MODES.filter((m) => modes.includes(m)), k, groups, ...ragasMetricsBody(groups, ragasMetrics), ...(groups.includes('ragas') ? { judge_mode: judgeMode } : {}), profile_id: profileId || undefined,
+        ...(defaults ? { answer_model: answerPick.model, answer_backup: answerPick.backup, answer_effort: answerPick.effort, judge_model: judgePick.model, judge_backup: judgePick.backup, judge_effort: judgePick.effort } : {}) })
       onStarted(r.run_id)
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x))
@@ -199,43 +265,152 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
   return (
     <form className="dc-card eval-form" data-assist-id="eval-new-run" onSubmit={(e) => { void submit(e) }} aria-label="New run">
       <div className="dc-card__head"><h2 className="dc-card__title">New run</h2></div>
-      <div className="eval-form__row">
-        {profiles.length > 0 && (
-          <label className="dc-field">Profile
-            <select className="dc-input" value={profileId} onChange={(e) => pickProfile(e.target.value)}>
-              <option value="">Active{profiles.find((p) => p.active) ? ` (${profiles.find((p) => p.active)?.name})` : ''}</option>
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="dc-field">Label<input className="dc-input" value={label} placeholder="e.g. hybrid k=8" onChange={(e) => setLabel(e.target.value)} /></label>
-        <fieldset className="eval-fieldset">
-          <legend>Answerer</legend>
-          <label className="eval-check"><input type="radio" name="answerer" checked={answerer === 'simple_rag'} onChange={() => pickAnswerer('simple_rag')} />simple_rag</label>
-          <label className="eval-check"><input type="radio" name="answerer" checked={answerer === 'agent'} onChange={() => pickAnswerer('agent')} />agent</label>
-        </fieldset>
-        <fieldset className="eval-fieldset">
-          <legend>Retrieval modes</legend>
-          {MODES.map((m) => <label key={m} className="eval-check" data-disabled={profileModes.includes(m) ? undefined : 'true'}><input type="checkbox" checked={modes.includes(m)} disabled={!profileModes.includes(m)} onChange={() => setModes((l) => toggle(l, m))} />{m}</label>)}
-        </fieldset>
-        <label className="dc-field">k<select className="dc-input" value={k} onChange={(e) => setK(Number(e.target.value))}>{[...new Set([...K_OPTIONS, k])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
-        <fieldset className="eval-fieldset">
-          <legend>Metric groups</legend>
-          {GROUPS.map((g) => (
-            <label key={g.id} className="eval-check" data-disabled={g.id === 'tools' && answerer !== 'agent' ? 'true' : undefined} title={g.id === 'tools' && answerer !== 'agent' ? 'Tool metrics need the agent answerer' : undefined}>
-              <input type="checkbox" checked={groups.includes(g.id)} disabled={g.id === 'tools' && answerer !== 'agent'} onChange={() => setGroups((l) => toggle(l, g.id))} />{g.id}
-              {g.id === 'tools' && answerer !== 'agent' && <span className="dc-faint"> (agent only)</span>}
+      <div className="eval-bento">
+        <div className="eval-tile eval-tile--setup">
+          {profiles.length > 0 && (
+            <label className="dc-field">Profile
+              <select className="dc-input" value={profileId} onChange={(e) => pickProfile(e.target.value)}>
+                <option value="">Active{profiles.find((p) => p.active) ? ` (${profiles.find((p) => p.active)?.name})` : ''}</option>
+                {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
             </label>
-          ))}
+          )}
+          <label className="dc-field">Retrieved chunks<select className="dc-input" value={k} onChange={(e) => setK(Number(e.target.value))}>{[...new Set([...K_OPTIONS, k])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          <fieldset className="eval-fieldset">
+            <legend>Retrieval mode</legend>
+            <div className="eval-seg" role="radiogroup" aria-label="Retrieval mode">
+              {MODES.map((m) => (
+                <label key={m} className="eval-seg__item" data-on={modes[0] === m || undefined} data-disabled={profileModes.includes(m) ? undefined : 'true'}>
+                  <input type="radio" name="mode" checked={modes[0] === m} disabled={!profileModes.includes(m)} onChange={() => setModes([m])} />{m}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+
+        <fieldset className="eval-tile eval-tile--answerer">
+          <legend>Answerer</legend>
+          <div className="eval-seg" role="radiogroup" aria-label="Answerer">
+            {ANSWERERS.map((a) => (
+              <label key={a.id} className="eval-seg__item" data-on={answererKey === a.id || undefined}>
+                <input type="radio" name="answerer" checked={answererKey === a.id} onChange={() => pickAnswerer(a.id === 'simple_rag' ? 'simple_rag' : 'agent', a.id === 'agent_crag')} />{a.title}
+              </label>
+            ))}
+          </div>
+          <ol className="eval-flow" aria-live="polite">
+            {answererSteps.map((st) => <li key={st.title}><span className="eval-flow__model">{st.title}</span><span className="dc-faint">{st.text}</span></li>)}
+          </ol>
         </fieldset>
+
+        {(['answer', 'judge'] as const).map((part) => {
+          const v = part === 'answer' ? answerPick : judgePick
+          const off = part === 'judge' && !groups.includes('ragas')
+          return (
+            <div key={part} className={`eval-tile eval-tile--${part}`} data-disabled={off ? 'true' : undefined}>
+              <span className="eval-opt__title">{part === 'answer' ? 'Answer model' : 'Judge model'}</span>
+              <span className="dc-faint eval-opt__help">{part === 'answer' ? 'Writes the answers (simple_rag with RAGAs, or the agent).' : off ? 'Not used: RAGAs is off.' : 'Scores the answers with RAGAs.'}</span>
+              <label className="dc-field">Model
+                <select className="dc-input" value={v.model} onChange={(e) => setPick(part, 'model', e.target.value)} disabled={models.length === 0}>
+                  {[...new Set([v.model, ...models.map((m) => m.id)])].filter(Boolean).map((id) => <option key={id} value={id}>{models.find((m) => m.id === id) ? modelLabel(models.find((m) => m.id === id) as RegistryModel) : id}</option>)}
+                </select>
+              </label>
+              <div className="eval-pair">
+                <label className="dc-field">Backup model
+                  <select className="dc-input" value={v.backup} onChange={(e) => setPick(part, 'backup', e.target.value)} disabled={models.length === 0}>
+                    {[...new Set([v.backup, ...models.map((m) => m.id)])].filter((id) => id && id !== v.model).map((id) => <option key={id} value={id}>{models.find((m) => m.id === id)?.label ?? id}</option>)}
+                  </select>
+                </label>
+                <label className="dc-field">Reasoning effort
+                  <select className="dc-input" value={v.effort} onChange={(e) => setPick(part, 'effort', e.target.value)}>
+                    {EFFORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </div>
+          )
+        })}
+
+        <fieldset className="eval-tile eval-tile--metrics">
+          <legend>Metric groups</legend>
+          <details className="eval-drop">
+            <summary>{groups.length ? GROUPS.filter((g) => groups.includes(g.id)).map((g) => groupSummaryLabel(g.id, ragasMetrics)).join(', ') : 'Choose metric groups'}</summary>
+            <div className="eval-drop__menu">
+              {GROUPS.map((g) => {
+                const off = g.id === 'tools' && answerer !== 'agent'
+                return (
+                  <div key={g.id}>
+                    <label className="eval-drop__item" data-disabled={off ? 'true' : undefined} title={off ? 'Tool metrics need an agent answerer' : undefined}>
+                      <input type="checkbox" checked={groups.includes(g.id)} disabled={off} onChange={() => { if (g.id === 'ragas') { const n = toggleRagasGroup({ groups, ragasMetrics }); setGroups(n.groups); setRagasMetrics(n.ragasMetrics) } else setGroups((l) => toggle(l, g.id)) }} />
+                      <span><b>{g.id}</b>{off && <span className="dc-faint"> (agent only)</span>}<br /><span className="dc-faint">{GROUP_HELP[g.id]}</span></span>
+                    </label>
+                    {g.id === 'ragas' && RAGAS_METRICS.map((name) => (
+                      <label key={name} className="eval-drop__item eval-drop__item--sub" style={{ paddingLeft: 24 }} title={metricInfo(name)?.hint}>
+                        <input type="checkbox" checked={groups.includes('ragas') && ragasMetrics.includes(name)} onChange={() => { const n = toggleRagasMetric({ groups, ragasMetrics: groups.includes('ragas') ? ragasMetrics : [] }, name); setGroups(n.groups); setRagasMetrics(n.ragasMetrics) }} />
+                        <span>{metricLabel(name)}<br /><span className="dc-faint">{metricInfo(name)?.hint}</span></span>
+                      </label>
+                    ))}
+                  </div>
+                )
+              })}
+            </div>
+          </details>
+          <ol className="eval-flow" aria-live="polite">
+            {GROUPS.filter((g) => groups.includes(g.id)).map((g) => <li key={g.id}><span className="eval-flow__model">{g.id}</span><span className="dc-faint">{g.id === 'ragas' ? RAGAS_METRICS.filter((m) => ragasMetrics.includes(m)).map(metricLabel).join(', ') : GROUP_HELP[g.id]}</span></li>)}
+            {groups.length === 0 && <li><span className="dc-faint">Pick at least one group.</span></li>}
+          </ol>
+        </fieldset>
+
+        <fieldset className="eval-tile eval-tile--judgemode" disabled={!groups.includes('ragas')}>
+          <legend>Judge method</legend>
+          <div className="eval-seg">
+            {JUDGE_MODES.map((o) => (
+              <label key={o.id} className="eval-seg__item" data-on={judgeMode === o.id || undefined}>
+                <input type="radio" name="judge-mode" checked={judgeMode === o.id} onChange={() => setJudgeMode(o.id)} />{o.label}
+              </label>
+            ))}
+          </div>
+          <p className="dc-faint" style={{ margin: 0, fontSize: 12 }}>{groups.includes('ragas') ? `${JUDGE_MODES.find((o) => o.id === judgeMode)?.help} Both give the same four metrics, so runs can be compared; Compare warns when the modes differ.` : 'Used only when the ragas group is ticked.'}</p>
+        </fieldset>
+
+        <aside className="eval-tile eval-tile--outline" aria-label="Which model does what">
+          <span className="eval-opt__title">Who does what</span>
+          {roles.length === 0 ? <p className="dc-faint" style={{ margin: 0 }}>No LLM calls: retrieval only.</p> : (
+            <>
+              <ul className="eval-legend" aria-label="LLMs used in this run">
+                {llmKeys.map((m) => (
+                  <li key={m}><span className="eval-dot" style={{ background: llmColor[m] }} aria-hidden="true" /><span className="eval-flow__model">{m}</span>{efforts[m] ? <span className="dc-faint"> · {efforts[m]}</span> : null}</li>
+                ))}
+                {costs.some((c) => !c.model) && <li><span className="eval-dot" style={{ background: FREE_COLOR }} aria-hidden="true" /><span className="eval-flow__model">free</span><span className="dc-faint"> · code, no model</span></li>}
+              </ul>
+              <ol className="eval-flow eval-flow--colored">
+                {roles.map((r) => (
+                  <li key={r.job} style={{ ['--dot' as string]: llmColor[roleKey(r.model)] }}><span>{r.job}</span></li>
+                ))}
+              </ol>
+            </>
+          )}
+          <span className="eval-opt__title">Cost hint</span>
+          <ol className="eval-flow eval-flow--colored">
+            {questions === 0 ? <li><span className="dc-faint">The test set is empty.</span></li>
+              : costs.length === 0 ? <li><span className="dc-faint">Pick at least one group.</span></li>
+              : <>
+                <li><span className="eval-flow__model">{questions} questions</span></li>
+                {costs.map((c) => <li key={c.title} style={{ ['--dot' as string]: c.model ? llmColor[c.model] : FREE_COLOR }}><span className="eval-flow__model">{c.title}: {c.per} per question</span>{c.total && <span className="dc-faint">{c.total}</span>}</li>)}
+              </>}
+          </ol>
+          <div className="eval-toolbar" style={{ margin: 0 }}>
+            <button type="submit" className="dc-btn dc-btn--primary" disabled={!ok}>{starting ? 'Starting...' : busy ? 'A run is in progress' : 'Start run'}</button>
+            {(modes.length === 0 || groups.length === 0) && <span className="dc-faint" role="status">Pick at least one mode and one group.</span>}
+          </div>
+          {err && <p className="eval-msg eval-msg--bad" role="alert" style={{ margin: 0 }}>Could not start the run: {err}</p>}
+          {profile && (
+            <div className="eval-attn" role="note">
+              <strong>Profile "{profile.name}"</strong>
+              <span>Supplies this run's retrieval, chunking, tool limit and CRAG model. Changes made on this form apply to this run only and never change the profile's configuration. <Link to={`/dev/pipeline?profile=${encodeURIComponent(profile.id)}`}>Edit the profile in Pipeline config</Link></span>
+            </div>
+          )}
+        </aside>
       </div>
-      {profile && <p className="eval-note" style={{ margin: 0 }}>Runs on profile "{profile.name}" (chat model {String(profile.values.chat_model || 'from the environment')}, reasoning {String(profile.values.agent_reasoning_effort || 'model default')}). <Link to={`/dev/pipeline?profile=${encodeURIComponent(profile.id)}`}>Edit in Pipeline config</Link></p>}
-      <p className="eval-note" style={{ margin: 0 }}>Cost hint: {costHint(questions, groups, modes.length, answerer)}</p>
-      <div className="eval-toolbar" style={{ margin: 0 }}>
-        <button type="submit" className="dc-btn dc-btn--primary" disabled={!ok}>{starting ? 'Starting...' : busy ? 'A run is in progress' : 'Start run'}</button>
-        {(modes.length === 0 || groups.length === 0) && <span className="dc-faint" role="status">Pick at least one mode and one group.</span>}
-      </div>
-      {err && <p className="eval-msg eval-msg--bad" role="alert" style={{ margin: 0 }}>Could not start the run: {err}</p>}
     </form>
   )
 }

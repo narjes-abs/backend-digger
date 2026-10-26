@@ -1,0 +1,88 @@
+/* Animated ingest run. Colours come from tokens (with fallbacks); the orb itself keeps the brand purples. Class prefix: io- */
+.io { --io-done: #14b8a6; --io-glide: cubic-bezier(0.65, 0, 0.35, 1); color: var(--text); }
+.io *, .io *::before, .io *::after { box-sizing: border-box; }
+.io-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+.io-scroll { overflow-x: auto; }
+.io-stage { position: relative; min-width: 560px; width: 100%; }
+.io-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+/* links */
+.io-link { fill: none; stroke: var(--line, var(--edge-strong)); stroke-width: 1.5; stroke-linecap: round; }
+.io-link--bad { stroke: var(--bad); stroke-dasharray: 4 4; }
+.io-links, .io-bg { transition: opacity 500ms ease, transform 500ms ease; transform-origin: center; }
+.io-stage[data-phase='finished'] .io-links, .io-stage[data-phase='finished'] .io-bg { opacity: 0; transform: scale(0.85); visibility: hidden; pointer-events: none; transition: opacity 500ms ease, transform 500ms ease, visibility 0s 500ms; }
+.io-stage[data-boot='true'][data-phase='finished'] :is(.io-links, .io-bg) { transition: none; }
+
+/* orb: glides to the centre of the panel when the run finishes */
+.io-orb { transform: translate(350px, 150px); transition: transform 600ms var(--io-glide) 300ms; }
+.io-stage[data-phase='finished'] .io-orb { transform: translate(350px, 165px) scale(1.12); }
+.io-stage[data-boot='true'] .io-orb { transition: none; animation: io-orb-in 400ms ease-out backwards; }
+.io-halo { fill: var(--brain-glow, rgba(124, 92, 240, 0.4)); opacity: 0.55; transform-box: fill-box; transform-origin: center; animation: io-pulse 2.4s ease-in-out infinite; }
+.io-ping { fill: none; stroke: var(--brain, #7c5cf0); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: io-ping 2.4s ease-out infinite; }
+.io-ping--once { animation: io-ping 1s ease-out 1 forwards; }
+.io-body { fill: var(--brain, #7c5cf0); opacity: 0.9; filter: drop-shadow(0 0 14px var(--brain-glow, rgba(124, 92, 240, 0.4))); }
+.io-core { fill: var(--brain-core, #fff); }
+.io-seg { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke 300ms ease; }
+.io-seg[data-state='done'] { stroke: var(--io-done); }
+.io-seg[data-state='active'] { stroke: var(--brain, #7c5cf0); filter: drop-shadow(0 0 5px var(--brain-glow, rgba(124, 92, 240, 0.6))); animation: io-seg 1.4s ease-in-out infinite; }
+.io-seg[data-state='waiting'] { stroke: var(--edge-strong, rgba(128, 128, 160, 0.4)); opacity: 0.6; }
+.io-seg[data-state='failed'] { stroke: var(--bad, #d23a58); }
+@keyframes io-pulse { 0%, 100% { transform: scale(0.94); opacity: 0.4; } 50% { transform: scale(1.08); opacity: 0.8; } }
+@keyframes io-ping { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes io-seg { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes io-orb-in { from { opacity: 0; } }
+
+/* comets: placed on a link by offset-path, started by a real run change, removed on animationend */
+.io-comet { offset-rotate: auto; offset-distance: 0%; animation: io-fly 900ms ease-in-out forwards; }
+.io-comet circle { fill: currentColor; filter: drop-shadow(0 0 4px currentColor); }
+.io-comet__tail { stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0.35; }
+.io-comet--src { color: #60a5fa; }
+.io-comet--dest { color: var(--brain, #7c5cf0); }
+.io-comet--bad { color: var(--bad, #d23a58); }
+@keyframes io-fly { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+
+/* columns, cards and pills */
+.io-cap { position: absolute; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.io-card {
+  position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 10px; min-width: 0; overflow: hidden;
+  background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-card, 12px);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow);
+}
+.io-card__title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.io-card__sub { font-size: 11px; color: var(--text-muted); }
+.io-card--bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface-glass)); }
+.io-card--bad .io-card__title { color: var(--bad-text, var(--bad)); }
+.io-pills { position: absolute; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.io-pill { padding: 2px 9px; font-size: 11px; border: 1px solid var(--edge-strong, rgba(128, 128, 160, 0.4)); border-radius: 999px; color: var(--text-muted); background: var(--surface-glass); transition: color 300ms ease, border-color 300ms ease, background 300ms ease; }
+.io-pill[data-state='done'] { color: var(--text); border-color: var(--io-done); }
+.io-pill[data-state='active'] { color: var(--brain-core, #fff); background: var(--brain, #7c5cf0); border-color: var(--brain, #7c5cf0); animation: io-seg 1.4s ease-in-out infinite; }
+.io-pill[data-state='failed'] { color: var(--bad-text, var(--bad)); border-color: var(--bad); }
+
+/* finished: output links draw themselves, boxes enter one by one */
+.io-out-link { fill: none; stroke: var(--line, var(--edge-strong)); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; animation: io-draw 500ms ease-out backwards; }
+.io-out-link--ok { stroke: var(--ok); }
+.io-out-link--bad { stroke: var(--bad); }
+@keyframes io-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.io-outputs { margin: 0; padding: 0; list-style: none; }
+.io-out { position: absolute; animation: io-leaf-in 350ms ease-out backwards; }
+@keyframes io-leaf-in { from { opacity: 0; transform: translateX(-10px) scale(0.96); } }
+.io-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 100%; padding: 0 12px; font: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; color: var(--text);
+  background: var(--surface-glass); border: 1px solid var(--glass-edge); border-left-width: 3px; border-radius: var(--radius-card, 12px);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow);
+  transition: border-color 200ms ease, background 200ms ease;
+}
+.io-box:hover { border-color: var(--edge-strong); }
+.io-box--ok { border-left-color: var(--ok); }
+.io-box--bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface-glass)); }
+.io-box--neutral { border-left-color: var(--brain, #7c5cf0); }
+.io-box__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.io-box__value { flex: none; font-weight: 700; }
+.io-box:focus-visible { outline: 2px solid var(--accent-strong, currentColor); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .io-orb, .io-links, .io-bg, .io-pill, .io-seg, .io-box { transition: none !important; }
+  .io-comets { display: none; }
+  .io-out, .io-out-link, .io-stage[data-boot='true'] .io-orb, .io-seg[data-state='active'], .io-pill[data-state='active'], .io-ping, .io-halo { animation: none !important; }
+  .io-ping { display: none; }
+}

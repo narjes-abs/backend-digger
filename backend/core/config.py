@@ -32,6 +32,7 @@ class Settings:
     embed_max_workers: int
     request_timeout: float
     force_ipv4: bool
+    ingest_file_workers: int = 1  # files ingested at once; embedding calls stay capped by embed_max_workers
     retrieval_modes: tuple[str, ...] = ("semantic", "keyword", "hybrid")
     retrieval_default_mode: str = "hybrid"
     retrieval_k: int = 8
@@ -55,7 +56,7 @@ class Settings:
     llm_assistant_backup: str = "google/gemini-2.5-flash"
     llm_assistant_effort: str = "low"
     llm_backup_cooldown_s: int = 60  # after a main model's provider fails, its use goes to the backup first this long
-    agent_max_tool_calls: int = 4  # tool calls the agent may make per answer; then it must answer
+    agent_max_tool_calls: int = 4  # tool calls the chat agent may request in its one tool round (the dev assistant: per answer)
     answer_check_enabled: bool = True  # check the structured answer against the results (and retry once)
     answer_max_attempts: int = 2  # answer attempts per turn, first one included (1 = no retry)
     answer_time_budget_s: int = 30  # no retry once a turn has run this long minus ~10 s (one retry); a retry stops here
@@ -87,6 +88,7 @@ def get_settings() -> Settings:
         min_chunk_chars=int(os.getenv("MIN_CHUNK_CHARS", "40")),
         embed_batch_size=int(os.getenv("EMBED_BATCH_SIZE", "32")),
         embed_max_workers=int(os.getenv("EMBED_MAX_WORKERS", "4")),
+        ingest_file_workers=int(os.getenv("INGEST_FILE_WORKERS", "4")),
         request_timeout=float(os.getenv("REQUEST_TIMEOUT", "30")),
         # some networks advertise IPv6 but cannot route it; Python then waits ~30 s per connection before IPv4
         force_ipv4=os.getenv("FORCE_IPV4", "0") == "1",

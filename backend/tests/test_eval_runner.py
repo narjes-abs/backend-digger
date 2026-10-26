@@ -186,3 +186,121 @@ def test_agent_tool_facts_do_not_reach_precision_and_recall(stores, settings, mo
     assert row["retrieved"] and "tool_facts" not in row["retrieved"][0]
     assert all("Tool result" not in c for c in seen["context_precision"][0])
     assert seen["context_precision"][1] == ["Tool result of who_owns(): Storefront"]  # carried, but not used as context
+
+
+def test_agent_without_crag_turns_corrective_rag_off(stores, settings, monkeypatch, tmp_data_dir):
+    from core.eval import runner
+
+    seen = []
+
+    def fake_agent(item, row, run_id, env, state, lock):
+        seen.append(env.get("settings"))
+        row["answer"] = "a"
+        return []
+
+    monkeypatch.setattr(runner, "_answer_with_agent", fake_agent)
+    store = EvalRunStore(tmp_data_dir / "e.sqlite", tmp_data_dir / "runs")
+    off = run_eval(EvalConfig(answerer="agent", crag=False, groups=["retrieval"]), "off", stores=stores, testset=ITEMS[:1],
+                   store=store, settings=settings, agent_env={})
+    assert seen[0].crag_drop_weak is False and seen[0].answer_max_attempts == 1
+    assert off["config"]["crag"] is False
+    on = run_eval(EvalConfig(answerer="agent", groups=["retrieval"]), "on", stores=stores, testset=ITEMS[:1],
+                  store=store, settings=settings, agent_env={})
+    assert seen[1] is None and on["config"]["crag"] is True  # the profile's own CRAG settings apply
+    plain = run_eval(EvalConfig(answerer="none", groups=["retrieval"]), "none", stores=stores, testset=ITEMS[:1],
+                     store=store, settings=settings)
+    assert plain["config"]["crag"] is None
+
+
+def test_run_models_override_the_defaults_and_are_recorded(stores, settings, tmp_data_dir):
+    store = EvalRunStore(tmp_data_dir / "e.sqlite", tmp_data_dir / "runs")
+    cfg = EvalConfig(answerer="none", groups=["retrieval", "ragas"], judge_model="openai/gpt-4.1-mini", judge_effort="high")
+    run = run_eval(cfg, "m", stores=stores, testset=ITEMS[:1], store=store, settings=settings, scorer=fake_scorer)
+    assert run["config"]["judge_model"] == "openai/gpt-4.1-mini" and run["config"]["judge_effort"] == "high"
+    assert run["config"]["judge_backup"] == settings.llm_eval_judge_backup
+
+
+def test_a_chosen_model_equal_to_the_default_backup_gets_another_backup(settings):
+    from core.eval.runner import _with_run_models
+
+    out = _with_run_models(settings, EvalConfig(answerer="none", answer_model=settings.llm_eval_answer_backup))
+    assert out.llm_eval_answer_model == settings.llm_eval_answer_backup
+    assert out.llm_eval_answer_backup != out.llm_eval_answer_model
+
+
+def test_bad_run_models_are_rejected():
+    with pytest.raises(ValueError):
+        EvalConfig(answer_model="not/a-model")
+    with pytest.raises(ValueError):
+        EvalConfig(answer_model="openai/gpt-5-mini", answer_backup="openai/gpt-5-mini")
+    with pytest.raises(ValueError):
+        EvalConfig(judge_effort="extreme")
+
+
+def test_judge_mode_picks_the_scorer_and_is_recorded(stores, settings, tmp_data_dir, monkeypatch):
+    from langchain_core.embeddings import DeterministicFakeEmbedding
+
+    from core.eval import runner
+
+    made = []
+    monkeypatch.setattr(runner, "single_call_scorer", lambda llm, emb, names=None: made.append("single") or fake_scorer)
+    monkeypatch.setattr(runner, "ragas_scorer", lambda llm, emb: made.append("ragas") or fake_scorer)
+    modes = {}
+    for mode in (None, "ragas"):
+        cfg = EvalConfig(answerer="none", groups=["ragas"], **({"judge_mode": mode} if mode else {}))
+        modes[mode] = run_eval(cfg, "m", stores=stores, testset=ITEMS[:1], settings=settings, judge_llm=object(),
+                               embeddings=DeterministicFakeEmbedding(size=4))
+    assert made == ["single", "ragas"]
+    assert modes[None]["config"]["judge_mode"] == "single" and modes["ragas"]["config"]["judge_mode"] == "ragas"
+    plain = run_eval(EvalConfig(answerer="none", groups=["retrieval"]), "p", stores=stores, testset=ITEMS[:1], settings=settings)
+    assert plain["config"]["judge_mode"] is None
+
+
+def test_ragas_metrics_validation():
+    assert EvalConfig().ragas_metrics is None
+    c = EvalConfig(ragas_metrics=["context_recall", "faithfulness", "faithfulness"])
+    assert c.ragas_metrics == ["faithfulness", "context_recall"]  # deduped, canonical order
+    with pytest.raises(ValueError):
+        EvalConfig(ragas_metrics=[])
+    with pytest.raises(ValueError):
+        EvalConfig(ragas_metrics=["bleu"])
+
+
+def test_runner_scores_and_stores_only_the_chosen_ragas_metrics(stores, settings):
+    asked = []
+
+    async def scorer(name, inp):
+        asked.append(name)
+        return await fake_scorer(name, inp)
+
+    run = run_eval({"answerer": "none", "groups": ["retrieval", "ragas"], "ragas_metrics": ["context_recall", "context_precision"]},
+                   stores=stores, testset=ITEMS, settings=settings, scorer=scorer)
+    assert set(asked) == {"context_precision", "context_recall"}
+    m = run["rows"][0]["metrics"]
+    assert "faithfulness" not in m and "answer_relevancy" not in m
+    assert m["context_precision"] == 0.5 and m["context_recall"] == 0.4
+    assert set(run["summary"]["ragas"]) == {"context_precision", "context_recall"}
+    assert run["config"]["ragas_metrics"] == ["context_precision", "context_recall"]
+    full = run_eval({"answerer": "none", "groups": ["ragas"]}, stores=stores, testset=ITEMS, settings=settings, scorer=fake_scorer)
+    assert full["config"]["ragas_metrics"] is None and set(full["summary"]["ragas"]) == set(rm_names())
+    ignored = run_eval({"answerer": "none", "groups": ["retrieval"], "ragas_metrics": ["faithfulness"]},
+                       stores=stores, testset=ITEMS, settings=settings)
+    assert ignored["config"]["ragas_metrics"] is None and "ragas" not in ignored["summary"]
+
+
+def rm_names():
+    from core.eval.ragas_metrics import METRICS
+
+    return METRICS
+
+
+def test_single_judge_scorer_receives_the_chosen_names(stores, settings, monkeypatch):
+    from langchain_core.embeddings import DeterministicFakeEmbedding as Fake
+
+    from core.eval import runner
+
+    seen = []
+    monkeypatch.setattr(runner, "single_call_scorer", lambda llm, emb, names=None: seen.append(names) or fake_scorer)
+    run_eval({"answerer": "none", "groups": ["ragas"], "ragas_metrics": ["faithfulness"]}, stores=stores,
+             testset=ITEMS[:1], settings=settings, judge_llm=object(), embeddings=Fake(size=4))
+    assert seen == [("faithfulness",)]

@@ -4,7 +4,7 @@ import type { AnswersSlice, FeedbackRow } from '../../../../api/analytics-types'
 import type { LogRef } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
 import { CheckChip, RawLogLink } from '../../components'
-import { Fold, Highlights, Tile } from './parts'
+import { Fold, Highlights, PagedTable, Tile } from './parts'
 import { answerHighlights, answerMetrics, bestAndWorst, sortFeedback, sortReasons } from './answers-logic'
 
 const agent: LogRef = { area: 'agent' }
@@ -74,21 +74,12 @@ export function Answers({ a, range, now }: { a: AnswersSlice; range: string; now
       </Card>
       <Card title="Why checks failed" log={agent}>
         {reasons.length === 0 ? <p className="dc-empty">No check failed in this time range.</p> : (
-          <div className="dc-table-wrap">
-            <table className="dc-table">
-              <thead><tr><th scope="col">Reason</th><th scope="col">Phase</th><th scope="col" className="reports-num">Count</th><th scope="col">Log</th></tr></thead>
-              <tbody>
-                {reasons.map((r) => (
-                  <tr key={`${r.phase}-${r.reason}`}>
+          <PagedTable label="Why checks failed" rows={reasons} resetKey={range} head={<tr><th scope="col">Reason</th><th scope="col">Phase</th><th scope="col" className="reports-num">Count</th><th scope="col">Log</th></tr>} row={(r) => <tr key={`${r.phase}-${r.reason}`}>
                     <td><code className="reports-code">{r.reason}</code></td>
                     <td><span className={phaseTag(r.phase)}>{r.phase}</span></td>
                     <td className="reports-num">{r.count}</td>
                     <td><RawLogLink log={r.log} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </tr>} />
         )}
       </Card>
       <Card title="Feedback">

@@ -432,3 +432,70 @@ def test_feeds_from_a_real_run(env, docs_dir):
     for f in feed["files"]:
         assert f["log_line"] and f"file={f['name']} " in lines[f["log_line"] - 1]
         assert ("file failed" if f["status"] == "failed" else "file done") in lines[f["log_line"] - 1]
+
+
+_SLOW_LOCK = threading.Lock()
+
+
+class _SlowEmbeddings(Embeddings):
+    """Fake embeddings that take a moment per call and record how many calls overlap."""
+
+    def __init__(self):
+        self.active = 0
+        self.peak = 0
+
+    def embed_documents(self, texts):
+        with _SLOW_LOCK:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        time.sleep(0.2)
+        with _SLOW_LOCK:
+            self.active -= 1
+        return [[float(len(t) % 7), 1.0, 0.5, 0.25] for t in texts]
+
+    def embed_query(self, text):
+        return self.embed_documents([text])[0]
+
+
+def _many_files(tmp_path, n=6):
+    d = tmp_path / "many"
+    d.mkdir()
+    for i in range(n):
+        (d / f"f{i}.txt").write_text(f"Endpoint {i} returns data for report {i}. " * 30)
+    return d
+
+
+def test_parallel_files_match_sequential(env, tmp_path, monkeypatch):
+    d = _many_files(tmp_path)
+    monkeypatch.setenv("INGEST_FILE_WORKERS", "4")
+    events = run(env, [d], root=d)
+    assert events[-1].type == "ingest_done"
+    assert events[-1].data.files == 6 and events[-1].data.failed == 0
+    for i in range(6):
+        evs = progress(events, f"f{i}.txt")
+        assert list(dict.fromkeys(e.stage for e in evs if e.status in ("running", "done"))) == STAGES
+        assert [e for e in evs if e.stage == "saving"][-1].status == "done"
+    assert len(env["record_store"].query("documents", {"status": "indexed"})) == 6
+
+
+def test_parallel_files_overlap_but_embedding_cap_holds(env, tmp_path, monkeypatch):
+    d = _many_files(tmp_path)
+    emb = _SlowEmbeddings()
+    env["embeddings"] = emb
+    monkeypatch.setenv("INGEST_FILE_WORKERS", "4")
+    monkeypatch.setenv("EMBED_MAX_WORKERS", "2")
+    start = time.perf_counter()
+    events = run(env, [d], root=d)
+    elapsed = time.perf_counter() - start
+    assert events[-1].data.failed == 0
+    assert emb.peak == 2  # files overlap, yet never more than EMBED_MAX_WORKERS calls at once
+    assert elapsed < 6 * 0.2  # one at a time would take at least 1.2 s
+
+
+def test_one_bad_file_does_not_stop_parallel_run(env, tmp_path, monkeypatch):
+    d = _many_files(tmp_path, 4)
+    (d / "empty.txt").write_text("")
+    monkeypatch.setenv("INGEST_FILE_WORKERS", "3")
+    events = run(env, [d], root=d)
+    assert events[-1].data.files == 5 and events[-1].data.failed == 1
+    assert [e.data.file for e in events if e.type == "ingest_error"] == ["empty.txt"]

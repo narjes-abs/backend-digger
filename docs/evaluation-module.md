@@ -27,6 +27,9 @@ Status per value: `good` / `warn` / `bad` by these targets (retrieval: hit@k >= 
   agent's own model calls; query translation (rewrite/split) and the follow-up suggestions run on a second model
   instance whose usage the runner counts separately and adds to tokens and cost. Not used by the agent: `modes`,
   `k` and `fusion_weight` (the agent chooses its own searches); they stay in the config for the record.
+  Agent cost per question: query split (up to 1 model call, 6+ word questions) + tool pick (exactly 1; one reply names
+  all tools) + answer (1) = 2 model calls plus the split, tool calls 1 to 4 free (parallel, run in code), and a CRAG
+  retry (0 to 1) when the answer check fails. One tool round only (docs/agent-module.md); the v1 loop took 1 to 4 pick turns.
 
 ## Test set
 
@@ -150,6 +153,20 @@ Logs: `get_logger("agent")` for answers, a new area `eval` if needed (add to `co
   `LLMContextPrecisionWithReference`, `LLMContextRecall`). It cannot be imported with langchain-community 0.4 as
   is (a removed Vertex module); `ragas_metrics._import_ragas` adds a stub. RAGAs does not expose judge reasoning for
   these metrics, so `judge_notes` are null (an error message when a metric failed).
+- Judge modes (`judge_mode` in the run config, recorded in the run's config, default `single`): `single`
+  (`ragas_metrics.single_call_scorer`) scores all four RAGAs metrics with ONE structured-output judge call per question.
+  The judge returns verdicts only (claims supported or not, a useful flag per numbered chunk, found or not per reference
+  sentence, and the question the answer responds to); the numbers are computed in code: faithfulness = share of
+  supported claims, context_recall = share of reference sentences found, context_precision = RAGAs average precision
+  over the useful chunks, answer_relevancy = cosine similarity of the question and the generated question embeddings.
+  `ragas` keeps stock RAGAs (k + 4 judge calls per question: faithfulness 2, relevancy 1, recall 1, precision 1 per
+  chunk). Runs saved before the switch count as `ragas`; Compare warns (`judge_mode_differs`) when the selected runs
+  used different modes, since their scores are not directly comparable.
+- Choosing RAGAs metrics (`ragas_metrics` in the run config, default null = all four; ignored without the `ragas`
+  group): a non-empty subset of faithfulness, answer_relevancy, context_precision, context_recall. Only the chosen
+  metrics are scored, stored per row and summarized (the others are absent, like any unmeasured metric, so Compare shows
+  them as not comparable). `single` still makes ONE call per question but asks only for the verdicts and material the
+  chosen metrics need; stock `ragas` simply makes fewer calls. The run config records the list (null when all four).
 - Models: the profile's LLM step (docs/agent-module.md, "Models, backups and fallback"). Answers use the
   `eval_answer` use (model, backup, effort; default GPT-5 mini, backup Claude Haiku 5.5, low), the RAGAs judge the
   `eval_judge` use (default Gemini 2.5 Flash, backup GPT-5 mini, low); the agent answerer's answer-check retry uses
@@ -277,3 +294,16 @@ Open: ⚠️ context_precision fell because the tool-result contexts are extra, 
 context_precision/recall on chunk contexts only (faithfulness on chunks + tool results) would separate the two. Remaining
 faithfulness misses: q09 and t03 ("not in the docs" sentences have no passage to back them), q11 (owner of a missing order,
 hit@k miss). Answer relevancy is still low (RAGAs penalises "not in the docs" and cited answers, see First results).
+
+## Compare tab
+
+The tab is called "Compare". It has two views: "Compare runs · find the winner (2 to 10 runs)" and "Compare two runs in
+detail (A and B)". The first view lists "Saved runs (N), newest first" for the chosen test set, shows the winner with a
+one-line "Best: <run> · <overall>" (or the closest run when none passes all metrics), and has a hover/focus text with every
+metric of a run on the chart legend and table rows.
+
+**Use this config** (only when a run passes all metrics; disabled otherwise) saves the winner's settings as a NEW profile and
+never overwrites an existing one. It starts from the profile the run used (or the active profile if that is gone), sets the
+retrieval modes, default mode, top-k, fusion weight and, for agent runs, corrective RAG (`crag_drop_weak`, `answer_max_attempts`),
+and lists the settings that change before saving ("Save as new profile" or "Save and activate"). Limit: the run's answer
+model is the evaluation model, so the chat model in the profile is not changed.

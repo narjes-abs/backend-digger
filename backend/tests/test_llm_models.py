@@ -87,19 +87,19 @@ def test_llm_step_shape():
     step = next(s for s in schema(env)["steps"] if s["id"] == "generation")
     assert step["label"] == "LLM" and step["slice"] == "S3"
     assert step["group_selector"]["label"] == "Use for"
-    assert [o["value"] for o in step["group_selector"]["options"]] == ["chat", "crag", "eval_answer", "eval_judge", "assistant"]
+    assert [o["value"] for o in step["group_selector"]["options"]] == ["chat", "crag", "assistant"]  # evaluation models are chosen per run
     by = {s["key"]: s for s in step["settings"]}
-    assert len(by) == 16 and all(s.get("group") for s in step["settings"] if s["key"] != "llm_backup_cooldown_s")
+    assert len(by) == 10 and all(s.get("group") for s in step["settings"] if s["key"] != "llm_backup_cooldown_s")
     cool = by["llm_backup_cooldown_s"]  # ungrouped: applies to every use
     assert "group" not in cool and cool["type"] == "number" and (cool["min"], cool["max"], cool["step"]) == (0, 600, 10)
     assert cool["default"] == 60 and cool["label"] == "Backup cooldown (seconds)"
     assert {"chat_model", "llm_chat_backup", "agent_reasoning_effort"} <= by.keys()
-    for use in ("crag", "eval_answer", "eval_judge", "assistant"):
+    for use in ("crag", "assistant"):
         assert {f"llm_{use}_model", f"llm_{use}_backup", f"llm_{use}_effort"} <= by.keys()
     assert by["chat_model"]["type"] == "select" and by["chat_model"]["group"] == "chat"
     assert by["chat_model"]["options"][0] == {"value": "openai/gpt-5-mini", "label": "GPT-5 mini ($0.25 / $2.00 per 1M)"}
     assert [o["value"] for o in by["llm_crag_effort"]["options"]] == ["", "low", "medium", "high"]
-    assert by["llm_eval_judge_model"]["default"] == env.llm_eval_judge_model == "google/gemini-2.5-flash"
+    assert not any("eval" in k for k in by)  # the evaluation answer and judge are no pipeline settings
     assert by["llm_crag_backup"]["default"] == "openai/gpt-5-mini" and by["chat_model"]["default"] == env.chat_model
     assert "Used only when" in by["llm_chat_backup"]["help"]
     others = [s for st in schema(env)["steps"] if st["id"] != "generation" for s in st["settings"]]
@@ -115,7 +115,7 @@ def test_backup_equal_to_model_is_rejected():
     with pytest.raises(ValueError, match="User chat"):
         store.create("Same2", {"llm_chat_backup": get_settings().chat_model})
     with pytest.raises(ValueError, match="pick one of"):
-        store.create("Bad", {"llm_eval_judge_model": "someone/unknown"})
+        store.create("Bad", {"llm_crag_model": "someone/unknown"})
     p = store.create("Ok", {"llm_crag_model": "openai/gpt-4.1-mini", "llm_crag_backup": "google/gemini-2.5-flash"})
     assert p["values"]["llm_crag_model"] == "openai/gpt-4.1-mini"
 
@@ -233,14 +233,12 @@ def test_agent_falls_back_keeps_tools_and_the_structured_answer(tmp_data_dir, mo
     assert f"model={BACKUP}" in turn and "status=ok" in turn
 
 
-def test_agent_tool_limit_still_applies_after_a_fallback(tmp_data_dir):
-    script = [tool_msg(("search_knowledge_base", {"query": str(i)})) for i in range(3)] + [answer_msg(GOOD)]
-    for i, msg in enumerate(script):
-        msg.tool_calls[0]["id"] = f"c{i}"
-    env, _main, _backup = agent_env(tmp_data_dir, [status_error(503)], script, max_tool_calls=2)
+def test_agent_tool_cap_still_applies_after_a_fallback(tmp_data_dir):
+    pick = tool_msg(*[("search_knowledge_base", {"query": str(i)}) for i in range(3)])
+    env, _main, _backup = agent_env(tmp_data_dir, [status_error(503)], [pick, answer_msg(GOOD)], max_tool_calls=2)
     out = env["agent"].invoke({"messages": [HumanMessage(content="q")]}, {"configurable": {"thread_id": "t"}})
     tool_msgs = [m for m in out["messages"] if m.type == "tool" and m.name == "search_knowledge_base"]
-    assert sum(1 for m in tool_msgs if m.status != "error") == 2 and out.get("structured_response") is not None
+    assert len(tool_msgs) == 2 and out.get("structured_response") is not None
 
 
 def test_done_and_turn_name_the_main_model_without_a_fallback(tmp_data_dir):
@@ -325,7 +323,7 @@ def test_eval_judge_uses_the_eval_judge_model(monkeypatch, tmp_data_dir):
         lambda name, inp: asyncio.sleep(0, 0.5)))
     monkeypatch.setattr(simple_rag, "retrieve_contexts", lambda *a, **k: [])
     s = replace(get_settings(), llm_eval_judge_model="google/gemini-2.5-flash")
-    run_ = runner.run_eval({"groups": ["ragas"]}, stores=Stores(None, None), settings=s, embeddings=object(),
+    run_ = runner.run_eval({"groups": ["ragas"], "judge_mode": "ragas"}, stores=Stores(None, None), settings=s, embeddings=object(),
                            testset=[TestItem(id="q", question="q?", reference="r")])
     assert asked[:2] == ["eval_answer", "eval_judge"] and ("scorer", "eval_judge") in asked
     assert run_["config"]["judge_model"] == "google/gemini-2.5-flash" and run_["config"]["judge_backup"]
@@ -345,7 +343,7 @@ def test_eval_cost_is_priced_by_the_model_that_answered(tmp_data_dir):
     orig = sr.retrieve_contexts
     sr.retrieve_contexts = lambda *a, **k: [sr.Context("c", "s", "l", None, 1.0, "text")]
     try:
-        run_ = runner.run_eval({"groups": ["ragas"]}, stores=Stores(None, None), chat_llm=llm,
+        run_ = runner.run_eval({"groups": ["ragas"], "judge_mode": "ragas"}, stores=Stores(None, None), chat_llm=llm,
                                scorer=lambda name, inp: asyncio.sleep(0, 1.0),
                                testset=[TestItem(id="q", question="q?", reference="r")])
     finally:

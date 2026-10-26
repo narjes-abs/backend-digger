@@ -22,12 +22,15 @@ class ScriptedChatModel(BaseChatModel):
     script: list[Any] = Field(default_factory=list)
     seen: list[list[BaseMessage]] = Field(default_factory=list)
     calls: int = 0
+    bound: list[tuple[list[str], Any]] = Field(default_factory=list)  # (tool names, tool_choice) of every bind
 
     @property
     def _llm_type(self) -> str:
         return "scripted"
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> "ScriptedChatModel":
+        self.bound.append(([getattr(t, "name", None) or getattr(t, "__name__", str(t)) for t in tools],
+                           kwargs.get("tool_choice")))
         return self
 
     def _next(self, messages: list[BaseMessage]) -> AIMessage:

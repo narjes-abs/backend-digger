@@ -54,6 +54,10 @@ export async function* streamRunEvents(runId: string, signal?: AbortSignal): Asy
 export const feedMock = (buggyChance: number) =>
   request<MockResult>('/ingest/mock', { method: 'POST', headers: json, body: JSON.stringify({ buggy_chance: buggyChance }) })
 
+/** Ask the backend to show a generated folder in the file manager (`folder` as the API returned it). Never ingests. */
+export const openMockFolder = (folder: string) =>
+  request<{ opened: boolean }>('/ingest/mock/open', { method: 'POST', headers: json, body: JSON.stringify({ folder: mockFolderName(folder) }) })
+
 /** One generated file as a `File`, ready for the normal upload. `folder` is the full path as the API returned it. */
 export async function getMockFile(folder: string, name: string): Promise<File> {
   let res: Response

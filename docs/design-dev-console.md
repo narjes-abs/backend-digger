@@ -213,6 +213,27 @@ x to remove it; text and chips are always the same thing), syntax errors underli
 - **Test results:** canned per profile (`default`, `hybrid-test`), so switching profile visibly changes hit rate
   and scores. Profile diff compares setting values by key.
 
+## 9. Layout preference: puzzle grid **[owner]**
+
+Forms and detail pages are laid out as a **puzzle grid** (bento): tiles of different sizes, vertical and
+horizontal, that fit together without empty gaps. They do not have to be equal. Rules:
+
+- **One tile per concern** (setup, answerer, each model, metrics, judge method), each with a short title. A
+  summary tile on the right ("who does what", cost, the main action) spans the full height.
+- **Place by a 12 column grid inside a container query** (`container-type: inline-size`, wide layout from about
+  880 px). Below that, tiles stack in reading order: setup, choices, summary last.
+- **Choices that need space become dropdowns with checkboxes** (metrics), not rows of chips. A single choice out of
+  few is a radio row (retrieval mode, judge method). A single choice out of many is a select.
+- **The description follows the selection**: a short text under the control describes the selected option only,
+  and changes when the choice changes. Several selected items are described as an itemised list.
+- **Itemised lists** use one style: dot, bold title, muted text. Calls are listed as what, how many per question,
+  who does it (free code or which LLM).
+- **Attention notes** (settings that do not apply, cost warnings) are a callout with a coloured left bar and no
+  bullet, at the bottom of the summary tile.
+- No colour literals; use the tokens. Check at 1500 px and at the narrow pane width before calling a page done.
+
+**To do:** redesign the other pages to this preference, one at a time (`spec-todo.md`, item 4).
+
 ## 7. Later **[later]**
 
 Real git scraping, real auth/roles, alerts and notifications, scheduling of index runs, export of reports,

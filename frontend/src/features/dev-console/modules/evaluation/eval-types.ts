@@ -24,12 +24,22 @@ export interface TestQuestion {
 
 export interface RunConfig {
   answerer: Answerer
+  /** agent only: false = corrective RAG was off; missing/true = on (older runs) */
+  crag?: boolean | null
   modes: string[]
   k: number
   fusion_weight?: number
   chat_model?: string
+  chat_backup?: string
+  chat_effort?: string
   judge_model?: string
+  judge_backup?: string
+  judge_effort?: string
+  /** how the RAGAs metrics were judged; runs saved before the switch are 'ragas' */
+  judge_mode?: JudgeMode | null
   groups: string[]
+  /** the RAGAs metrics the run scored; null/absent = all four */
+  ragas_metrics?: string[] | null
   /** the pipeline profile the run used, with its values at run time */
   profile?: { id: string; name: string; values: Record<string, number | string | boolean> } | null
 }
@@ -97,10 +107,20 @@ export interface EvalRun {
 export interface NewRunBody {
   label?: string
   answerer: Answerer
+  crag?: boolean
+  answer_model?: string
+  answer_backup?: string
+  answer_effort?: string
+  judge_model?: string
+  judge_backup?: string
+  judge_effort?: string
+  judge_mode?: JudgeMode
   modes: string[]
   k: number
   fusion_weight?: number
   groups: string[]
+  /** only when a proper subset of the four RAGAs metrics is chosen */
+  ragas_metrics?: string[]
   profile_id?: string
 }
 
@@ -110,12 +130,15 @@ export interface CompareResult { a: EvalRun; b: EvalRun; metrics: CompareMetric[
 
 /** POST /eval/compare-many (docs: shapes of the multi-run compare). Scores are 0-1. */
 export interface ManyRun {
-  run_id: string; label: string; started_at: string; answer_model: string | null; judge_model: string | null; answer_format: string
+  run_id: string; label: string; started_at: string; answer_model: string | null; judge_model: string | null; judge_mode?: string | null; answer_format: string
   testset: string | null; questions: number
   metrics: Record<string, number | null>
   overall: number | null
   passes: boolean; bad_metrics: string[]
   cost_per_question: number | null
 }
-export interface ManyWarning { kind: 'judge_differs' | 'testset_differs' | 'format_differs' | 'too_few_questions' | (string & {}); text: string }
+export interface ManyWarning { kind: 'judge_differs' | 'judge_mode_differs' | 'testset_differs' | 'format_differs' | 'too_few_questions' | (string & {}); text: string }
 export interface CompareManyResult { runs: ManyRun[]; shared_metrics: string[]; best_by_metric: Record<string, string>; winner: string | null; warnings: ManyWarning[] }
+
+/** single: one judge call per question (default); ragas: stock RAGAs metrics (4 + 1 per chunk). */
+export type JudgeMode = 'single' | 'ragas'

@@ -130,6 +130,9 @@ def create_app() -> FastAPI:
                 "models": models,
             },
             "models": models,  # the registry: [{id, label, price_in, price_out}]
+            "eval_defaults": {  # what a new evaluation run starts with (the run picks its own models)
+                part: {"model": getattr(s, f"llm_eval_{part}_model"), "backup": getattr(s, f"llm_eval_{part}_backup"),
+                       "effort": getattr(s, f"llm_eval_{part}_effort")} for part in ("answer", "judge")},
         }
 
     @app.post("/retrieval/search", response_model=SearchReport)

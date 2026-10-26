@@ -1,5 +1,6 @@
 """run_eval(): answer every test question with an answerer, score it (retrieval + RAGAs), store the run."""
 
+import dataclasses
 import json
 import threading
 import time
@@ -10,7 +11,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from langchain_core.callbacks import UsageMetadataCallbackHandler
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from core.config import Settings, get_settings
 from core.eval import simple_rag
@@ -22,13 +23,14 @@ from core.eval.ragas_metrics import (
     Scorer,
     ragas_scorer,
     score_rows,
+    single_call_scorer,
 )
 from core.eval.retrieval_metrics import retrieval_metrics
 from core.eval.run_store import EvalRunStore
 from core.eval.testset import TestItem, expected_tools_of, load_testset
 from core.eval.tool_metrics import ROW_METRICS, score_tools, tools_summary
 from core.llm.fallback import use_recorder
-from core.llm.registry import price
+from core.llm.registry import BY_ID, other_than, price
 from core.logs import get_logger
 from core.profiles import ProfileNotFound, resolve_settings
 from core.profiles.schema import overlay
@@ -48,17 +50,66 @@ def answer_format_of(answerer: str) -> str:
 
 class EvalConfig(BaseModel):
     answerer: Literal["simple_rag", "agent", "none"] = "simple_rag"
+    answer_model: str | None = None  # per-run evaluation models; None = the default of the settings
+    answer_backup: str | None = None
+    answer_effort: str | None = None
+    judge_model: str | None = None
+    judge_backup: str | None = None
+    judge_effort: str | None = None
+    judge_mode: Literal["single", "ragas"] = "single"  # single: one judge call per question; ragas: stock RAGAs metrics
+    crag: bool = True  # agent only: False turns corrective RAG off for the run (weak hits kept, no answer-check retry)
     modes: list[str] = Field(default_factory=lambda: ["hybrid"], min_length=1)
     k: int | None = Field(default=None, ge=1, le=50)
     fusion_weight: float | None = Field(default=None, ge=0, le=1)
     profile_id: str | None = None  # pipeline profile to run on (default: the active one)
     groups: list[Literal["retrieval", "ragas", "tools"]] = Field(default_factory=lambda: ["retrieval", "ragas"], min_length=1)
+    # which RAGAs metrics to score (None = all four); ignored unless the ragas group is chosen
+    ragas_metrics: list[Literal["faithfulness", "answer_relevancy", "context_precision", "context_recall"]] | None = None
+
+    @field_validator("ragas_metrics")
+    @classmethod
+    def _ragas_metrics_subset(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        if not v:
+            raise ValueError("choose at least one RAGAs metric")
+        return [m for m in METRICS if m in v]  # deduped, canonical order
+
+    @model_validator(mode="after")
+    def _models_are_known(self) -> "EvalConfig":
+        for part in ("answer", "judge"):
+            model, backup, effort = (getattr(self, f"{part}_{f}") for f in ("model", "backup", "effort"))
+            for m in (model, backup):
+                if m is not None and m not in BY_ID:
+                    raise ValueError(f"unknown {part} model: {m}")
+            if model and model == backup:
+                raise ValueError(f"the {part} backup model must differ from the {part} model")
+            if effort is not None and effort not in ("", "low", "medium", "high"):
+                raise ValueError(f"unknown {part} reasoning effort: {effort}")
+        return self
 
     @model_validator(mode="after")
     def _tools_need_the_agent(self) -> "EvalConfig":
         if "tools" in self.groups and self.answerer != "agent":
             raise ValueError("the tools group needs the agent answerer (only the agent calls tools)")
         return self
+
+
+def _with_run_models(settings: Settings, cfg: "EvalConfig") -> Settings:
+    """`settings` with the models this run chose for answering and judging (the rest keeps its default). A chosen
+    model that equals the default backup gets another backup, so the pair always differs."""
+    changes: dict[str, Any] = {}
+    for part in ("answer", "judge"):
+        model, backup, effort = (getattr(cfg, f"{part}_{f}") for f in ("model", "backup", "effort"))
+        if model is not None:
+            changes[f"llm_eval_{part}_model"] = model
+            if backup is None and model == getattr(settings, f"llm_eval_{part}_backup"):
+                backup = other_than(model)
+        if backup is not None:
+            changes[f"llm_eval_{part}_backup"] = backup
+        if effort is not None:
+            changes[f"llm_eval_{part}_effort"] = effort
+    return dataclasses.replace(settings, **changes) if changes else settings
 
 
 def _profile_record(profile_id: str | None, settings: Settings | None) -> dict[str, Any]:
@@ -113,7 +164,8 @@ def _mean(vals: list[float | None]) -> float | None:
 
 
 def summarize(rows: list[dict[str, Any]], groups: list[str], cost: float, tokens: dict[str, int],
-              tool_results: list[tuple[dict[str, Any] | None, int]] | None = None) -> dict[str, Any]:
+              tool_results: list[tuple[dict[str, Any] | None, int]] | None = None,
+              ragas_names: tuple[str, ...] = METRICS) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     status: dict[str, str] = {}
     for g in ("retrieval", "ragas", "tools"):
@@ -121,7 +173,7 @@ def summarize(rows: list[dict[str, Any]], groups: list[str], cost: float, tokens
             continue
         summary[g] = {}
         tool_sum = tools_summary(tool_results or []) if g == "tools" else {}
-        for name in GROUPS[g]:
+        for name in (ragas_names if g == "ragas" else GROUPS[g]):
             val = tool_sum.get(name) if g == "tools" else _mean([(r["metrics"] or {}).get(name) for r in rows])
             summary[g][name] = val
             if (st := status_for(name, val)):
@@ -280,8 +332,12 @@ def run_eval(
         raise ValueError("the test set is empty; add questions first")
     k = cfg.k or settings.retrieval_k
     use_ragas = "ragas" in cfg.groups
+    ragas_names = tuple(cfg.ragas_metrics) if (use_ragas and cfg.ragas_metrics) else METRICS
     generate = cfg.answerer == "simple_rag" and use_ragas  # an answer is only needed for the RAGAs answer metrics
     use_agent = cfg.answerer == "agent"
+    settings = _with_run_models(settings, cfg)
+    if use_agent and not cfg.crag:
+        settings = dataclasses.replace(settings, crag_drop_weak=False, answer_max_attempts=1)
     log = get_logger("eval")
 
     judge_handler = UsageMetadataCallbackHandler()
@@ -290,6 +346,8 @@ def run_eval(
         agent_env = _default_agent_env(settings, translate_handler)
     if use_agent:
         agent_env = {**agent_env, "profile_id": profile["id"]}  # the agent's tools search with this profile
+        if not cfg.crag:
+            agent_env["settings"] = settings  # the turn then runs without corrective RAG
     answer_model, judge_model = settings.llm_eval_answer_model, settings.llm_eval_judge_model
     if generate and chat_llm is None:
         chat_llm = simple_rag.make_use_model("eval_answer", settings)
@@ -297,16 +355,22 @@ def run_eval(
         from core.ingest.embedder import make_embeddings
 
         judge_llm = judge_llm or simple_rag.make_use_model("eval_judge", settings, callbacks=[judge_handler])
-        scorer = ragas_scorer(judge_llm, embeddings or make_embeddings(settings))
+        emb = embeddings or make_embeddings(settings)
+        scorer = (single_call_scorer(judge_llm, emb, ragas_names) if cfg.judge_mode == "single"
+                  else ragas_scorer(judge_llm, emb))
 
     run: dict[str, Any] = {
         "run_id": run_id or new_run_id(), "label": label, "started_at": _now(), "finished_at": None, "status": "running",
-        "config": {"answerer": cfg.answerer, "modes": cfg.modes, "k": k,
+        "config": {"answerer": cfg.answerer, "crag": cfg.crag if use_agent else None, "modes": cfg.modes, "k": k,
                    "fusion_weight": cfg.fusion_weight if cfg.fusion_weight is not None else settings.fusion_weight,
                    "chat_model": answer_model if (generate or use_agent) else None,
                    "chat_backup": settings.llm_eval_answer_backup if (generate or use_agent) else None,
+                   "chat_effort": settings.llm_eval_answer_effort if (generate or use_agent) else None,
+                   "judge_effort": settings.llm_eval_judge_effort if use_ragas else None,
                    "judge_model": judge_model if use_ragas else None,
+                   "judge_mode": cfg.judge_mode if use_ragas else None,
                    "judge_backup": settings.llm_eval_judge_backup if use_ragas else None, "groups": cfg.groups,
+                   "ragas_metrics": list(ragas_names) if (use_ragas and ragas_names != METRICS) else None,
                    "profile": profile, "answer_format": answer_format_of(cfg.answerer),
                    "testset": id_of_testset((i.id, i.question) for i in items)},
         "done": 0, "total": 0, "answer_format": answer_format_of(cfg.answerer),
@@ -395,20 +459,20 @@ def run_eval(
         inputs = [RagasInput(items[i].question, r["answer"], r["_ctx"], items[i].reference or None, r.get("tool_facts", [])) for i, r in todo]
         scores: list[RowScores] = []
         if inputs:
-            scores = score_rows(inputs, scorer, METRICS, on_row=lambda _i: (check_cap(), tick()))
+            scores = score_rows(inputs, scorer, ragas_names, on_row=lambda _i: (check_cap(), tick()))
         for (_i, r), sc in zip(todo, scores, strict=True):
             r["metrics"].update(sc.metrics)
             r["judge_notes"] = sc.notes
         for _ in range(n - len(todo)):
             tick()  # rows that could not be scored still count as done
         for r in rows:
-            for name in METRICS:
+            for name in ragas_names:
                 r["metrics"].setdefault(name, None)
     for r in rows:
         r.pop("_ctx", None)
         r.pop("_facts", None)
         r["metrics"] = {m: r["metrics"].get(m) for m in [*(GROUPS["retrieval"] if "retrieval" in cfg.groups else ()),
-                                                          *(METRICS if use_ragas else ()),
+                                                          *(ragas_names if use_ragas else ()),
                                                           *(ROW_METRICS if "tools" in cfg.groups else ())]}
     tool_results = [(r.pop("_tool_score", None), len((r.get("tools") or {}).get("called", [])))
                     for r in rows if not r["error"]]
@@ -417,7 +481,7 @@ def run_eval(
     ti, to = _usage_totals(translate_handler)
     tokens = {"input": state["tokens_in"] + ti + ji, "output": state["tokens_out"] + to + jo}
     run["rows"] = rows
-    run["summary"] = summarize(rows, cfg.groups, spent(), tokens, tool_results)
+    run["summary"] = summarize(rows, cfg.groups, spent(), tokens, tool_results, ragas_names)
     run["finished_at"] = _now()
     run["done"], run["total"] = state["done"], steps
     failed_all = all(r["error"] for r in rows)

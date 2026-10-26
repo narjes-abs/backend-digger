@@ -75,7 +75,7 @@ Logs: `agent.log`, `guards.log`, `api.log`. Tests use fake chat models (no API c
   Validation errors (other 4xx), parse errors and bad content never fall back. One backup try per model call; the
   next call tries the main model again. The agent uses `ProviderFallbackMiddleware` (LangChain's
   `ModelFallbackMiddleware` narrowed to provider errors; the request is re-sent with the backup, so tools and the
-  `AgentAnswer` schema stay bound; `RealToolLimit` and `DropWeakResults` still apply). Direct calls use
+  `AgentAnswer` schema stay bound; `OneToolRound` and `DropWeakResults` still apply). Direct calls use
   `FallbackChatModel` (structured output through tool calling on every model).
 - **Reaching the backup in time**: with a backup, the main model gets no client retries (the OpenAI SDK would retry
   timeouts, 408, 429 with Retry-After and 5xx first) and, for chat / CRAG / assistant, a stall timeout of
@@ -111,7 +111,21 @@ Logs: `agent.log`, `guards.log`, `api.log`. Tests use fake chat models (no API c
 - Runtimes (agent + models) are cached per chat + CRAG model, backup and effort and tool-call limit, so a profile
   change takes effect on the next question; the assistant rebuilds when the active profile's `assistant` use changes.
 
-- Tool budget: `ToolCallLimitMiddleware` (setting `AGENT_MAX_TOOL_CALLS`, default 4; further calls are blocked with a message). If the step limit is still hit, `chat()` streams a tools-free answer from the collected results (or a plain list). The `chat` use's reasoning effort (`AGENT_REASONING_EFFORT`, default low) keeps answers fast.
+- **One tool round (pick, parallel tools, answer).** The chat and eval agent does not loop (`OneToolRound` in `agent.py`).
+  Model call 1, the pick: the model sees the search tools plus the `AgentAnswer` tool and replies once, naming 1 to N
+  tool calls (parallel tool calls), or answers directly with no search (greeting, off-domain, no-tool question).
+  The calls run concurrently in one `ToolNode` step (`DropWeakResults` still grades each result). Model call 2, the
+  answer: the model is offered only `AgentAnswer`, forced, and writes the answer from all results together. A turn
+  is therefore: optional query split + 1 pick + 1 answer = 2 model calls on the agent path, tools free. Setting
+  `AGENT_MAX_TOOL_CALLS` (default 4) is the most tool calls the model may request in the pick; extra calls are
+  dropped from the reply (logged as `tool_calls_capped`) so the message history stays valid. A reply that mixes
+  searches with the answer keeps only the answer; a stray search call in the answer step is dropped, and if no
+  answer comes out, `chat()` streams a tools-free answer from the collected results (or a plain list). The same
+  fallback covers a hit step limit.
+  Why: fewer model calls (cost and latency) and no over-calling loops (agent v1 over-called). Trade-off: the model
+  cannot ask for a second lookup after seeing results, so accuracy may drop for questions that need one; only the
+  answer check's CRAG retry (a re-run of the whole pick and answer) searches again. The dev assistant keeps its own
+  tool loop and limit. Whether accuracy holds is measured by an eval comparison (agent v1 against this), not yet run. The `chat` use's reasoning effort (`AGENT_REASONING_EFFORT`, default low) keeps answers fast.
 
 ## Structured answer and answer check
 
@@ -132,9 +146,8 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
   trailing period of each gap is dropped when joining),
   "Found in: Swagger / Postman, Docs". No file names anywhere.
 - **The schema call is not a tool call.** It is left out of `tool_call` / `calling_tool` events, the turn's tool list
-  (logs, eval tool metrics). The tool-call limit does not count it either (`RealToolLimit` in `agent.py`, a subclass
-  of `ToolCallLimitMiddleware` using its private `_matches_tool_filter` hook, pinned by a test): at most
-  `AGENT_MAX_TOOL_CALLS` real tool calls, and the answer is never blocked.
+  (logs, eval tool metrics). The cap on requested calls does not count it either (`OneToolRound` caps only the real
+  tools, and the answer step offers nothing else), so the answer is never blocked.
 - **Check reasons by phase** (`core/agent/check.py`, pure). Generation: `unknown_api` (a non-missing item names no
   found API; accepted proposals do not count), `file_name` (file name or local path in any text field),
   `items_on_unrelated`, `no_choices` (clarify with < 2 choices). Retrieval: `weak_results` (search / how_to /

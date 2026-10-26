@@ -1,6 +1,7 @@
 """run_ingest: files -> loaded -> chunked -> embedded -> stored, yielding IngestEvents as it goes.
 
-Files run one after another; parallelism lives inside embedding. One bad file never stops the rest.
+Files run one after another by default (INGEST_FILE_WORKERS=1) or several at once; embedding also batches in parallel,
+with one shared cap (EMBED_MAX_WORKERS) on embedding calls in flight across all files. One bad file never stops the rest.
 Old chunks of a changed file are deleted (vectors and keywords) right before the new ones are written.
 
 Per file: load -> chunk (junk chunks dropped) -> metadata -> injection scan (flagged chunks are not indexed) ->
@@ -11,6 +12,7 @@ embed -> write vectors + keywords. Every failure and every flagged chunk is kept
 
 import hashlib
 import queue
+import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -72,6 +74,31 @@ class _Failure(Exception):
         self.stage, self.code, self.message = stage, code, message
 
 
+def _run_parallel(files, process, workers: int) -> Iterator[IngestEvent]:
+    """Run process(path, root) for several files at once; events reach the caller as they arrive (in order per file)."""
+    events: queue.Queue = queue.Queue()
+
+    def work(item) -> None:
+        for event in process(*item):
+            events.put(event)
+
+    pool = ThreadPoolExecutor(max_workers=workers)
+    futures = [pool.submit(work, item) for item in files]
+    try:
+        while True:
+            try:
+                yield events.get(timeout=0.05)
+            except queue.Empty:
+                if all(f.done() for f in futures):
+                    break
+        while not events.empty():
+            yield events.get()
+        for f in futures:
+            f.result()  # an unexpected crash in a worker stops the run, as it does one file at a time
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
 def run_ingest(
     paths,
     root: str | Path | None = None,
@@ -117,7 +144,11 @@ def run_ingest(
 
     total_chunks = 0
     failed = 0
-    for path, file_root in files:
+    stats_lock = threading.Lock()
+    limiter = threading.BoundedSemaphore(max(1, settings.embed_max_workers))  # embedding calls in flight, all files
+
+    def process(path: Path, file_root: Path | None) -> Iterator[IngestEvent]:
+        nonlocal total_chunks, failed
         source = source_name(path, file_root)
         doc_id = make_doc_id(source)
         file_start = time.perf_counter()
@@ -144,7 +175,7 @@ def run_ingest(
                     yield progress(source, stage, "done", message="unchanged")
                 log_event(log, "INFO", "file unchanged", run_id=run_id, file=source,
                           ms=round((time.perf_counter() - file_start) * 1000))
-                continue
+                return
             for stage in STAGES[1:]:
                 yield progress(source, stage, "waiting")
 
@@ -205,7 +236,7 @@ def run_ingest(
             with ThreadPoolExecutor(max_workers=1) as runner:
                 future = runner.submit(
                     embed_in_batches, embeddings, [c.page_content for c in chunks],
-                    settings.embed_batch_size, settings.embed_max_workers, on_batch,
+                    settings.embed_batch_size, settings.embed_max_workers, on_batch, limiter=limiter,
                 )
                 while True:
                     try:
@@ -251,11 +282,13 @@ def run_ingest(
                 log_event(log, "WARN", "could not save raw copy", run_id=run_id, file=source, error=str(exc))
             yield progress(source, "saving", "done")
             finish("saving")
-            total_chunks += total
+            with stats_lock:
+                total_chunks += total
             log_event(log, "INFO", "file done", run_id=run_id, file=source, chunks=total,
                       ms=round((time.perf_counter() - file_start) * 1000))
         except _Failure as fail:
-            failed += 1
+            with stats_lock:
+                failed += 1
             failed_rel = None
             try:
                 failed_rel = relative_to_data(save_failed(
@@ -282,6 +315,13 @@ def run_ingest(
                 log_event(log, "ERROR", "could not save error record", run_id=run_id, file=source, error=str(exc))
             yield progress(source, fail.stage, "failed", message=fail.message)
             yield IngestEvent(type="ingest_error", data=IngestError(file=source, code=fail.code, message=fail.message))
+
+    workers = max(1, settings.ingest_file_workers)
+    if workers == 1 or len(files) < 2:
+        for path, file_root in files:
+            yield from process(path, file_root)
+    else:
+        yield from _run_parallel(files, process, workers)
 
     record_store.update(
         "ingest_runs", run_id,

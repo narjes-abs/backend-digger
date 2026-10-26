@@ -8,6 +8,8 @@ import { useAsync } from '../../hooks'
 import { AddData } from './AddData'
 import { FeedsCard } from './FeedsCard'
 import { FailedFilesCard } from './FailedFiles'
+import { IngestOrb, RunViewToggle } from './IngestOrb'
+import type { RunView } from './IngestOrb'
 import { RunPanel } from './RunPanel'
 import { sourceLog } from './logrefs'
 import './ingest.css'
@@ -24,6 +26,7 @@ export function MockIngest() {
   const [sourcesOverride, setSourcesOverride] = useState<SourceItem[]>()
   const [run, setRun] = useState<IngestRunRecord | null>(null)
   const [running, setRunning] = useState(false)
+  const [runView, setRunView] = useState<RunView>('animation')
   const [error, setError] = useState<string>()
   const [rowBusy, setRowBusy] = useState<string>()
   const [toRemove, setToRemove] = useState<SourceItem>()
@@ -154,8 +157,8 @@ export function MockIngest() {
 
       <section className="dc-section" data-assist-id="ingest-run" aria-labelledby="ingest-h-run">
         <div className="dc-card">
-          <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-run">Run progress</h2></div>
-          <RunPanel run={run} busy={running} onRetry={retry} />
+          <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-run">Run progress</h2><RunViewToggle view={runView} onChange={setRunView} /></div>
+          {runView === 'animation' ? <IngestOrb run={run} running={running} /> : <RunPanel run={run} busy={running} onRetry={retry} />}
         </div>
       </section>
 

@@ -16,6 +16,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import BaseModel, Field, create_model
+
 METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
 Scorer = Callable[[str, "RagasInput"], Awaitable[float | tuple[float, str | None]]]
 
@@ -102,6 +104,150 @@ async def _faithfulness_with_note(metric: Any, sample: Any) -> tuple[float, str 
     score = float(metric._compute_score(verdicts))
     bad = [v.statement for v in verdicts.statements if not v.verdict]
     return score, ("unsupported: " + " | ".join(b[:200] for b in bad)) if bad else None
+
+
+class _Claim(BaseModel):
+    statement: str
+    supported: bool
+
+
+class _ChunkVerdict(BaseModel):
+    index: int
+    useful: bool
+
+
+class _RefSentence(BaseModel):
+    sentence: str
+    found: bool
+
+
+class JudgeVerdicts(BaseModel):
+    """What the single judge call returns: verdicts only, every number is computed in code."""
+
+    claims: list[_Claim] = Field(default_factory=list)
+    chunks: list[_ChunkVerdict] = Field(default_factory=list)
+    reference_sentences: list[_RefSentence] = Field(default_factory=list)
+    generated_question: str = ""
+
+
+_JUDGE_HEAD = """You are a strict evaluation judge for a retrieval-augmented answering system. Judge only from the \
+material below and return the requested verdicts, never scores.
+
+QUESTION:
+{question}
+"""
+
+# metric -> (JudgeVerdicts field, material it needs, instruction line)
+_PARTS: dict[str, tuple[str, tuple[str, ...], str]] = {
+    "faithfulness": ("claims", ("answer", "chunks", "facts"),
+                     "- claims: split the ANSWER into atomic claims. supported is true only if the retrieved chunks or "
+                     "tool facts support the claim."),
+    "context_precision": ("chunks", ("chunks", "reference"),
+                          "- chunks: one entry per numbered chunk (index as numbered). useful is true if the chunk "
+                          "helps to arrive at the REFERENCE ANSWER."),
+    "context_recall": ("reference_sentences", ("chunks", "reference"),
+                       "- reference_sentences: split the REFERENCE ANSWER into sentences. found is true if the sentence "
+                       "can be attributed to the retrieved chunks alone (not the tool facts)."),
+    "answer_relevancy": ("generated_question", ("answer",),
+                         "- generated_question: the question the ANSWER would respond to, written from the ANSWER alone "
+                         "without looking at the QUESTION."),
+}
+_SECTIONS = {
+    "answer": "ANSWER:\n{answer}",
+    "chunks": "RETRIEVED CHUNKS (numbered):\n{chunks}",
+    "facts": "TOOL FACTS (results the answerer saw; they count as context for the claims verdicts only):\n{facts}",
+    "reference": "REFERENCE ANSWER:\n{reference}",
+}
+
+
+def _judge_prompt(inp: RagasInput, names: tuple[str, ...] = METRICS) -> str:
+    """The judge prompt for the requested metrics only: just the material and the verdict lists they need."""
+    chunks = "\n".join(f"[{i}] {c}" for i, c in enumerate(inp.contexts)) or "(none)"
+    facts = "\n".join(f"- {f}" for f in inp.tool_facts) or "(none)"
+    wanted = [n for n in METRICS if n in names]
+    needs = [k for k in _SECTIONS if any(k in _PARTS[n][1] for n in wanted)]
+    parts = [_JUDGE_HEAD.format(question=inp.question)]
+    parts += [_SECTIONS[k].format(answer=inp.answer or "(none)", chunks=chunks, facts=facts,
+                                  reference=inp.reference or "(none)") for k in needs]
+    lines = [_PARTS[n][2] for n in wanted]
+    return "\n\n".join(parts) + "\n\nReturn:\n" + "\n".join(lines) + \
+        '\nUse empty lists for a section whose input is empty or "(none)".'
+
+
+def _verdict_schema(names: tuple[str, ...]) -> type[BaseModel]:
+    """JudgeVerdicts, cut down to the fields the requested metrics need (all four: JudgeVerdicts itself)."""
+    keep = {_PARTS[n][0] for n in METRICS if n in names}
+    if keep == {p[0] for p in _PARTS.values()}:
+        return JudgeVerdicts
+    fields: dict[str, Any] = {}
+    for f, info in JudgeVerdicts.model_fields.items():
+        if f in keep:
+            fields[f] = (info.annotation, Field(default_factory=list) if info.default_factory else info.default)
+    return create_model("JudgeVerdictsSubset", **fields)
+
+
+def average_precision(useful: list[bool]) -> float:
+    """RAGAs context precision: sum of precision@i over the useful positions, divided by the number of useful chunks."""
+    verdicts = [1 if u else 0 for u in useful]
+    total = sum(verdicts)
+    if not total:
+        return 0.0
+    return sum(sum(verdicts[: i + 1]) / (i + 1) * v for i, v in enumerate(verdicts)) / total
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    na, nb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(x * x for x in b))
+    return sum(x * y for x, y in zip(a, b, strict=False)) / (na * nb) if na and nb else float("nan")
+
+
+def single_call_scorer(llm: Any, embeddings: Any, names: tuple[str, ...] = METRICS) -> Scorer:
+    """Scorer that judges the requested metrics (default all four) with ONE structured-output call per question (the
+    call is shared by the concurrent metric lookups of a row) that asks only for what those metrics need. The judge
+    returns verdicts; the scores are computed here."""
+    schema = _verdict_schema(names)
+    judge = llm.with_structured_output(schema)
+    calls: dict[int, tuple[RagasInput, asyncio.Future]] = {}
+
+    async def verdicts_for(inp: RagasInput) -> JudgeVerdicts:
+        hit = calls.get(id(inp))
+        if hit is None:  # no await between the check and the set, so one call per input
+            fut = asyncio.get_running_loop().create_future()
+            calls[id(inp)] = (inp, fut)
+            try:
+                got = await judge.ainvoke(_judge_prompt(inp, names))
+                fut.set_result(got if isinstance(got, JudgeVerdicts)
+                               else JudgeVerdicts.model_validate(got.model_dump() if isinstance(got, BaseModel) else got))
+            except Exception as exc:  # noqa: BLE001  every waiting metric sees the same failure
+                fut.set_exception(exc)
+                fut.exception()  # mark retrieved so an unawaited future does not warn
+        else:
+            fut = hit[1]
+        return await fut
+
+    async def score(name: str, inp: RagasInput) -> float | tuple[float, str | None]:
+        v = await verdicts_for(inp)
+        if name == "faithfulness":
+            if not v.claims:
+                return float("nan"), None
+            bad = [c.statement for c in v.claims if not c.supported]
+            return (len(v.claims) - len(bad)) / len(v.claims), (
+                "unsupported: " + " | ".join(b[:200] for b in bad)) if bad else None
+        if name == "context_recall":
+            if not v.reference_sentences:
+                return float("nan")
+            return sum(s.found for s in v.reference_sentences) / len(v.reference_sentences)
+        if name == "context_precision":
+            useful = {c.index for c in v.chunks if c.useful}
+            return average_precision([i in useful for i in range(len(inp.contexts))])
+        if name == "answer_relevancy":
+            if not v.generated_question.strip():
+                return float("nan")
+            a, b = await asyncio.gather(embeddings.aembed_query(inp.question),
+                                        embeddings.aembed_query(v.generated_question))
+            return _cosine(list(a), list(b))
+        raise KeyError(name)
+
+    return score
 
 
 def _build_metrics(m: Any, r_llm: Any, r_emb: Any) -> dict[str, Any]:

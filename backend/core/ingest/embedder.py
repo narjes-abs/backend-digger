@@ -1,5 +1,6 @@
 """Embeddings on OpenRouter (OpenAI-compatible) plus ordered, retried, thread-pooled batching."""
 
+import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -39,11 +40,16 @@ def _http_client(settings: Settings) -> httpx.Client | None:
     return httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=settings.request_timeout)
 
 
-def _embed_with_retry(embeddings: Embeddings, batch: list[str], tries: int, backoff: float) -> list[list[float]]:
+def _embed_with_retry(
+    embeddings: Embeddings, batch: list[str], tries: int, backoff: float, limiter: threading.Semaphore | None = None,
+) -> list[list[float]]:
     last: Exception | None = None
     for attempt in range(tries):
         try:
-            return embeddings.embed_documents(batch)
+            if limiter is None:
+                return embeddings.embed_documents(batch)
+            with limiter:  # shared cap on calls in flight when several files embed at once
+                return embeddings.embed_documents(batch)
         except Exception as exc:  # noqa: BLE001  transient network / rate-limit errors
             last = exc
             if attempt < tries - 1:
@@ -59,6 +65,7 @@ def embed_in_batches(
     on_batch: Callable[[int, int], None] | None = None,
     tries: int = 3,
     backoff: float = 0.5,
+    limiter: threading.Semaphore | None = None,
 ) -> list[list[float]]:
     """Embed texts in parallel batches; result order equals input order. `on_batch(done, total)` counts texts."""
     texts = list(texts)
@@ -70,7 +77,7 @@ def embed_in_batches(
     results: dict[int, list[list[float]]] = {}
     done = 0
     with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-        futures = {pool.submit(_embed_with_retry, embeddings, b, tries, backoff): (i, len(b)) for i, b in batches}
+        futures = {pool.submit(_embed_with_retry, embeddings, b, tries, backoff, limiter): (i, len(b)) for i, b in batches}
         try:
             for fut in as_completed(futures):
                 start, count = futures[fut]

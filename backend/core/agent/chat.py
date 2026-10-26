@@ -499,6 +499,11 @@ def _run(turn: _Turn, message: str, focus_id: str | None, agent: Any, llm: Any, 
         log_event(get_logger("agent"), "WARN", "step limit reached, answering from collected results", session=turn.session_id)
         turn.structured = None
         _fallback_answer(turn, question, llm)
+    else:
+        if turn.structured is None and not "".join(turn.answer).strip() and turn.tool_results:
+            log_event(get_logger("agent"), "WARN", "no answer after the tool round, answering from collected results",
+                      session=turn.session_id)
+            _fallback_answer(turn, question, llm)
 
     yield from _check_and_retry(turn, standalone, crag_llm, keyword, settings, search)
     yield from _carry_results(turn)

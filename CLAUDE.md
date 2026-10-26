@@ -8,19 +8,14 @@ Rebuilding is costly, so do NOT update the model or diagrams on your own. Instea
 1. **While documenting:** whenever you add or change something in the docs that affects structure (a new feature,
    component, flow, rule, data store, or a change of slice), append one line to `docs/diagrams/model/PENDING.md`
    in the format given there. Do this in the same turn as the doc change.
-2. **When the owner asks to update the diagrams:**
-   - run `uv run --with pyyaml python scripts/diagram_sync.py status` (docs changed since the last sync, plus open
-     PENDING entries); use `diff` to read the actual changes, so items you forgot to log are still caught;
-   - update `system.yaml`, run `uv run --with pyyaml python scripts/model_tree.py` (must pass), then
-     `./scripts/build_views.sh`;
-   - look at the rebuilt views, then run `scripts/diagram_sync.py mark`.
-3. Tell the owner in one line how many items are pending whenever a doc change adds one.
+2. Tell the owner in one line how many items are pending whenever a doc change adds one.
 
 ## How work is run
 
 - **Subagents by default.** Run implementation with subagents (`superpowers:subagent-driven-development`): one fresh
   agent per independent task, several at once when tasks do not depend on each other. Work inline only for small,
-  quick things or when the owner asks.
+  quick things or when the owner asks. Give implementation subagents `model: sonnet` unless the task needs deep
+  reasoning.
 - **Present before implementing.** Before building anything, show the owner a short note and wait for a yes:
   1. what you will use to do it (skills, tools, libraries, agents, models);
   2. how long it takes (wall-clock minutes) and roughly what it costs (agents, tokens);

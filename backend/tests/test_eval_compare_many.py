@@ -14,12 +14,15 @@ def rows(n: int, prefix: str = "q") -> list[dict]:
 
 
 def run(rid: str, *, retrieval=None, ragas=None, tools=None, judge="google/gemini-2.5-flash", fmt="structured-v1",
-        n=6, prefix="q", cost=0.06, status="done", testset=None, answer="openai/gpt-5-mini") -> dict:
+        n=6, prefix="q", cost=0.06, status="done", testset=None, answer="openai/gpt-5-mini",
+        mode=None) -> dict:
     summary: dict = {"cost_usd": cost}
     for g, v in (("retrieval", retrieval), ("ragas", ragas), ("tools", tools)):
         if v is not None:
             summary[g] = v
     cfg = {"chat_model": answer, "judge_model": judge, "answer_format": fmt}
+    if mode:
+        cfg["judge_mode"] = mode
     if testset:
         cfg["testset"] = testset
     return {"run_id": rid, "label": rid.upper(), "started_at": "2026-10-25T10:00:00Z", "status": status,
@@ -173,3 +176,25 @@ def test_no_shared_metrics_does_not_pass_and_missing_testsets_are_ignored():
     runs = [{"judge_model": None, "testset": None, "answer_format": "f", "questions": 9},
             {"judge_model": None, "testset": "ts-1", "answer_format": "f", "questions": 9}]
     assert "testset_differs" not in [w["kind"] for w in _many_warnings(runs)]
+
+
+def test_judge_mode_difference_warns_and_old_runs_count_as_ragas():
+    a = run("a", retrieval=R_GOOD, mode="single")
+    b = run("b", retrieval=R_GOOD)  # recorded before judge_mode existed
+    out = compare_many([a, b])
+    assert [r["judge_mode"] for r in out["runs"]] == ["single", "ragas"]
+    assert "judge_mode_differs" in [w["kind"] for w in out["warnings"]]
+    same = compare_many([a, run("c", retrieval=R_GOOD, mode="single")])
+    assert "judge_mode_differs" not in [w["kind"] for w in same["warnings"]]
+
+
+def test_runs_with_different_ragas_subsets_compare_on_shared_metrics():
+    from core.eval.compare import compare
+
+    a = run("a", ragas={"faithfulness": 0.9, "context_recall": 0.8})
+    b = run("b", ragas={"context_recall": 0.6})  # faithfulness not chosen: key absent
+    out = compare_many([a, b])
+    assert out["shared_metrics"] == ["context_recall"]
+    names = {m["name"]: m for m in compare(a, b)["metrics"]}
+    assert names["faithfulness"]["b"] is None and names["faithfulness"]["delta"] is None
+    assert names["context_recall"]["delta"] is not None

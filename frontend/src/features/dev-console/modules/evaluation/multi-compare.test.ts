@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { metricLabel } from './eval-logic'
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
-import { canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams } from './multi-compare'
+import { canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText } from './multi-compare'
 
 const run = (id: string, at: string, over: Partial<EvalRun> = {}): EvalRun => ({
   run_id: id, label: id, started_at: at, status: 'done', testset: 'ts1', config: { answerer: 'simple_rag', modes: [], k: 8, groups: [] }, ...over,
@@ -66,4 +66,11 @@ describe('pair link', () => {
     expect(pairParams(['old', 'new'], rs)).toEqual({ a: 'old', b: 'new' })
   })
   it('only exactly two ids', () => { expect(pairParams(['old'], rs)).toBeNull(); expect(pairParams(['old', 'new', 'x'], rs)).toBeNull() })
+})
+
+describe('best line and run hover text', () => {
+  const rs = [many('a', 0.7), many('b', 0.9)]
+  it('names the winner with its overall', () => { expect(bestLine(res(rs, 'b'))).toBe('Best: b · 90%') })
+  it('names the closest run when none passes', () => { expect(bestLine(res(rs, null))).toBe('No run passes all metrics. Closest: b · 90%') })
+  it('lists every shared metric of a run', () => { expect(runMetricsText(rs[0], ['faithfulness', 'recall'])).toBe(`a (m): Overall 70%, ${metricLabel('faithfulness')} 70%, ${metricLabel('recall')} 70%`) })
 })

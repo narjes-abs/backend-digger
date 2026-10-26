@@ -11,7 +11,7 @@ import { formatDateTime, formatAgo } from '../../../../api/dev-logic'
 import { AsyncView, Briefing, ModulePage, RawLogLink } from '../../components'
 import { useLiveAnalytics } from '../../analytics-source'
 import { modulePath } from '../../registry'
-import { Fold, Highlights, Tile } from './parts'
+import { Fold, Highlights, PagedTable, Tile } from './parts'
 import { Answers } from './Answers'
 import { mockAnswersReport } from '../../../../api/answers-mock'
 import { useAsync } from '../../hooks'
@@ -87,30 +87,11 @@ function Usage({ u, range }: { u: UsageSlice; range: string }) {
       </Grid>
       <Card title="Details" log={logUsage}>
         <Fold title={`By period (${u.points.length})`}>
-          <div className="dc-table-wrap">
-            <table className="dc-table">
-              <caption className="dc-faint" style={{ textAlign: 'left', padding: '0 12px 8px' }}>{best ? `Busiest: ${best.label} with ${best.questions} questions.` : 'No data.'}</caption>
-              <thead><tr><th scope="col">Period</th><th scope="col" className="reports-num">Questions</th><th scope="col" className="reports-num">Tokens in</th><th scope="col" className="reports-num">Tokens out</th><th scope="col" className="reports-num">Cost</th></tr></thead>
-              <tbody>
-                {u.points.map((p) => (
-                  <tr key={p.t}><td>{p.label}</td><td className="reports-num">{p.questions}</td><td className="reports-num">{p.tokens_in.toLocaleString('en-US')}</td><td className="reports-num">{p.tokens_out.toLocaleString('en-US')}</td><td className="reports-num">{formatMoney(p.cost, 3)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PagedTable label="Usage by period" rows={u.points} resetKey={range} caption={<caption className="dc-faint" style={{ textAlign: 'left', padding: '0 12px 8px' }}>{best ? `Busiest: ${best.label} with ${best.questions} questions.` : 'No data.'}</caption>} head={<tr><th scope="col">Period</th><th scope="col" className="reports-num">Questions</th><th scope="col" className="reports-num">Tokens in</th><th scope="col" className="reports-num">Tokens out</th><th scope="col" className="reports-num">Cost</th></tr>} row={(p) => <tr key={p.t}><td>{p.label}</td><td className="reports-num">{p.questions}</td><td className="reports-num">{p.tokens_in.toLocaleString('en-US')}</td><td className="reports-num">{p.tokens_out.toLocaleString('en-US')}</td><td className="reports-num">{formatMoney(p.cost, 3)}</td></tr>} />
         </Fold>
         {u.tools && u.tools.length > 0 && (
           <Fold title={`By tool (${u.tools.length})`}>
-            <div className="dc-table-wrap">
-              <table className="dc-table">
-                <thead><tr><th scope="col">Tool</th><th scope="col" className="reports-num">Calls</th><th scope="col" className="reports-num">Failed</th><th scope="col" className="reports-num">Average time</th><th scope="col">Log</th></tr></thead>
-                <tbody>
-                  {u.tools.map((t) => (
-                    <tr key={t.tool}><td>{t.tool}</td><td className="reports-num">{t.count}</td><td className="reports-num">{t.failed}</td><td className="reports-num">{formatMs(t.avg_ms)}</td><td><RawLogLink log={{ area: 'agent', line: t.last_line }}>Open line {t.last_line}</RawLogLink></td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <PagedTable label="Usage by tool" rows={u.tools} resetKey={range} head={<tr><th scope="col">Tool</th><th scope="col" className="reports-num">Calls</th><th scope="col" className="reports-num">Failed</th><th scope="col" className="reports-num">Average time</th><th scope="col">Log</th></tr>} row={(t) => <tr key={t.tool}><td>{t.tool}</td><td className="reports-num">{t.count}</td><td className="reports-num">{t.failed}</td><td className="reports-num">{formatMs(t.avg_ms)}</td><td><RawLogLink log={{ area: 'agent', line: t.last_line }}>Open line {t.last_line}</RawLogLink></td></tr>} />
           </Fold>
         )}
       </Card>
@@ -132,16 +113,7 @@ function Quality({ d, range }: { d: ReportsData; range: string }) {
         </Card>
       </Grid>
       <Card title="Test runs" log={{ area: 'retrieval' }}>
-        <div className="dc-table-wrap">
-          <table className="dc-table">
-            <thead><tr><th scope="col">Run</th><th scope="col">Profile</th><th scope="col">When</th><th scope="col" className="reports-num">Hit rate</th></tr></thead>
-            <tbody>
-              {[...runs].reverse().map((r) => (
-                <tr key={r.run_id}><td>{r.run_id}</td><td>{r.profile_id}</td><td>{formatDateTime(r.ran_at)}</td><td className="reports-num">{Math.round(r.hit_rate * 100)}%</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PagedTable label="Test runs" rows={[...runs].reverse()} resetKey={runs.length} head={<tr><th scope="col">Run</th><th scope="col">Profile</th><th scope="col">When</th><th scope="col" className="reports-num">Hit rate</th></tr>} row={(r) => <tr key={r.run_id}><td>{r.run_id}</td><td>{r.profile_id}</td><td>{formatDateTime(r.ran_at)}</td><td className="reports-num">{Math.round(r.hit_rate * 100)}%</td></tr>} />
       </Card>
     </div>
   )
@@ -165,16 +137,7 @@ function Freshness({ f }: { f: FreshnessSlice }) {
       </Card>
       <Card title="Details" log={log}>
         <Fold title={`Sources (${rows.length})`}>
-          <div className="dc-table-wrap">
-            <table className="dc-table">
-              <thead><tr><th scope="col">Source</th><th scope="col">Last indexed</th><th scope="col">Status</th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.source_id}><td><Link to={modulePath('ingest')} className="dc-link">{r.name}</Link></td><td>{formatAge(r.age_days)}{r.age_days >= 1 ? ' ago' : ''}</td><td><span className={r.stale ? 'dc-tag dc-tag--warn' : 'dc-tag dc-tag--ok'}>{r.stale ? 'Stale' : 'Fresh'}</span></td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PagedTable label="Sources by age" rows={rows} resetKey={rows.length} head={<tr><th scope="col">Source</th><th scope="col">Last indexed</th><th scope="col">Status</th></tr>} row={(r) => <tr key={r.source_id}><td><Link to={modulePath('ingest')} className="dc-link">{r.name}</Link></td><td>{formatAge(r.age_days)}{r.age_days >= 1 ? ' ago' : ''}</td><td><span className={r.stale ? 'dc-tag dc-tag--warn' : 'dc-tag dc-tag--ok'}>{r.stale ? 'Stale' : 'Fresh'}</span></td></tr>} />
         </Fold>
       </Card>
     </div>
@@ -229,21 +192,12 @@ function Errors({ e, now }: { e: ErrorsSlice; now?: Date }) {
       </Grid>
       <Card title="Details">
         <Fold title={`By error code (${e.by_code.length})`}>
-          <div className="dc-table-wrap">
-            <table className="dc-table">
-              <thead><tr><th scope="col">Code</th><th scope="col">Area</th><th scope="col">Level</th><th scope="col" className="reports-num">Count</th><th scope="col">Last seen</th><th scope="col">Log</th></tr></thead>
-              <tbody>
-                {e.by_code.map((c) => (
-                  <tr key={`${c.area}-${c.code}`}>
+          <PagedTable label="Errors by code" rows={e.by_code} resetKey={e.by_code.length} head={<tr><th scope="col">Code</th><th scope="col">Area</th><th scope="col">Level</th><th scope="col" className="reports-num">Count</th><th scope="col">Last seen</th><th scope="col">Log</th></tr>} row={(c) => <tr key={`${c.area}-${c.code}`}>
                     <td>{c.code}</td><td>{c.area}</td>
                     <td><span className={c.level === 'ERROR' ? 'dc-tag dc-tag--bad' : 'dc-tag dc-tag--warn'}>{c.level}</span></td>
                     <td className="reports-num">{c.count}</td><td>{formatAgo(c.last_seen, now)}</td>
                     <td><RawLogLink log={c.log}>{c.log.line ? `Open line ${c.log.line}` : 'Open log'}</RawLogLink></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </tr>} />
         </Fold>
       </Card>
     </div>
@@ -270,22 +224,13 @@ function Gaps({ g, now }: { g: GapsSlice; now?: Date }) {
       </Card>
       <Card title="Details" log={log}>
         <Fold title={`All requests (${rows.length})`}>
-          <div className="dc-table-wrap">
-            <table className="dc-table">
-              <thead><tr><th scope="col">Request</th><th scope="col" className="reports-num">Asked</th><th scope="col">Status</th><th scope="col">Seen in</th><th scope="col">Last asked</th><th scope="col">Source</th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.api}>
+          <PagedTable label="All requests" rows={rows} resetKey={rows.length} head={<tr><th scope="col">Request</th><th scope="col" className="reports-num">Asked</th><th scope="col">Status</th><th scope="col">Seen in</th><th scope="col">Last asked</th><th scope="col">Source</th></tr>} row={(r) => <tr key={r.api}>
                     <td>{r.title}</td><td className="reports-num">{r.asked}</td>
                     <td><span className={r.exists ? 'dc-tag dc-tag--ok' : 'dc-tag dc-tag--bad'}>{r.kind === 'no_match' ? 'Nothing found' : r.exists ? 'Exists' : 'Missing'}</span></td>
                     <td>{r.origins?.join(', ') ?? r.source ?? '-'}</td>
                     <td>{r.last_asked ? formatAgo(r.last_asked, now) : '-'}</td>
                     <td>{r.log ? <RawLogLink log={r.log}>{r.log.line ? `Open line ${r.log.line}` : 'Open log'}</RawLogLink> : r.run_id ? <Link to={modulePath('evaluation')} className="dc-link">Run {r.run_id}</Link> : '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </tr>} />
         </Fold>
       </Card>
     </div>
