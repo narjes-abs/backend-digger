@@ -87,11 +87,12 @@ Components: `frontend/src/design-system/` (catalogue: its README.md and the live
 | Long list | `ScrollList`, `useShown` | moved |
 | Scrollbar | global rules in `src/index.css` | exists |
 | Line chart, best ring, hover card | `LineChart`, `ChartTip` | moved |
-| Legend = toggle | none | missing (in `EvalCharts.tsx`) |
+| Legend = toggle | `ChartLegend` | exists; plain colour key = `Legend` |
 | Delete: trash, arm, Confirm, error | `DeleteConfirm` | new; Evaluation still `RunDeleteControl` |
 | Callout, coloured left bar | `Callout` | new; `eval-attn` still a copy |
 | Item list: dot, bold title, muted | none | missing |
-| Metric tile | `.dc-kpi` | duplicated (`.eval-tile`) |
+| Metric tile | `MetricTile`, `MetricRow` | new; Evaluation `.eval-tile` still a copy |
+| Fold (collapsed details) | `Fold` | new |
 
 Tokens: `design-system/tokens.css` is the only place for colours, plus scales `--space-*`, `--fs-*`, `--tile-pad`. Breakpoints: 880 px wide grid, 1100 px three columns, check at 1500 px and the narrow pane.
 

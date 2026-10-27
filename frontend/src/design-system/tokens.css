@@ -126,6 +126,16 @@
   --warn-text: var(--warn);
   --bad-text: var(--bad);
   --brain-text: var(--brain);
+  /* Same in both themes: text on a saturated fill, the assistant button, live and notification dots, soft shadows. */
+  --on-brand: #fff;
+  --brand-from: #4f46e5;
+  --brand-to: #2563eb;
+  --live: #34d399;
+  --notify: #f97316;
+  --notify-glow: rgba(249, 115, 22, 0.28);
+  --ring-soft: rgba(255, 255, 255, 0.35);
+  --shadow-soft: rgba(0, 0, 0, 0.25);
+  --shadow-strong: rgba(0, 0, 0, 0.3);
 }
 
 /* ---- glass-light: tokens alone fall short here (WCAG AA, visible edges) ---- */

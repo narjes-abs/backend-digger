@@ -3,6 +3,7 @@ import { failedFileUrl, getIngestFailed, useBackendStatus } from '../../../../ap
 import type { IngestFailed } from '../../../../api/dev-real'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { BarChart } from '../../../../components/charts'
+import { MetricRow, MetricTile } from '../../../../design-system'
 import { BackendOffline, ScrollList, useShown } from '../../components'
 import { countByCode, failedRows, failureTotals, groupByFile } from './failed-logic'
 import type { FailedFileGroup, FailedRow } from './failed-logic'
@@ -39,12 +40,12 @@ function Body({ data, details, onDetails }: { data: IngestFailed; details: boole
   const totals = failureTotals(data)
   return (
     <>
-      <div className="dc-kpis ingest-failed-kpis">
-        <div className="dc-kpi"><div className="dc-kpi__label">Files failing</div><div className="dc-kpi__value">{totals.files}</div></div>
-        <div className="dc-kpi"><div className="dc-kpi__label">Failures total</div><div className="dc-kpi__value">{totals.failures}</div></div>
-        <div className="dc-kpi"><div className="dc-kpi__label">Flagged chunks</div><div className="dc-kpi__value">{data.flags.length}</div></div>
-        <div className="dc-kpi"><div className="dc-kpi__label">Most common code</div><div className="dc-kpi__value ingest-failed-code">{codes[0].code}</div><div className="dc-kpi__hint">{codes[0].count} of {rows.length}</div></div>
-      </div>
+      <MetricRow className="ingest-failed-kpis">
+        <MetricTile label="Files failing" value={totals.files} />
+        <MetricTile label="Failures total" value={totals.failures} />
+        <MetricTile label="Flagged chunks" value={data.flags.length} />
+        <MetricTile label="Most common code" value={codes[0].code} valueClassName="ingest-failed-code" hint={`${codes[0].count} of ${rows.length}`} />
+      </MetricRow>
       <BarChart orientation="horizontal" title="Failed and flagged by error code" desc="Number of failed files and flagged chunks per code"
         data={codes.map((c) => ({ label: c.code, value: c.count, tone: 'bad' as const }))} />
       <ScrollList label="Failed and flagged files" height={320} resetKey={groups.length} moreCount={moreCount} onMore={more}>

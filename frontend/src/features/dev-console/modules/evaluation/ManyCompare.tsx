@@ -157,7 +157,7 @@ export function ManyResult({ r: raw, runs = [], onDrop }: { r: CompareManyResult
           ? <RunLines res={r} runs={sorted} mode={mode} onMode={setMode} hoverCard={false} title={`Lines of overall and shared metrics for each run (${n} metrics)`} />
           : <ValuesTable runs={sorted} metrics={n ? o.axes : [...new Set(Object.values(o.own).flat())]} highlight={n > 0} />}
         {hasSeparate && (
-          <p className="eval-key">Not part of overall (lower is better): {sorted.map((x) => `${runName(x)}: ${separate[x.run_id].map((s) => `${metricLabel(s.metric)} ${s.value}`).join(', ') || '–'}`).join(' · ')}</p>
+          <p className="eval-key">Not part of overall (lower is better): {sorted.map((x) => `${runName(x)}: ${separate[x.run_id].map((s) => `${metricLabel(s.metric)} ${Math.round(s.value * 10) / 10}`).join(', ') || '–'}`).join(' · ')}</p>
         )}
       </Tile>
       {n >= 3 && (

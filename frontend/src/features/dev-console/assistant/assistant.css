@@ -1,14 +1,14 @@
 /* Developer assistant: round glass button + panel, bottom-right. Colours only from tokens. */
 .da-root { --da-gap: 16px; --da-fab: 52px; --da-bottom: max(calc(var(--da-gap) + env(safe-area-inset-bottom)), var(--da-lift, 0px)); --da-right: calc(var(--da-gap) + env(safe-area-inset-right)); }
-.da-fab { position: fixed; z-index: 30; right: var(--da-right); bottom: var(--da-bottom); height: var(--da-fab); min-width: var(--da-fab); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border: 0; border-radius: 999px; color: #fff; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600;
-  background: linear-gradient(135deg, #4f46e5, #2563eb); box-shadow: 0 6px 18px var(--brain-glow), 0 2px 6px rgba(0, 0, 0, 0.25); transition: bottom 0.18s ease, transform 0.12s ease, box-shadow 0.12s ease; }
+.da-fab { position: fixed; z-index: 30; right: var(--da-right); bottom: var(--da-bottom); height: var(--da-fab); min-width: var(--da-fab); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border: 0; border-radius: 999px; color: var(--on-brand); cursor: pointer; font: inherit; font-size: 14px; font-weight: 600;
+  background: linear-gradient(135deg, var(--brand-from), var(--brand-to)); box-shadow: 0 6px 18px var(--brain-glow), 0 2px 6px var(--shadow-soft); transition: bottom 0.18s ease, transform 0.12s ease, box-shadow 0.12s ease; }
 .da-fab__label { line-height: 1; }
-.da-fab:hover { transform: translateY(-1px) scale(1.04); box-shadow: 0 8px 22px var(--brain-glow), 0 2px 8px rgba(0, 0, 0, 0.3); }
+.da-fab:hover { transform: translateY(-1px) scale(1.04); box-shadow: 0 8px 22px var(--brain-glow), 0 2px 8px var(--shadow-strong); }
 .da-fab:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
-.da-fab__live { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.da-fab__live { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 2px var(--ring-soft); }
 .da-title__live { display: inline-block; margin-left: 8px; vertical-align: middle; box-shadow: none; }
-.da-fab__badge { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: #f97316; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; border: 2px solid var(--ground); animation: da-badge 1.6s ease-in-out infinite; }
-@keyframes da-badge { 50% { box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.28); } }
+.da-fab__badge { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: var(--notify); color: var(--on-brand); font-size: 11px; font-weight: 700; line-height: 1; border: 2px solid var(--ground); animation: da-badge 1.6s ease-in-out infinite; }
+@keyframes da-badge { 50% { box-shadow: 0 0 0 5px var(--notify-glow); } }
 
 .da-panel { position: fixed; z-index: 31; right: var(--da-right); bottom: calc(var(--da-bottom) + var(--da-fab) + 12px); width: min(400px, calc(100vw - 2 * var(--da-gap))); height: min(560px, calc(100dvh - var(--da-bottom) - var(--da-fab) - 12px - 76px)); min-height: 280px;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; color: var(--text); border: 1px solid var(--glass-edge); border-radius: var(--radius-panel);

@@ -112,11 +112,13 @@ Only rows that finished without error are counted. The tools group needs `answer
   formats: { a, b } }`. `format_mismatch` is true when the runs' `answer_format` differ (a free-text run against a
   structured one: answer metrics are not like for like); `a` / `b` also carry `answer_format`. When the runs answered different question sets, retrieval and RAGAs means are recomputed over the questions both answered and `note` says so; tools metrics have no counterpart in a run without the agent, so they show "–" and are not a win.
 - `POST /eval/compare-many` body `{ "run_ids": [...] }` (2-20 different ids of finished runs) → `{ runs: [ { run_id,
-  label, started_at, answer_model, judge_model, answer_format, testset, questions, metrics: { <metric>: mean },
+  label, started_at, answer_model, judge_model, answer_format, testset, questions, metrics: { <metric>: mean }, own_metrics: { <metric>: mean },
   overall, passes, bad_metrics, cost_per_question } ], shared_metrics, best_by_metric: { <metric>: run_id }, winner,
   warnings: [ { kind, text } ] }` (`compare_many` + `load_for_compare` in `compare.py`, pure).
   - Metrics: the run summary means (retrieval, RAGAs, tools) that **all** selected runs have; higher is better.
     `avg_calls` is left out (lower is better, not on a 0-1 scale); latency and cost are not part of the score.
+    `metrics` holds only those shared metrics; `own_metrics` holds every value the run has (also `avg_calls` and metrics another
+    run lacks). The UI reads `own_metrics` so it can say which metrics were left out and suggest "Compare without run X".
   - `overall` = mean of the shared metrics (0-1). `bad_metrics` = shared metrics below their THRESHOLDS bad value;
     `passes` = none. **Winner** = the passing run with the highest `overall`; `null` when no run passes.
     `best_by_metric` = the run with the highest mean per metric (the first one on a tie).

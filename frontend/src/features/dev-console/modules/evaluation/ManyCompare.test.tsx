@@ -42,4 +42,9 @@ describe('ManyResult follows the compare rules, not the backend numbers', () => 
     expect(out).toContain('Fewer than 10 questions')
     expect(out).toContain('Not part of overall')
   })
+  it('rounds the lower-is-better number to one decimal (the API sends e.g. 1.8462)', () => {
+    const out = html([run('a', { ...RET, avg_calls: 1.8462 }), run('b', { ...RET, avg_calls: 1.2692 })])
+    expect(out).toContain('avg tool calls 1.8')
+    expect(out).not.toContain('1.8462')
+  })
 })

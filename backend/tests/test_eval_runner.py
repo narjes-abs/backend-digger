@@ -343,3 +343,8 @@ def test_default_run_label_is_model_and_answerer():
     from core.eval.runner import default_run_label
     assert default_run_label("simple_rag", "openai/gpt-5-mini") == "gpt-5-mini · simple_rag"
     assert default_run_label("simple_rag", None) == "simple_rag"
+
+
+def test_eval_config_accepts_the_jev_selector_as_a_model():
+    cfg = EvalConfig(answer_model="jev", answer_backup="anthropic/claude-haiku-5.5", judge_model="jev")
+    assert cfg.answer_model == "jev" and cfg.judge_model == "jev"

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import type { IngestInput } from '../../../../api/dev-types'
+import { Callout } from '../../../../design-system'
 import { isHttpUrl, kindFromName, SUPPORTED_KINDS } from './helpers'
 import { feedMock, openMockFolder } from './ingest-api'
 import { clampPercent, DEFAULT_BUGGY_PERCENT, isUploadable, mockSummary } from './ingest-logic'
@@ -107,7 +108,7 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
             </label>
           </>}
         </div>
-        {real && mockMsg && <p className={`ingest-msg ingest-msg--${mockMsg.tone}`} role={mockMsg.tone === 'bad' ? 'alert' : 'status'}>{mockMsg.text}</p>}
+        {real && mockMsg && <Callout compact tone={mockMsg.tone} role={mockMsg.tone === 'bad' ? 'alert' : 'status'}>{mockMsg.text}</Callout>}
         {real && feeding && <p className="ingest-msg dc-muted" role="status">Generating mock data…</p>}
       </div>
       {!real && <form className="ingest-form" onSubmit={submitUrl} noValidate>
@@ -124,7 +125,7 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
           <input className="dc-input" type="text" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div><button type="submit" className="dc-btn" disabled={adding || url.trim() === ''}>{adding ? 'Adding…' : 'Add URL source'}</button></div>
-        {msg && <p className={`ingest-msg ingest-msg--${msg.tone}`} role={msg.tone === 'bad' ? 'alert' : 'status'}>{msg.text}</p>}
+        {msg && <Callout compact tone={msg.tone} role={msg.tone === 'bad' ? 'alert' : 'status'}>{msg.text}</Callout>}
       </form>}
     </div>
   )

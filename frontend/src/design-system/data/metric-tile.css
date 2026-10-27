@@ -1,0 +1,4 @@
+/* Metric tile status colours. Layout comes from .dc-kpi / .dc-kpis in primitives.css. */
+.ds-metric--ok { color: var(--ok-text); }
+.ds-metric--warn { color: var(--warn-text); }
+.ds-metric--bad { color: var(--bad-text); }

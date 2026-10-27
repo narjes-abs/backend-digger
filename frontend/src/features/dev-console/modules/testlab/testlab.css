@@ -44,7 +44,6 @@
 .sc-summary { margin-bottom: 16px; display: grid; gap: 12px; }
 .sc-summary__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .sc-summary__head .dc-card__title { margin: 0; }
-.sc-notice { margin: 0; padding: 10px 14px; border: 1px solid var(--warn); border-radius: var(--radius-card); color: var(--warn-text); font-weight: 600; }
 .sc-best { display: inline-flex; flex-direction: column; padding: 8px 14px; border: 1px solid var(--ok); border-radius: var(--radius-card); background: var(--row-highlight); color: var(--ok-text); font-size: 14px; cursor: help; }
 .sc-best:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sc-best__metric { font-size: 12px; font-weight: 300; color: var(--text-muted); }

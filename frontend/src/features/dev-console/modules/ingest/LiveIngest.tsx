@@ -12,7 +12,7 @@ import { RunPanel } from './RunPanel'
 import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, streamRunEvents, uploadFiles } from './ingest-api'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict } from './ingest-logic'
 import type { DocFilter, LiveDocStatus, LiveDocument, LiveSource } from './ingest-logic'
-import { TileGrid, tileAt } from '../../../../design-system'
+import { Callout, MetricRow, MetricTile, TileGrid, tileAt } from '../../../../design-system'
 import './ingest.css'
 
 const STALE_DAYS = 7 // matches the backend default (STALE_DAYS)
@@ -178,14 +178,14 @@ export function LiveIngest() {
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-summary">Summary</h2></div>
           {docs === undefined ? <p className="dc-empty" role="status">Loading...</p> : (
             <>
-              <p className={`ingest-verdict ingest-verdict--${v.tone}`} role="status">{v.text}</p>
-              <div className="dc-kpis">
-                <div className="dc-kpi"><div className="dc-kpi__label">Documents</div><div className="dc-kpi__value">{summary.documents}</div></div>
-                <div className="dc-kpi"><div className="dc-kpi__label">Chunks</div><div className="dc-kpi__value">{summary.chunks}</div></div>
-                <div className="dc-kpi"><div className="dc-kpi__label">Sources</div><div className="dc-kpi__value">{summary.sources}</div></div>
-                <div className="dc-kpi"><div className="dc-kpi__label">Stale (over {STALE_DAYS} days)</div><div className="dc-kpi__value">{summary.stale}</div></div>
-                <div className="dc-kpi" data-assist-id="ingest-kpi-failing"><div className="dc-kpi__label">Failing</div><div className="dc-kpi__value">{summary.failing}</div></div>
-              </div>
+              <Callout tone={v.tone} role="status" className="ingest-verdict">{v.text}</Callout>
+              <MetricRow>
+                <MetricTile label="Documents" value={summary.documents} />
+                <MetricTile label="Chunks" value={summary.chunks} />
+                <MetricTile label="Sources" value={summary.sources} />
+                <MetricTile label={`Stale (over ${STALE_DAYS} days)`} value={summary.stale} />
+                <MetricTile label="Failing" value={summary.failing} data-assist-id="ingest-kpi-failing" />
+              </MetricRow>
             </>
           )}
         </div>

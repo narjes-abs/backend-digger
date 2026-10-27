@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AdvancedFold, Callout, ChartLegend, CompactRow, DeleteConfirm, DeleteLink, HoverCard, MultiLineChart, PairedBars, Radar, TrendChart, seriesStyle, InfoIcon, NumberField, ScrollList, Tile, TileGrid, tileAt, useShown } from '../../design-system'
+import { AdvancedFold, Callout, ChartLegend, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, seriesStyle, InfoIcon, NumberField, ScrollList, Tile, TileGrid, tileAt, useShown } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const ROWS = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
@@ -43,6 +43,18 @@ export function DesignSystemPage() {
         <Tile title="Side tile" style={tileAt(9, 4)}>4 of 12 columns.</Tile>
         <Tile title="Full width">Default: full width.</Tile>
       </TileGrid>
+
+      <h2 className="dc-section">MetricRow, MetricTile, Fold, Legend</h2>
+      <div className="dc-stack">
+        <MetricRow>
+          <MetricTile label="Chunks" value={1240} />
+          <MetricTile label="Stale share" value="12%" hint="indexed more than 7 days ago" tone="warn" />
+          <MetricTile label="Failing" value={0} tone="ok" />
+        </MetricRow>
+        <Fold title="Fold (muted title)">Content that stays reachable but folded.</Fold>
+        <Fold strong title="Fold (strong title)">Same, for a fold inside a card.</Fold>
+        <Legend label="Legend" items={[{ label: 'docs', tone: 1, count: 12 }, { label: 'stale, greyed', swatch: 'faint' }, { label: 'near-duplicate, circled', swatch: 'ring' }]} />
+      </div>
 
       <h2 className="dc-section">Callout</h2>
       <div className="dc-stack">

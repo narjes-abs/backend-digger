@@ -3,6 +3,7 @@ import { StackedBar } from '../../../../components/charts'
 import type { AnswersSlice, FeedbackRow } from '../../../../api/analytics-types'
 import type { LogRef } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
+import { MetricRow } from '../../../../design-system'
 import { CheckChip, RawLogLink } from '../../components'
 import { Fold, Highlights, PagedTable, Tile } from './parts'
 import { answerHighlights, answerMetrics, bestAndWorst, sortFeedback, sortReasons } from './answers-logic'
@@ -52,13 +53,13 @@ export function Answers({ a, range, now }: { a: AnswersSlice; range: string; now
   return (
     <div className="dc-stack">
       {a.totals.checked === 0 && <p className="dc-card dc-empty" role="status">No answer was checked in this time range.</p>}
-      <div className="dc-kpis" role="list" aria-label="Answer check numbers">
+      <MetricRow role="list" aria-label="Answer check numbers">
         {metrics.map((m) => (
           <div key={m.id} role="listitem" style={{ display: 'contents' }}>
             <Tile label={m.label} value={m.shown} raw={m.value} compare={m.compare} mark={best?.id === m.id ? 'best' : worst?.id === m.id ? 'worst' : undefined} hint={m.hint} log={agent} />
           </div>
         ))}
-      </div>
+      </MetricRow>
       <Highlights items={answerHighlights(metrics)} />
       <Card title="Checks per period" log={agent}>
         <StackedBar

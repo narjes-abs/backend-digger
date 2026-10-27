@@ -8,6 +8,7 @@ import type { AnalyticsTab, AnswersSlice, ErrorsSlice, FreshnessSlice, GapsSlice
 import type { LogRef, ReportsData, TimeRange } from '../../../../api/dev-types'
 import { getAnalyticsReport } from '../../../../api/dev-real'
 import { formatDateTime, formatAgo } from '../../../../api/dev-logic'
+import { Callout, MetricRow } from '../../../../design-system'
 import { AsyncView, Briefing, ModulePage, RawLogLink } from '../../components'
 import { useLiveAnalytics } from '../../analytics-source'
 import { modulePath } from '../../registry'
@@ -56,14 +57,14 @@ function Usage({ u, range }: { u: UsageSlice; range: string }) {
   const agent: LogRef = { area: 'agent' }
   return (
     <div className="dc-stack">
-      <div className="dc-kpis">
+      <MetricRow>
         <Tile label="Questions" value={u.totals.questions} hint={range} log={s ? logUsage : undefined} />
         {s && <Tile label="Answers with a source" value={formatPct(s.answers_with_source_pct)} hint={`${s.answers_with_source} of ${s.answers_looked_up} lookups`} log={agent} />}
         {s && <Tile label="Median answer time" value={formatMs(s.median_answer_ms)} log={agent} />}
         <Tile label="Tokens in / out" value={`${formatNumber(u.totals.tokens_in)} / ${formatNumber(u.totals.tokens_out)}`} log={s ? agent : undefined} />
         <Tile label="Cost" value={formatMoney(u.totals.cost)} hint={`${formatMoney(costPerQuestion(u.totals), costPerQuestion(u.totals) < 0.01 ? 4 : 3)} per question${u.totals.eval_turns ? `; ${u.totals.eval_turns} evaluation turns (${formatMoney(u.totals.eval_cost ?? 0)}) not counted` : ''}`} log={s ? agent : undefined} />
         {s && <Tile label="Failed answers" value={s.error_turns} tone={s.error_turns ? 'bad' : 'ok'} hint={s.blocked_turns ? `${s.blocked_turns} blocked by guards` : undefined} module="logs" log={agent} />}
-      </div>
+      </MetricRow>
       <Highlights items={s?.highlights} />
       <Grid>
         <Card title="Questions" log={logUsage}>
@@ -81,7 +82,7 @@ function Usage({ u, range }: { u: UsageSlice; range: string }) {
         {u.tools && u.tools.length > 0 && (
           <Card title="Tool calls" log={agent}>
             <BarChart title="Calls per tool" orientation="horizontal" data={u.tools.map((t) => ({ label: t.tool, value: t.count, tone: t.failed ? 'warn' : 1 }))} />
-            <p className="reports-note">Orange: the tool had failed calls.</p>
+            <Callout compact tone="info">Orange: the tool had failed calls.</Callout>
           </Card>
         )}
       </Grid>
@@ -125,12 +126,12 @@ function Freshness({ f }: { f: FreshnessSlice }) {
   const log = f.briefing.log ?? { area: 'ingest' as const }
   return (
     <div className="dc-stack">
-      <div className="dc-kpis">
+      <MetricRow>
         <Tile label="Sources" value={s?.sources ?? rows.length} module="ingest" />
         <Tile label={s ? `Stale (> ${s.stale_days} days)` : 'Stale'} value={s?.stale ?? rows.filter((r) => r.stale).length} tone={(s?.stale ?? rows.filter((r) => r.stale).length) ? 'warn' : 'ok'} module="ingest" log={log} />
         {rows[0] && <Tile label="Oldest" value={formatAge(rows[0].age_days)} hint={rows[0].name} module="ingest" />}
         {rows.length > 1 && <Tile label="Freshest" value={formatAge(rows[rows.length - 1].age_days)} hint={rows[rows.length - 1].name} module="ingest" />}
-      </div>
+      </MetricRow>
       <Highlights items={s?.highlights} />
       <Card title="Age per source (days)" log={log}>
         <BarChart title="Days since each source was last indexed" orientation="horizontal" data={rows.map((r) => ({ label: r.name, value: Math.round(r.age_days * 10) / 10, tone: r.stale ? 'warn' : 'ok' }))} />
@@ -153,10 +154,10 @@ const USE_LABELS: Record<string, string> = {
 function FallbackRow({ f }: { f: ErrorsSlice['fallbacks'] }) {
   if (!f) return null
   return (
-    <div className="dc-kpis">
+    <MetricRow>
       <Tile label="Backup model used" value={f.count} tone={f.count ? 'warn' : 'ok'} log={f.last_log}
         hint={f.count === 0 ? 'The main models answered every call in this period.' : f.by_use.map((u) => `${USE_LABELS[u.use] ?? u.use}: ${u.count}`).join(', ')} />
-    </div>
+    </MetricRow>
   )
 }
 
@@ -166,12 +167,12 @@ function Errors({ e, now }: { e: ErrorsSlice; now?: Date }) {
   const n = (k: 'errors' | 'warnings') => e.by_area.reduce((sum, a) => sum + a[k], 0)
   return (
     <div className="dc-stack">
-      <div className="dc-kpis">
+      <MetricRow>
         <Tile label="Errors" value={s?.errors ?? n('errors')} tone={(s?.errors ?? n('errors')) ? 'bad' : 'ok'} log={log} module="logs" />
         <Tile label="Warnings" value={s?.warnings ?? n('warnings')} tone={(s?.warnings ?? n('warnings')) ? 'warn' : 'ok'} module="logs" />
         {s?.worst_area && <Tile label="Worst area" value={s.worst_area} log={{ area: s.worst_area as LogRef['area'] }} />}
         {s?.top_code && <Tile label="Top cause" value={s.top_code.code} hint={`${s.top_code.count} times in ${s.top_code.area}`} log={s.top_code.log} />}
-      </div>
+      </MetricRow>
       <Highlights items={s?.highlights} />
       <FallbackRow f={e.fallbacks} />
       <Grid>
@@ -211,16 +212,16 @@ function Gaps({ g, now }: { g: GapsSlice; now?: Date }) {
   const log = g.briefing.log ?? { area: 'agent' as const }
   return (
     <div className="dc-stack">
-      <div className="dc-kpis">
+      <MetricRow>
         <Tile label={s ? 'Unanswered requests' : 'Missing APIs'} value={s?.requests ?? missing.length} tone={(s?.requests ?? missing.length) ? 'warn' : 'ok'} log={s ? log : undefined} />
         {s && <Tile label="Different requests" value={s.distinct} />}
         {s && <Tile label="Suggested as missing" value={s.suggested} hint="agent called suggest_missing_api" log={{ area: 'agent' }} />}
         {s && <Tile label="Nothing found" value={s.no_match} hint="search or test question with no hit" log={{ area: 'retrieval' }} module="evaluation" />}
-      </div>
+      </MetricRow>
       <Highlights items={s?.highlights} />
       <Card title="Most asked" log={log}>
         <BarChart title="Times each request was made (red = no such API in any source)" orientation="horizontal" data={rows.slice(0, 8).map((r) => ({ label: r.title.length > 40 ? `${r.title.slice(0, 39)}...` : r.title, value: r.asked, tone: r.exists ? 1 : 'bad' }))} />
-        <p className="reports-note">{missing.length} of {rows.length} asked APIs are missing.</p>
+        <Callout compact tone="info">{missing.length} of {rows.length} asked APIs are missing.</Callout>
       </Card>
       <Card title="Details" log={log}>
         <Fold title={`All requests (${rows.length})`}>

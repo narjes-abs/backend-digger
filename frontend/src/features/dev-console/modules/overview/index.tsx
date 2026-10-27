@@ -5,6 +5,7 @@ import { LineChart, Sparkline, StackedBar, StageStrip } from '../../../../compon
 import type { AttentionItem, OverviewData } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
 import { getAnalyticsOverview } from '../../../../api/dev-real'
+import { MetricRow, MetricTile } from '../../../../design-system'
 import { AsyncView, Briefing, Delta, ModulePage, RawLogLink } from '../../components'
 import { withAnswerKpis } from '../../../../api/answers-mock'
 import { useLiveAnalytics } from '../../analytics-source'
@@ -49,25 +50,21 @@ function Content({ o, live }: { o: OverviewData; live?: boolean }) {
         <Briefing lines={o.briefing.lines} />
       </section>
 
-      <div className="dc-kpis" role="list" aria-label="Key numbers">
+      <MetricRow role="list" aria-label="Key numbers">
         {o.kpis.map((k) => (
-          <div key={k.id} className="dc-kpi" role="listitem" data-assist-id={`kpi-${k.id.replace(/_/g, '-')}`}>
-            <div className="dc-kpi__label">{k.label}</div>
-            <div className="overview-kpi__row">
-              <div className="dc-kpi__value">{k.value}</div>
-              {k.trend && <div style={{ width: 70 }}><Sparkline values={k.trend} ariaLabel={`${k.label}, last 14 days`} /></div>}
-            </div>
-            {k.compare && <div className="overview-kpi__delta"><Delta current={k.raw} compare={k.compare} /> <span className="dc-kpi__hint">vs previous period</span></div>}
-            {k.hint && <div className="dc-kpi__hint">{k.hint}</div>}
-            {(k.module || k.log) && (
+          <MetricTile key={k.id} role="listitem" data-assist-id={`kpi-${k.id.replace(/_/g, '-')}`} label={k.label}
+            value={<div className="overview-kpi__row"><span>{k.value}</span>{k.trend && <div style={{ width: 70 }}><Sparkline values={k.trend} ariaLabel={`${k.label}, last 14 days`} /></div>}</div>}
+            hint={k.hint}
+            footer={(k.module || k.log) && (
               <div className="overview-links">
                 {k.module && <Link to={ANSWER_KPIS.has(k.id) ? `${modulePath(k.module)}?tab=answers` : modulePath(k.module)} className="dc-link">Open {moduleLabel(k.module)}</Link>}
                 {k.log && <RawLogLink log={k.log} />}
               </div>
-            )}
-          </div>
+            )}>
+            {k.compare && <div className="overview-kpi__delta"><Delta current={k.raw} compare={k.compare} /> <span className="dc-kpi__hint">vs previous period</span></div>}
+          </MetricTile>
         ))}
-      </div>
+      </MetricRow>
 
       <div className="dc-grid" style={{ ['--dc-min' as string]: '340px' }}>
         <section className="dc-card" data-assist-id="overview-questions-chart" aria-labelledby="overview-q">

@@ -198,3 +198,17 @@ def test_runs_with_different_ragas_subsets_compare_on_shared_metrics():
     names = {m["name"]: m for m in compare(a, b)["metrics"]}
     assert names["faithfulness"]["b"] is None and names["faithfulness"]["delta"] is None
     assert names["context_recall"]["delta"] is not None
+
+
+def test_own_metrics_keep_every_value_while_metrics_stay_shared():
+    full = run("a", retrieval=R_GOOD, ragas={"faithfulness": 0.9}, tools={"selection_accuracy": 0.9, "avg_calls": 2.0})
+    two = run("b", retrieval={"hit_at_k": 1.0, "mrr": 0.9})
+    one = run("c", retrieval={"hit_at_k": 1.0})
+    out = compare_many([full, two, one])
+    by = {r["run_id"]: r for r in out["runs"]}
+    assert out["shared_metrics"] == ["hit_at_k"]
+    assert all(set(r["metrics"]) == {"hit_at_k"} for r in out["runs"])  # unchanged: shared only
+    assert by["a"]["own_metrics"] == {**R_GOOD, "faithfulness": 0.9, "selection_accuracy": 0.9, "avg_calls": 2.0}
+    assert by["b"]["own_metrics"] == {"hit_at_k": 1.0, "mrr": 0.9}
+    assert by["c"]["own_metrics"] == {"hit_at_k": 1.0}
+    assert by["a"]["overall"] == pytest.approx(0.9)  # overall stays over the shared metrics: hit_at_k only

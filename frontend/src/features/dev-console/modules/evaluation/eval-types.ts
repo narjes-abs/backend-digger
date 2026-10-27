@@ -132,7 +132,9 @@ export interface CompareResult { a: EvalRun; b: EvalRun; metrics: CompareMetric[
 export interface ManyRun {
   run_id: string; label: string; started_at: string; answer_model: string | null; judge_model: string | null; judge_mode?: string | null; answer_format: string
   testset: string | null; questions: number
+  /** every value the run has (the API sends the shared ones in `metrics` and all of them in `own_metrics`; `compareMany` puts the full set here) */
   metrics: Record<string, number | null>
+  own_metrics?: Record<string, number | null>
   overall: number | null
   passes: boolean; bad_metrics: string[]
   cost_per_question: number | null

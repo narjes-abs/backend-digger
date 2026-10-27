@@ -19,13 +19,23 @@ export function ChartTip({ tip, width }: { tip: TipState | null; width: number }
   )
 }
 
-export function Legend({ items }: { items: Array<{ label: string; tone: import('./chart-utils').Tone }> }) {
+export interface KeyItem {
+  label: string
+  tone?: import('./chart-utils').Tone
+  /** faint count after the label */
+  count?: number
+  /** swatch without a colour tone: greyed square or an open ring */
+  swatch?: 'faint' | 'ring'
+}
+
+export function Legend({ items, label, className = '' }: { items: KeyItem[]; label?: string; className?: string }) {
   return (
-    <ul className="chart__legend">
+    <ul className={`chart__legend ${className}`.trim()} aria-label={label}>
       {items.map((it) => (
         <li key={it.label}>
-          <span className="chart__swatch" style={{ background: toneVar(it.tone) }} />
+          <span className={it.swatch ? `chart__swatch chart__swatch--${it.swatch}` : 'chart__swatch'} style={it.tone ? { background: toneVar(it.tone) } : undefined} />
           {it.label}
+          {it.count !== undefined && <> <span className="dc-faint">{it.count}</span></>}
         </li>
       ))}
     </ul>

@@ -6,8 +6,10 @@
   box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 
-.dc-seg { display: flex; border: 1px solid var(--glass-edge); border-radius: 999px; overflow: hidden; }
-.dc-seg__btn { padding: 5px 12px; border: 0; background: var(--surface-glass); color: var(--text-muted); font-size: 13px; }
+.dc-seg { display: flex; width: fit-content; max-width: 100%; border: 1px solid var(--glass-edge); border-radius: 999px; overflow: hidden; }
+.dc-seg__btn { padding: 5px 12px; border: 0; background: var(--surface-glass); color: var(--text); font-size: 13px; cursor: pointer; }
+.dc-seg__btn:hover:not([aria-pressed='true']):not(:disabled) { background: var(--surface-raised); }
+.dc-seg__btn:disabled { color: var(--text-faint); }
 .dc-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 /* ---- cards, grid, kpi ---- */

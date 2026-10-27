@@ -12,13 +12,15 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | `TileGrid`, `Tile`, `tileAt(start, span, rows?)` | `layout/` | Puzzle grid: stacked < 880 px, 12 columns from 880 px, 3 balanced columns from 1100 px (`balanced`). `mode="spans"` + `tileAt(start, span)` for fixed placement | new (Pipeline, Ingest use it) |
 | `NumberField`, `CompactRow`, `AdvancedFold`, `InfoIcon` | `forms/` | Compact number fields with faint range, two-per-row layout, "Advanced (n)" fold, "i" help | extracted from `SchemaForm` |
 | `SchemaForm` | `forms/` | Settings form built from a schema | existing |
+| `MetricTile`, `MetricRow` | `data/` | One summary number (label, value, hint, status tone, `children` under the value, `footer` under the hint) in an auto-fitting row | new (Ingest, Vectors, Reports, Overview) |
+| `Fold` | `data/` | Collapsed details: muted title, or `strong` inside a card | new (Reports, Vectors) |
 | `Callout` | `data/` | Attention note with a coloured left bar (warn/ok/bad/info, `compact`) | new (Pipeline) |
 | `ScrollList`, `useShown` | `data/` | Long lists: fixed box, sticky header, "Show N more" | moved |
 | `Delta`, `CheckChip` | `data/` | Change arrow, check status chip | moved |
 | `DeleteConfirm` | `actions/` | Trash icon, arm, Confirm, error line (controlled) | new (Evaluation still uses `RunDeleteControl`) |
 | `DeleteLink` | `actions/` | Red text "Delete" that asks in `ConfirmDialog` (owns its dialog state) | new (Evaluation Compare) |
 | `ConfirmDialog` | `actions/` | Modal confirm | moved |
-| `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card | moved |
+| `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card; `Legend` takes a colour tone, count, or a `faint` / `ring` swatch | moved |
 | `ChartLegend` | `charts/` | Legend that is also the show/hide control: checkbox + colour + name per row, "n of N shown", All / None, scrolls in its own box (any number of series) | new (Evaluation) |
 | `Radar`, `zoomRange`, `MIN_RADAR_AXES` | `charts/` | Radar: axis per metric (needs 3; fewer metrics use `MultiLineChart` or a table), polygon per series, winner glow, dashed yellow minimum, best ring, zoomed rings | new (Evaluation Compare: Winner per phase) |
 | `MultiLineChart` (+ `columnAt`, `stepColumn`, `cardLeft`) | `charts/` | Line per series over groups (metrics), zoomed axis, yellow dashed minimum, winner glow, best ring, fading, optional hover card with arrow-key navigation | new (Compare lines, Pipeline "Winner for this step", via `RunLines`) |
@@ -36,6 +38,7 @@ shape `--radius-panel --radius-card`; scales (new) `--space-1..6`, `--fs-xs..xl`
 ## Known gaps (not done yet)
 - Evaluation: the chart is chosen by `modules/evaluation/compare-rules.ts` (0-1 metrics table, 2 line chart, 3+ radar per phase box) and drawn by `CompareCharts`; the small table is `ValuesTable` (`PhaseRadars.tsx`, not in the design system yet). `RunLines` and `RunSide` (`modules/evaluation/EvalCharts.tsx`) are thin adapters from a comparison result to `MultiLineChart` / `ChartLegend`; no chart drawing code is left outside the design system.
 - Evaluation (Thread 3 owns it): the Compare tab uses `TileGrid`/`Tile`, `Callout`, `DeleteLink`, `ChartLegend`, `HoverCard`. Still on page-local styles: the Runs tab (`eval-bento` -> `TileGrid`, `eval-attn` -> `Callout`), `.eval-tile` is defined twice in `evaluation.css`, metric tile `eval-tile` vs `dc-kpi`.
-- `ItemList` (dot, bold title, muted text) and `MetricTile`: not extracted yet.
-- Colour literals still outside tokens: `assistant.css`, `ingest-orb.css`, `graph.css`.
+- `ItemList` (dot, bold title, muted text): not extracted yet.
+- Colour literals outside tokens: none left outside Evaluation (`evaluation.css` has one; thread 13 owns it). Theme-independent brand colours live in the helper block of `tokens.css`.
+- Not switched: Pipeline profile delete (`ConfirmDialog` + plain Delete button; `DeleteLink` would change its look), `<details>` folds in Test lab and Feeds (own layout), per-module mono/code text styles.
 - Old paths `src/components/{charts,forms}/` and `dev-console/components/` are re-export shims; delete after Evaluation is switched.

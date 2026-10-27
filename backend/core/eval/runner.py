@@ -30,7 +30,7 @@ from core.eval.run_store import EvalRunStore
 from core.eval.testset import TestItem, expected_tools_of, load_testset
 from core.eval.tool_metrics import ROW_METRICS, score_tools, tools_summary
 from core.llm.fallback import use_recorder
-from core.llm.registry import BY_ID, other_than, price
+from core.llm.registry import BY_ID, JEV, other_than, price
 from core.logs import get_logger
 from core.profiles import ProfileNotFound, resolve_settings
 from core.profiles.schema import overlay
@@ -81,7 +81,7 @@ class EvalConfig(BaseModel):
         for part in ("answer", "judge"):
             model, backup, effort = (getattr(self, f"{part}_{f}") for f in ("model", "backup", "effort"))
             for m in (model, backup):
-                if m is not None and m not in BY_ID:
+                if m is not None and m != JEV and m not in BY_ID:  # jev is a selector, resolved per run
                     raise ValueError(f"unknown {part} model: {m}")
             if model and model == backup:
                 raise ValueError(f"the {part} backup model must differ from the {part} model")

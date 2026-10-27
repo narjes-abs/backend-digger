@@ -26,7 +26,7 @@
 .gc-link-leaf { stroke-dasharray: 1; animation: gc-draw 500ms ease-out backwards; }
 .gc-link-draw {
   fill: none;
-  stroke: #fff;
+  stroke: var(--on-brand);
   stroke-width: 6;
   stroke-linecap: round;
   stroke-dasharray: 1;

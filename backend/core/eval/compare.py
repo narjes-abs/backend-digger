@@ -182,7 +182,8 @@ def _summary_value(run: dict[str, Any], group: str, name: str) -> float | None:
 def compare_many(runs: list[dict[str, Any]]) -> dict[str, Any]:
     """Compare 2-20 finished runs on the summary metrics all of them have (higher is better; `avg_calls`, lower is
     better and not on a 0-1 scale, is left out). `overall` = mean of those metrics; a run passes when none of them is
-    below its THRESHOLDS bad value; the winner is the passing run with the highest overall (None if none passes)."""
+    below its THRESHOLDS bad value; the winner is the passing run with the highest overall (None if none passes).
+    `metrics` holds only the shared ones; `own_metrics` holds every value of the run."""
     shared = [(g, n) for g, names in GROUPS.items() for n in names
               if n not in LOWER_IS_BETTER and all(_summary_value(r, g, n) is not None for r in runs)]
     names = [n for _g, n in shared]
@@ -190,6 +191,8 @@ def compare_many(runs: list[dict[str, Any]]) -> dict[str, Any]:
     for r in runs:
         cfg = r.get("config") or {}
         metrics = {n: _summary_value(r, g, n) for g, n in shared}
+        # every value the run has (also those some other run lacks, and avg_calls): the UI works out which metrics to drop
+        own = {n: v for g, names in GROUPS.items() for n in names if (v := _summary_value(r, g, n)) is not None}
         vals = [v for v in metrics.values() if v is not None]
         bad = [n for n, v in metrics.items() if status_for(n, v) == "bad"]
         questions = len(r.get("rows") or []) or int(r.get("total") or 0)
@@ -199,7 +202,7 @@ def compare_many(runs: list[dict[str, Any]]) -> dict[str, Any]:
             "answer_model": cfg.get("chat_model"), "judge_model": cfg.get("judge_model"),
             "judge_mode": cfg.get("judge_mode") or ("ragas" if cfg.get("judge_model") else None),
             "answer_format": answer_format(r), "testset": run_testset(r), "questions": questions,
-            "metrics": metrics, "overall": round(sum(vals) / len(vals), 4) if vals else None,
+            "metrics": metrics, "own_metrics": own, "overall": round(sum(vals) / len(vals), 4) if vals else None,
             "passes": bool(vals) and not bad, "bad_metrics": bad,
             "cost_per_question": round(float(cost) / questions, 6) if isinstance(cost, (int, float)) and questions else None,
         })

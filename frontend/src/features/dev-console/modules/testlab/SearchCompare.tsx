@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ALL_MODES, getRetrievalConfig, searchRetrieval, useBackendStatus } from '../../../../api/dev-real'
 import type { RetrievalHit, RetrievalMode, SearchReport } from '../../../../api/dev-real'
+import { Callout } from '../../../../design-system'
 import { BackendOffline } from '../../components'
 import { formatMs } from './lab-logic'
 import {
@@ -127,7 +128,7 @@ function Results({ report }: { report: SearchReport }) {
   return (
     <section aria-label="Search results" data-assist-id="search-results">
       <div className="sc-summary dc-card">
-        {none && <p className="sc-notice" role="alert">No good match in the knowledge base. The hits below are the closest, but none looks strong.</p>}
+        {none && <Callout role="alert">No good match in the knowledge base. The hits below are the closest, but none looks strong.</Callout>}
         <div className="sc-summary__head">
           <h2 className="dc-card__title">Summary for "{report.query}"</h2>
           {best ? (

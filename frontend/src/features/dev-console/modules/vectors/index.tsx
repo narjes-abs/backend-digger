@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ALL_MODES, getVectorChunk, getVectorMap, queryVectors, useBackendStatus } from '../../../../api/dev-real'
 import type { RetrievalMode, VectorChunk, VectorMap, VectorPoint, VectorQueryResult } from '../../../../api/dev-real'
+import { Callout, Fold, Legend, MetricRow, MetricTile } from '../../../../design-system'
 import { toneVar } from '../../../../components/charts/chart-utils'
 import { BackendOffline, ModulePage } from '../../components'
 import { VectorCanvas } from './VectorCanvas'
@@ -95,13 +96,13 @@ function VectorMapView() {
   const selectedPoint = map.points.find((p) => p.id === selected)
   return (
     <>
-      <div className="dc-kpis vm-kpis" aria-label="Summary">
-        <Kpi id="chunks" label="Chunks" value={summary.chunks} />
-        <Kpi id="sources" label="Sources" value={summary.sources} />
-        <Kpi id="near-duplicates" label="Near-duplicates" value={summary.duplicatePairs} hint={summary.duplicatePairs ? `${summary.duplicateChunks} chunks, cosine ≥ 0.97` : 'none at cosine ≥ 0.97'} />
-        <Kpi id="stale-share" label="Stale share" value={`${summary.stalePct}%`} hint="indexed more than 7 days ago" />
-      </div>
-      <p className="vm-note" role="note">{explainedNote(summary.explainedPct)}</p>
+      <MetricRow className="vm-kpis" aria-label="Summary">
+        <MetricTile data-assist-id="vectors-kpi-chunks" label="Chunks" value={summary.chunks} />
+        <MetricTile data-assist-id="vectors-kpi-sources" label="Sources" value={summary.sources} />
+        <MetricTile data-assist-id="vectors-kpi-near-duplicates" label="Near-duplicates" value={summary.duplicatePairs} hint={summary.duplicatePairs ? `${summary.duplicateChunks} chunks, cosine ≥ 0.97` : 'none at cosine ≥ 0.97'} />
+        <MetricTile data-assist-id="vectors-kpi-stale-share" label="Stale share" value={`${summary.stalePct}%`} hint="indexed more than 7 days ago" />
+      </MetricRow>
+      <Callout compact tone="info" role="note" className="vm-note">{explainedNote(summary.explainedPct)}</Callout>
 
       <QueryBox onResult={setQuery} result={query} points={map.points} onSelect={(id) => select(id, true)} />
 
@@ -115,29 +116,17 @@ function VectorMapView() {
       <div className="vm-layout">
         <div className="dc-card vm-mapcard" data-assist-id="vectors-map">
           <VectorCanvas map={map} toneOf={grouping.toneOf} labelOf={grouping.labelOf} colourLabel={colourBy} selected={selected} onSelect={(id) => select(id)} query={query} focusSeq={focusSeq} now={now} />
-          <ul className="chart__legend vm-legend" aria-label={`Colours by ${colourBy}`}>
-            {grouping.groups.map((g) => (
-              <li key={g.label}><span className="chart__swatch" style={{ background: toneVar(g.tone) }} />{g.label} <span className="dc-faint">{g.count}</span></li>
-            ))}
-            <li><span className="chart__swatch vm-swatch--stale" />stale, greyed</li>
-            <li><span className="vm-swatch--dup" />near-duplicate, circled</li>
-          </ul>
+          <Legend className="vm-legend" label={`Colours by ${colourBy}`} items={[
+            ...grouping.groups.map((g) => ({ label: g.label, tone: g.tone, count: g.count })),
+            { label: 'stale, greyed', swatch: 'faint' as const },
+            { label: 'near-duplicate, circled', swatch: 'ring' as const },
+          ]} />
         </div>
         <Panel point={selectedPoint} map={map} now={now} query={query} onSelect={(id) => select(id, true)} onClose={() => setSelected(null)} />
       </div>
 
       <ChunkList map={map} grouping={grouping} narrow={narrow} selected={selected} now={now} onSelect={(id) => select(id, true)} />
     </>
-  )
-}
-
-function Kpi({ id, label, value, hint }: { id: string; label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="dc-kpi" data-assist-id={`vectors-kpi-${id}`}>
-      <div className="dc-kpi__label">{label}</div>
-      <div className="dc-kpi__value">{value}</div>
-      {hint && <div className="dc-kpi__hint">{hint}</div>}
-    </div>
   )
 }
 
@@ -215,15 +204,14 @@ function Panel({ point, map, now, query, onSelect, onClose }: { point?: VectorPo
       {partners.length > 0 && (
         <p className="vm-partners">Near-identical to: {partners.map((p) => <Fragment key={p.id}><button type="button" className="dc-btn dc-btn--ghost" onClick={() => onSelect(p.id)}>{p.id}</button> ({p.cosine.toFixed(2)}) </Fragment>)}</p>
       )}
-      <details className="vm-details">
-        <summary>Details</summary>
+      <Fold strong title="Details" className="vm-details">
         <dl className="vm-meta">
           <dt>Chunk id</dt><dd>{point.id}</dd>
           {point.api_key && <><dt>api_key</dt><dd>{point.api_key}</dd></>}
           {point.indexed_at && <><dt>indexed_at</dt><dd>{point.indexed_at}</dd></>}
           {meta.filter(([k]) => !['api_key', 'indexed_at'].includes(k)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd></Fragment>)}
         </dl>
-      </details>
+      </Fold>
     </aside>
   )
 }
@@ -244,5 +232,5 @@ function ChunkList({ map, grouping, narrow, selected, now, onSelect }: { map: Ve
     </ul>
   )
   if (narrow) return <section className="vm-listwrap" aria-label="Chunk list"><h2 className="vm-list__title">Chunks</h2>{list}</section>
-  return <details className="vm-listwrap"><summary className="vm-list__title">Show chunk list ({map.points.length})</summary>{list}</details>
+  return <Fold strong className="vm-listwrap" title={`Show chunk list (${map.points.length})`}>{list}</Fold>
 }
