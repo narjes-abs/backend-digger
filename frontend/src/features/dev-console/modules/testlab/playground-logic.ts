@@ -7,13 +7,13 @@ export interface Pricing { in?: number; out?: number; models?: Record<string, { 
 
 interface ConfigLike {
   prices?: { chat_in: number; chat_out: number; unit: string } | null
-  models?: Array<{ id: string; price_in: number; price_out: number }> | null
+  models?: Array<{ id: string; price_in: number | null; price_out: number | null }> | null
 }
 
 /** Prices of a `/retrieval/config` response: the model registry (`models`) plus the flat chat prices; null when neither is usable. */
 export function pricingFromConfig(cfg: ConfigLike | null | undefined): Pricing | null {
   const models: Record<string, { in: number; out: number }> = {}
-  for (const m of cfg?.models ?? []) if (m && Number.isFinite(m.price_in) && Number.isFinite(m.price_out)) models[m.id] = { in: m.price_in, out: m.price_out }
+  for (const m of cfg?.models ?? []) if (m && typeof m.price_in === 'number' && typeof m.price_out === 'number' && Number.isFinite(m.price_in) && Number.isFinite(m.price_out)) models[m.id] = { in: m.price_in, out: m.price_out }
   const p = cfg?.prices
   const flat = p && p.unit === 'usd_per_1m_tokens' && Number.isFinite(p.chat_in) && Number.isFinite(p.chat_out) ? { in: p.chat_in, out: p.chat_out } : null
   const hasModels = Object.keys(models).length > 0
@@ -24,7 +24,7 @@ export function pricingFromConfig(cfg: ConfigLike | null | undefined): Pricing |
 /** Price of the model actually used when the registry knows it, else the chat price fields; null when neither is known. */
 export function priceFor(pricing: Pricing | null | undefined, model?: string | null): { in: number; out: number } | null {
   if (!pricing) return null
-  const m = model ? pricing.models?.[model] : undefined
+  const m = model ? pricing.models?.[model.replace(/^jev\//, '')] : undefined
   if (m) return m
   const { in: i, out: o } = pricing
   return typeof i === 'number' && typeof o === 'number' && Number.isFinite(i) && Number.isFinite(o) ? { in: i, out: o } : null

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { SettingSchema, SettingValue, SliceId } from '../../api/dev-types'
-import { formatStepValue, isSliceLocked } from './schema'
+import { isSliceLocked, splitAdvanced } from './schema'
+import { AdvancedFold, CompactRow, InfoIcon, NumberField } from './fields'
 import './forms.css'
 
 export interface SchemaFormProps {
@@ -18,13 +19,18 @@ export interface SchemaFormProps {
   readOnly?: boolean
   /** setting keys that the caller renders itself */
   skip?: string[]
+  /** setting keys with an unsaved change; a closed Advanced section opens by itself when it holds one */
+  changedKeys?: ReadonlySet<string>
 }
 
-export function SchemaForm({ settings, values, onChange, currentSlice, errors = {}, disabled = false, readOnly = false, skip = [] }: SchemaFormProps) {
+const NO_KEYS: ReadonlySet<string> = new Set()
+const firstSentence = (x: string) => x.split(/(?<=[.!?])\s/)[0]
+
+export function SchemaForm({ settings, values, onChange, currentSlice, errors = {}, disabled = false, readOnly = false, skip = [], changedKeys = NO_KEYS }: SchemaFormProps) {
   const uid = useId()
-  return (
-    <div className={`sf${readOnly ? ' sf--readonly' : ''}`}>
-      {settings.filter((s) => !skip.includes(s.key)).map((s) => {
+  const shown = settings.filter((s) => !skip.includes(s.key) && !isSliceLocked(s.slice, currentSlice))
+  const { visible, advanced, forceOpen } = splitAdvanced(shown, new Set(Object.keys(errors).filter((k) => errors[k])), changedKeys)
+  const renderRow = (s: SettingSchema) => {
         const locked = isSliceLocked(s.slice, currentSlice)
         const off = disabled || locked || readOnly
         const id = `${uid}-${s.key}`
@@ -33,7 +39,8 @@ export function SchemaForm({ settings, values, onChange, currentSlice, errors = 
         const error = errors[s.key]
         const describedBy = s.help || error ? hintId : undefined
         const common = { id, disabled: off, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined } as const
-        const hint = (s.help || error) && <p id={hintId} className={`sf__hint${error ? ' is-error' : ''}`}>{error ?? s.help}</p>
+        const longHelp = !error && s.help ? s.help.trim() !== firstSentence(s.help).trim() : false
+        const hint = (s.help || error) && <p id={hintId} className={`sf__hint${error ? ' is-error' : ''}`}>{error ?? (s.help ? firstSentence(s.help) : s.help)}</p>
         return (
           <div key={s.key} className={`sf__row${s.type === 'toggle' ? ' sf__row--toggle' : ''}${locked ? ' is-locked' : ''}${error ? ' has-error' : ''}`}>
             <div className="sf__head">
@@ -48,6 +55,7 @@ export function SchemaForm({ settings, values, onChange, currentSlice, errors = 
                   {locked && <span className="sf__pill" title={`Available from slice ${s.slice}`}>{s.slice}</span>}
                 </span>
               )}
+              {longHelp && s.help && <InfoIcon text={s.help} />}
               {s.type === 'toggle' && (
                 <input {...common} className="sf__switch" type="checkbox" role="switch" checked={Boolean(v)} onChange={(e) => onChange(s.key, e.target.checked)} />
               )}
@@ -55,17 +63,10 @@ export function SchemaForm({ settings, values, onChange, currentSlice, errors = 
             {s.type !== 'toggle' && (
               <div className="sf__control">
                 {s.type === 'number' && (
-                  <input {...common} className="sf__input sf__input--number" type="number" min={s.min} max={s.max} step={s.step ?? 1}
-                    value={typeof v === 'number' && !Number.isNaN(v) ? v : ''}
-                    onChange={(e) => onChange(s.key, e.target.value === '' ? NaN : Number(e.target.value))} />
+                  <NumberField {...common} value={typeof v === 'number' ? v : undefined} min={s.min} max={s.max} step={s.step ?? 1} onChange={(n) => onChange(s.key, n)} />
                 )}
                 {s.type === 'range' && (
-                  <div className="sf__range">
-                    <input {...common} type="range" min={s.min ?? 0} max={s.max ?? 1} step={s.step ?? 1} value={Number(v)}
-                      onChange={(e) => onChange(s.key, Number(e.target.value))} />
-                    <output htmlFor={id} className="sf__value">{formatStepValue(Number(v), s.step ?? 1)}</output>
-                    <div className="sf__ticks" aria-hidden="true"><span>{formatStepValue(s.min ?? 0, s.step ?? 1)}</span><span>{formatStepValue(s.max ?? 1, s.step ?? 1)}</span></div>
-                  </div>
+                  <NumberField {...common} value={Number.isNaN(Number(v)) ? undefined : Number(v)} min={s.min ?? 0} max={s.max ?? 1} step={s.step ?? 1} showRange onChange={(n) => onChange(s.key, n)} />
                 )}
                 {s.type === 'select' && (
                   <select {...common} className="sf__input" title={String(v)} value={String(v)} onChange={(e) => onChange(s.key, e.target.value)}>
@@ -82,7 +83,11 @@ export function SchemaForm({ settings, values, onChange, currentSlice, errors = 
             {hint}
           </div>
         )
-      })}
-    </div>
+  }
+  return (
+    <CompactRow className={readOnly ? 'sf--readonly' : ''}>
+      {visible.map(renderRow)}
+      {advanced.length > 0 && <AdvancedFold count={advanced.length} forceOpen={forceOpen}>{advanced.map(renderRow)}</AdvancedFold>}
+    </CompactRow>
   )
 }

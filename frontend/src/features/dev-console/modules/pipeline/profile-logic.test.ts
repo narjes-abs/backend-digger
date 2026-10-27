@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Profile } from '../../../../api/dev-types'
-import { activeModes, backupErrors, changedByGroup, copyName, defaultGroup, visibleSettings, differences, flowSteps, latestRunFor, modeErrors, newProfileId, renameError, shortModel, showValue, toggleMode, uniqueName } from './profile-logic'
+import { activeModes, backupErrors, changedByGroup, copyName, defaultGroup, visibleSettings, differences, flowSteps, latestRunFor, modeErrors, newProfileId, pickMode, renameError, shortModel, showValue, toggleMode, uniqueName } from './profile-logic'
 
 const p = (id: string, name: string): Profile => ({ id, name, values: {}, updated_at: '2026-10-20T09:00:00Z' })
 
@@ -35,6 +35,7 @@ describe('summary header logic', () => {
   it('shortModel and showValue', () => {
     expect(shortModel('openai/text-embedding-3-small')).toBe('text-embedding-3-small')
     expect(shortModel('plain')).toBe('plain')
+    expect(shortModel('jev/openai/gpt-5-mini')).toBe('gpt-5-mini')
     expect(shortModel(undefined)).toBe('?')
     expect(showValue(true)).toBe('on')
     expect(showValue(Number.NaN)).toBe('(empty)')
@@ -48,6 +49,15 @@ describe('summary header logic', () => {
     expect(steps.find((s) => s.id === 'generation')?.value).toBe('gpt-x · low')
     expect(steps.find((s) => s.id === 'load')?.href).toBe('/dev/ingest')
     expect(steps.find((s) => s.id === 'guards')?.card).toBe('guards')
+  })
+  it('pickMode: one choice sets the default and the modes on, and stays valid', () => {
+    const kw = pickMode(base, 'keyword')
+    expect(activeModes(kw)).toEqual(['keyword'])
+    expect(kw.retrieval_default_mode).toBe('keyword')
+    expect(modeErrors(kw)).toEqual({})
+    const hy = pickMode(kw, 'hybrid')
+    expect(activeModes(hy)).toEqual(['semantic', 'keyword', 'hybrid'])
+    expect(modeErrors(hy)).toEqual({})
   })
   it('modes: toggle and validation', () => {
     expect(activeModes(base)).toEqual(['semantic', 'keyword', 'hybrid'])

@@ -1,4 +1,4 @@
-"""Compare two runs or 2-10 runs (pure), the good/warn/bad status thresholds and the test set id of a run."""
+"""Compare two runs or 2-20 runs (pure), the good/warn/bad status thresholds and the test set id of a run."""
 
 import hashlib
 import json
@@ -147,12 +147,12 @@ def run_testset(run: dict[str, Any]) -> str | None:
 
 # ---- many runs -----------------------------------------------------------------------------------------------------
 
-MANY_MIN, MANY_MAX = 2, 10
+MANY_MIN, MANY_MAX = 2, 20
 TOO_FEW_QUESTIONS = 5
 
 
 def load_for_compare(run_ids: list[str], get: Callable[[str], dict[str, Any] | None]) -> list[dict[str, Any]]:
-    """The runs to compare, checked: 2-10 different ids of finished runs. Raises ValueError with a readable message."""
+    """The runs to compare, checked: 2-20 different ids of finished runs. Raises ValueError with a readable message."""
     if not isinstance(run_ids, list) or not all(isinstance(i, str) and i for i in run_ids):
         raise ValueError("run_ids must be a list of run ids")
     if len(run_ids) < MANY_MIN or len(run_ids) > MANY_MAX:
@@ -180,7 +180,7 @@ def _summary_value(run: dict[str, Any], group: str, name: str) -> float | None:
 
 
 def compare_many(runs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compare 2-10 finished runs on the summary metrics all of them have (higher is better; `avg_calls`, lower is
+    """Compare 2-20 finished runs on the summary metrics all of them have (higher is better; `avg_calls`, lower is
     better and not on a 0-1 scale, is left out). `overall` = mean of those metrics; a run passes when none of them is
     below its THRESHOLDS bad value; the winner is the passing run with the highest overall (None if none passes)."""
     shared = [(g, n) for g, names in GROUPS.items() for n in names

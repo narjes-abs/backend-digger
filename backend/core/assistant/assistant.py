@@ -171,14 +171,14 @@ def _assistant_settings() -> Settings:
         return get_settings()
 
 
-def _default_runtime() -> dict[str, Any]:
+def _default_runtime(settings: Settings | None = None) -> dict[str, Any]:
     """Agent and model of the `assistant` LLM use, rebuilt when the active profile changes its model, backup or
     effort (the shared index and checkpointer stay)."""
     from core.agent.model import make_use_model, make_use_pair
     from core.llm.registry import model_for
 
     index = default_index()
-    settings = _assistant_settings()
+    settings = settings or _assistant_settings()
     key = model_for(settings, "assistant")
     with _lock:
         if "agent" not in _runtime or _runtime.get("key") != key:
@@ -314,7 +314,9 @@ def _run(turn: _Turn, message: str, page: PageContext | None, agent: Any, llm: A
          voice: bool = False, console_root: Path | None = None) -> Iterator[ChatEvent]:
     question = validate_question(message, settings)
     if agent is None:
-        rt = _default_runtime()
+        from core.llm.jev import resolve
+
+        rt = _default_runtime(resolve(_assistant_settings(), "assistant", question))  # jev: picked per question
         agent, llm = rt["agent"], llm or rt["llm"]
     config = {"configurable": {"thread_id": thread_id(turn.session_id), "page_targets": [{"id": i, "label": l} for i, l in _targets(page).items()]},
               "recursion_limit": RECURSION_LIMIT}

@@ -12,6 +12,7 @@ import { RunPanel } from './RunPanel'
 import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, streamRunEvents, uploadFiles } from './ingest-api'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict } from './ingest-logic'
 import type { DocFilter, LiveDocStatus, LiveDocument, LiveSource } from './ingest-logic'
+import { TileGrid, tileAt } from '../../../../design-system'
 import './ingest.css'
 
 const STALE_DAYS = 7 // matches the backend default (STALE_DAYS)
@@ -171,6 +172,7 @@ export function LiveIngest() {
       {notice && <p className="dc-card dc-muted" role="status">{notice}</p>}
       {loadError && <p className="dc-card dc-error" role="alert">Could not load: {loadError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => void refresh()}>Retry</button></p>}
 
+      <TileGrid mode="spans">
       <section className="dc-section" data-assist-id="ingest-summary" aria-labelledby="ingest-h-summary">
         <div className="dc-card">
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-summary">Summary</h2></div>
@@ -221,14 +223,14 @@ export function LiveIngest() {
         </div>
       </section>
 
-      <section className="dc-section" data-assist-id="ingest-add-data" aria-labelledby="ingest-h-add">
+      <section className="dc-section" data-assist-id="ingest-add-data" aria-labelledby="ingest-h-add" style={tileAt(1, 6)}>
         <div className="dc-card">
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-add">Add data</h2></div>
           <AddData busy={running} onStart={() => undefined} onDemo={() => undefined} onAddUrl={() => Promise.resolve()} onStartFiles={(f) => void startUpload(f)} />
         </div>
       </section>
 
-      <section className="dc-section" data-assist-id="ingest-run" aria-labelledby="ingest-h-run">
+      <section className="dc-section" data-assist-id="ingest-run" aria-labelledby="ingest-h-run" style={tileAt(7, 6)}>
         <div className="dc-card">
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-run">Run progress</h2><RunViewToggle view={runView} onChange={setRunView} /></div>
           {runView === 'animation' ? <IngestOrb run={run} running={running} /> : <RunPanel run={run} busy={running || busy} onRetry={(file) => void startReindex({ files: [file], force: true }, run)} />}
@@ -287,6 +289,7 @@ export function LiveIngest() {
       <section className="dc-section" data-assist-id="ingest-feeds" aria-labelledby="ingest-h-feeds">
         <FeedsCard key={feedsKey} fetchFeeds={getFeeds} title="Feeds (one per run)" headingId="ingest-h-feeds" />
       </section>
+      </TileGrid>
 
       <ConfirmDialog
         open={!!pending}

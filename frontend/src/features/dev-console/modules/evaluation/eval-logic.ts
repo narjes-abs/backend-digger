@@ -498,7 +498,7 @@ export function withPair(prev: URLSearchParams, a: string, b: string): URLSearch
 // ---------- Compare tab: titles and "Use this config" ----------
 
 export const COMPARE_TAB_LABEL = 'Compare'
-export const MANY_TITLE = 'Compare runs · find the winner (2 to 10 runs)'
+export const MANY_TITLE = 'Compare runs · find the winner (2 to 20 runs)'
 export const PAIR_TITLE = 'Compare two runs in detail (A and B)'
 /** Heading of the run picker: how many finished runs the chosen test set has. */
 export const savedRunsLabel = (n: number): string => `Saved runs (${n}), newest first`

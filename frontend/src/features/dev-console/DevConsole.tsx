@@ -4,15 +4,17 @@ import { createDevClient } from '../../api/dev-client'
 import { isRealDevApi, useBackendStatus } from '../../api/dev-real'
 import { Assistant } from './assistant'
 import { PageContextProvider } from './assistant/page-context'
-import { ConfirmDialog } from './components/ConfirmDialog'
+import { ConfirmDialog } from '../../design-system'
 import { DevClientContext } from './context'
 import { useAsync } from './hooks'
 import { Icon } from './icons'
+import { DesignSystemPage } from './DesignSystemPage'
 import { RawLogViewer } from './RawLogViewer'
 import { DEV_MODULES } from './registry'
 import { readTheme, saveTheme, THEMES } from './theme'
 import type { ThemeId } from './theme'
 import { isSliceLocked } from '../../components/forms/schema'
+import '../../design-system/primitives.css'
 import './dev-console.css'
 
 function Rail({ onNavigate }: { onNavigate: () => void }) {
@@ -105,6 +107,7 @@ export default function DevConsole() {
             <Routes key={resetKey}>
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="logs/raw/:area" element={<RawLogViewer />} />
+              <Route path="design-system" element={<DesignSystemPage />} />
               {DEV_MODULES.map((m) => {
                 const Module = m.component
                 return <Route key={m.id} path={`${m.route}/*`} element={<Module />} />

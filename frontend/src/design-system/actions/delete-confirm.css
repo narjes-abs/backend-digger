@@ -1,0 +1,8 @@
+/* DeleteConfirm: minimal trash icon; first click arms it, second (Confirm) deletes. */
+.ds-delete { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ds-delete__err { margin: 0; font-size: 12px; color: var(--bad-text); }
+
+/* DeleteLink: plain red text, no border or background. */
+.ds-delete-link { padding: 4px 6px; border: 0; background: none; color: var(--bad-text); font-size: 13px; cursor: pointer; }
+.ds-delete-link:hover:not(:disabled) { text-decoration: underline; }
+.ds-delete-link:disabled { opacity: 0.5; cursor: not-allowed; }

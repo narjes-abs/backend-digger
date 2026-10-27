@@ -311,9 +311,6 @@
 .panel__ask .chips { flex-direction: column; align-items: flex-start; }
 .panel__ask .chip { white-space: normal; border-radius: 12px; }
 
-/* thin scrollbars with no track, so they sit on the glass like the rest of the UI */
-.panel, .panel * { scrollbar-width: thin; scrollbar-color: var(--edge-strong) transparent; }
-
 /* ---- ask bar ---- */
 .askbar {
   display: flex;

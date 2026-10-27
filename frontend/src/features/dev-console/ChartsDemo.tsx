@@ -1,4 +1,4 @@
-import { BarChart, LineChart, Ring, Sparkline, StackedBar, StageStrip } from '../../components/charts'
+import { BarChart, LineChart, Ring, Sparkline, StackedBar, StageStrip } from '../../design-system'
 import { AsyncView } from './components/AsyncView'
 import { RawLogLink } from './components/RawLogLink'
 import { useAsync } from './hooks'

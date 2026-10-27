@@ -8,7 +8,7 @@ from langchain_openai import ChatOpenAI
 
 from core.config import Settings, get_settings
 from core.llm.fallback import FallbackChatModel
-from core.llm.registry import USE_BY_KEY, model_for
+from core.llm.registry import JEV, USE_BY_KEY, model_for, strip_jev
 
 
 class ChatModelError(Exception):
@@ -20,6 +20,9 @@ def make_chat_model(settings: Settings | None = None, *, model: str | None = Non
     """One chat model: `model` (default: the user chat's `chat_model`) at `effort` (default: `agent_reasoning_effort`)."""
     settings = settings or get_settings()
     model = model if model is not None else settings.chat_model
+    if model == JEV:
+        raise ChatModelError("the model 'jev' must be resolved to a concrete model first (core/llm/jev.py)")
+    model = strip_jev(model)  # "jev/<id>" is a stored pick: the concrete model runs
     effort = effort if effort is not None else settings.agent_reasoning_effort
     timeout = timeout if timeout is not None else settings.request_timeout
     if not settings.openrouter_api_key:

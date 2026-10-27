@@ -1,0 +1,26 @@
+/* Puzzle grid (docs/ui-preferences.md section 2). The host holds container-type; the grid is its child, never the container itself.
+   Stacked below 880px, 12 columns from 880px, three balanced columns from 1100px (balanced mode). Colours: tokens only. */
+.ds-grid-host { container-type: inline-size; min-width: 0; }
+.ds-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.ds-grid > * { min-width: 0; }
+/* tiles / sections holding a card */
+.ds-grid > .dc-card, .ds-grid > .ds-tile { margin: 0; }
+.ds-grid > .dc-section { margin: 0; display: grid; }
+.ds-grid > .dc-section > .dc-card { margin: 0; box-sizing: border-box; min-width: 0; }
+.dc-card.ds-tile { display: block; padding: var(--tile-pad); transition: border-color 0.2s ease; }
+.dc-card.ds-tile.is-flash { border-color: var(--accent); }
+
+@container (min-width: 880px) {
+  .ds-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: row dense; }
+  /* pairs: two tiles per row, a last odd tile takes the full width */
+  .ds-grid--pairs > * { grid-column: span 6; }
+  .ds-grid--pairs > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* spans: full width unless the tile sets --tile-col (see tileAt()) */
+  .ds-grid--spans > * { grid-column: var(--tile-col, 1 / -1); grid-row: var(--tile-row, auto); }
+}
+/* balanced: step order kept top to bottom, no gaps between tiles */
+@container (min-width: 1100px) {
+  .ds-grid--balanced { display: block; columns: 3; column-gap: 12px; }
+  .ds-grid--balanced > * { break-inside: avoid; margin: 0 0 12px; grid-column: auto; }
+  .ds-grid--balanced > :last-child:nth-child(odd) { grid-column: auto; }
+}

@@ -1,144 +1,85 @@
-import { useElementWidth } from '../../../../components/charts/chart-utils'
-import '../../../../components/charts/charts.css'
-import { formatMetric } from './eval-logic'
-import type { TrendPoint } from './eval-logic'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import type { CompareManyResult, ManyRun } from './eval-types'
+import type { WinMode } from './multi-compare'
+import { ChartLegend, MultiLineChart, seriesStyle } from '../../../../design-system'
+import { winnerIn } from './compare-rules'
+import { runJudge, winnerNote, bestByGroup, chartGroups, hoverCard, lineSeries, pct, runMetricsText, runName, minAcceptable } from './multi-compare'
 
-const M = { top: 12, right: 12, bottom: 26, left: 34 }
+const MIN_ID = '__min__'
 
-/** One metric over runs on a 0-1 scale: dashed target line, gaps where the metric was not measured, best run ringed. */
-export function TrendChart({ points, target, best, title, height = 170 }: { points: TrendPoint[]; target: number; best: number; title: string; height?: number }) {
-  const [ref, width] = useElementWidth<HTMLDivElement>()
-  const n = points.length
-  const iw = width - M.left - M.right
-  const ih = height - M.top - M.bottom
-  const x = (i: number) => M.left + (n <= 1 ? iw / 2 : (i * iw) / (n - 1))
-  const y = (v: number) => M.top + ih - Math.min(1, Math.max(0, v)) * ih
-  const segments: string[] = []
-  let cur: string[] = []
-  points.forEach((p, i) => {
-    if (p.value === null) { if (cur.length) segments.push(cur.join(' ')); cur = [] } else cur.push(`${x(i)},${y(p.value)}`)
-  })
-  if (cur.length) segments.push(cur.join(' '))
-  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / 70))))
+/**
+ * The standard comparison chart: `MultiLineChart` (x = metrics with Overall first, one line per run, y = 0-100%) next to the shared side panel
+ * (win type, why the winner won, legend entries that hide or show a line, keys). The legend entries are display only, nothing is recalculated;
+ * the chart grows with the run count. With `hoverCard`, a column card lists every run high to low with the gap to the best.
+ */
+export function RunLines({ res, runs, title, height = Math.min(460, 316 + runs.length * 14), hoverCard: withCard = true, mode: modeProp, onMode }: { res: CompareManyResult; runs: ManyRun[]; title: string; height?: number; hoverCard?: boolean; mode?: WinMode; onMode?: (m: WinMode) => void }) {
+  const [hot, setHot] = useState<string | null>(null)
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const [modeState, setModeState] = useState<WinMode>('top')
+  const mode = modeProp ?? modeState
+  const setMode = (m: WinMode) => { setModeState(m); onMode?.(m) }
+  const toggle = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const winner = winnerIn(res.runs, res.shared_metrics, mode)
+  const groups = chartGroups(res, runs)
+  const order = sideOrder(runs, winner)
+  const series = lineSeries(res, runs).map((s, i) => ({ ...s, style: seriesStyle(i) }))
   return (
-    <div className="chart" ref={ref}>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
-        <title>{title}</title>
-        {[0, 0.5, 1].map((t) => (
-          <g key={t}>
-            <line className="chart__grid" x1={M.left} x2={width - M.right} y1={y(t)} y2={y(t)} />
-            <text className="chart__axis" x={M.left - 6} y={y(t)} textAnchor="end" dominantBaseline="middle">{t.toFixed(1)}</text>
-          </g>
-        ))}
-        <line className="eval-target" x1={M.left} x2={width - M.right} y1={y(target)} y2={y(target)} />
-        <text className="eval-target-label" x={M.left + 4} y={y(target) - 4} textAnchor="start">target {target.toFixed(2)}</text>
-        {points.map((p, i) => (i % step === 0 || i === n - 1) && (
-          <text key={p.run_id} className="chart__axis" x={x(i)} y={height - 8} textAnchor={n > 1 && i === n - 1 ? 'end' : n > 1 && i === 0 ? 'start' : 'middle'}>{p.label.length > 12 ? `${p.label.slice(0, 11)}…` : p.label}</text>
-        ))}
-        {segments.map((s, k) => <polyline key={k} className="eval-line" fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" points={s} />)}
-        {points.map((p, i) => p.value === null ? null : (
-          <g key={p.run_id}>
-            {i === best && <circle className="eval-best-ring" cx={x(i)} cy={y(p.value)} r={8} fill="none" strokeWidth={2} />}
-            <circle className="eval-dot" cx={x(i)} cy={y(p.value)} r={3.5}><title>{`${p.label}: ${formatMetric(p.value)}${i === best ? ' (best)' : ''}`}</title></circle>
-            {i === best && <text className="chart__value" x={x(i)} y={y(p.value) - 12} textAnchor={n > 1 && i === n - 1 ? 'end' : 'middle'}>best {formatMetric(p.value)}</text>}
-          </g>
-        ))}
-      </svg>
+    <div className="eval-lines-wrap">
+      <MultiLineChart className="eval-lines-chart" title={title} height={height} winner={winner} hidden={hidden} hot={hot} onHot={setHot} showMin={!hidden.has(MIN_ID)}
+        groups={groups.map((g) => ({ key: g.key, label: g.label, min: minAcceptable(g.key, res.shared_metrics) }))} series={series} best={bestByGroup(res, runs)}
+        summary={runs.map((r) => runMetricsText(r, res.shared_metrics))}
+        card={withCard ? (gi) => {
+          const rows = hoverCard(res, runs, groups[gi].key).filter((row) => !hidden.has(row.id))
+          const min = minAcceptable(groups[gi].key, res.shared_metrics)
+          return {
+            title: groups[gi].label, footer: min !== null ? `minimum ${pct(min)}` : undefined,
+            rows: rows.map((row) => ({ id: row.id, style: seriesStyle(runs.findIndex((r) => r.run_id === row.id)), label: row.id === winner ? '🏆' : '', tag: row.isBest ? <span className="dc-tag dc-tag--ok">best</span> : undefined, value: pct(row.value), note: row.deltaToBest ? `${row.deltaToBest > 0 ? '+' : ''}${row.deltaToBest} pts` : '' })),
+          }
+        } : undefined} />
+      <RunSide res={res} runs={runs} order={order} hidden={hidden} winner={winner} mode={mode} height={height} fill label="Lines (press to hide or show)"
+        onMode={setMode} onToggle={toggle} onAll={() => setHidden((h) => { const n = new Set(h); runs.forEach((r) => n.delete(r.run_id)); return n })} onNone={() => setHidden((h) => new Set([...h, ...runs.map((r) => r.run_id)]))} onHot={setHot}
+        value={(r) => pct(r.overall)}>
+        <ul className="eval-side__keys">
+          <li>
+            <label className={`chart-legend__row${hidden.has(MIN_ID) ? ' is-off' : ''}`}><input type="checkbox" checked={!hidden.has(MIN_ID)} onChange={() => toggle(MIN_ID)} aria-label="Show minimum acceptable line" /><svg width="22" height="10" aria-hidden="true"><line className="chart__min" x1="1" x2="21" y1="5" y2="5" /></svg>minimum acceptable</label>
+          </li>
+          <li className="chart__key"><svg width="22" height="16" aria-hidden="true"><circle className="chart__best-glow" cx="11" cy="8" r="7" /><circle className="chart__best-ring" cx="11" cy="8" r="4.5" fill="none" strokeWidth="2" /></svg>best for this metric</li>
+          <li className="chart__key"><svg width="22" height="10" aria-hidden="true"><line className="chart__halo chart__halo--key" x1="1" x2="21" y1="5" y2="5" strokeWidth="9" strokeLinecap="round" /><line className="chart__key-line" x1="1" x2="21" y1="5" y2="5" strokeWidth="3" strokeLinecap="round" /></svg>winner run (glowing line)</li>
+        </ul>
+      </RunSide>
     </div>
   )
 }
 
-export interface PairItem { label: string; a: number | null; b: number | null }
-
-/** Grouped bars, run A next to run B for each metric (0-1 scale). A missing value shows "–". */
-export function PairedBars({ items, nameA, nameB, title, height = 190 }: { items: PairItem[]; nameA: string; nameB: string; title: string; height?: number }) {
-  const [ref, width] = useElementWidth<HTMLDivElement>()
-  const iw = width - M.left - M.right
-  const ih = height - M.top - M.bottom
-  const slot = iw / Math.max(1, items.length)
-  const bw = Math.max(6, Math.min(28, slot * 0.34))
-  const y = (v: number) => M.top + ih - Math.min(1, Math.max(0, v)) * ih
-  const bar = (v: number | null, cx: number, cls: string, who: string, label: string) => v === null ? (
-    <text className="chart__axis" x={cx + bw / 2} y={M.top + ih - 4} textAnchor="middle">–</text>
-  ) : (
-    <g>
-      <rect className={cls} x={cx} y={y(v)} width={bw} height={Math.max(1, M.top + ih - y(v))} rx={2}><title>{`${who} - ${label}: ${formatMetric(v)}`}</title></rect>
-      <text className="chart__value" x={cx + bw / 2} y={y(v) - 3} textAnchor="middle">{formatMetric(v)}</text>
-    </g>
-  )
-  return (
-    <div className="chart" ref={ref}>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
-        <title>{title}</title>
-        {[0, 0.5, 1].map((t) => (
-          <g key={t}>
-            <line className="chart__grid" x1={M.left} x2={width - M.right} y1={y(t)} y2={y(t)} />
-            <text className="chart__axis" x={M.left - 6} y={y(t)} textAnchor="end" dominantBaseline="middle">{t.toFixed(1)}</text>
-          </g>
-        ))}
-        {items.map((it, i) => {
-          const c = M.left + slot * i + slot / 2
-          return (
-            <g key={it.label}>
-              {bar(it.a, c - bw - 1, 'eval-bar-a', nameA, it.label)}
-              {bar(it.b, c + 1, 'eval-bar-b', nameB, it.label)}
-              <text className="chart__axis" x={c} y={height - 8} textAnchor="middle">{it.label.length > 16 ? `${it.label.slice(0, 15)}…` : it.label}</text>
-            </g>
-          )
-        })}
-      </svg>
-      <ul className="chart__legend">
-        <li><span className="chart__swatch eval-sw-a" />A: {nameA}</li>
-        <li><span className="chart__swatch eval-sw-b" />B: {nameB}</li>
-      </ul>
-    </div>
-  )
+export interface RunSideProps {
+  res: CompareManyResult; runs: ManyRun[]; order: number[]; hidden: Set<string>; winner: string | null; mode: WinMode; height?: number | string; label: string
+  onMode: (m: WinMode) => void; onToggle: (id: string) => void; onAll: () => void; onNone: () => void; onHot: (id: string | null) => void
+  /** replaces the one-line "why the winner won" (a chart with several winners) */
+  note?: ReactNode
+  /** right-hand value of a run's row */
+  value?: (r: ManyRun) => ReactNode
+  /** extra rows pinned under the run list (keys) */
+  children?: ReactNode
+  /** stretch to the height of the neighbouring boxes: framed panel, run rows share the free height */
+  fill?: boolean
 }
-
-export interface ManySeries { id: string; name: string; model: string; winner: boolean; detail?: string }
-export interface ManyGroup { key: string; label: string; values: Array<number | null> }
-
-/** Grouped bars: x = metrics (Overall first), one colour per run, the winner's bars emphasised. Values 0-1 shown as %. */
-export function GroupedBars({ groups, series, title, hasWinner = false, height = 240 }: { groups: ManyGroup[]; series: ManySeries[]; title: string; hasWinner?: boolean; height?: number }) {
-  const [ref, width] = useElementWidth<HTMLDivElement>()
-  const iw = width - M.left - M.right
-  const ih = height - M.top - M.bottom
-  const minBw = 4
-  const slot = Math.max(iw / Math.max(1, groups.length), series.length * minBw + 12)
-  const bw = Math.max(minBw, Math.min(24, (slot * 0.8) / Math.max(1, series.length)))
-  const svgW = Math.max(width, M.left + M.right + slot * groups.length)
-  const y = (v: number) => M.top + ih - Math.min(1, Math.max(0, v)) * ih
-  const pctText = (v: number) => `${Math.round(v * 100)}%`
+/** The right-hand section shared by the line and radar charts: win type, why the winner won, show/hide checkboxes with All / None, runs sorted winner first. */
+export function RunSide({ res, runs, order, hidden, winner, mode, height, label, note, onMode, onToggle, onAll, onNone, onHot, value, children, fill }: RunSideProps) {
+  const items = order.map((i) => { const r = runs[i]; return { id: r.run_id, label: `${r.run_id === winner ? '🏆 ' : ''}${runName(r)}`, sub: runJudge(r), style: seriesStyle(i), value: value?.(r), title: runMetricsText(r, res.shared_metrics) } })
   return (
-    <div className="chart" ref={ref}>
-      <div style={{ overflowX: 'auto' }}>
-      <svg width={svgW} height={height} viewBox={`0 0 ${svgW} ${height}`} role="img" aria-label={title}>
-        <title>{title}</title>
-        {[0, 0.5, 1].map((t) => (
-          <g key={t}>
-            <line className="chart__grid" x1={M.left} x2={svgW - M.right} y1={y(t)} y2={y(t)} />
-            <text className="chart__axis" x={M.left - 6} y={y(t)} textAnchor="end" dominantBaseline="middle">{Math.round(t * 100)}%</text>
-          </g>
-        ))}
-        {groups.map((g, gi) => {
-          const c = M.left + slot * gi + slot / 2
-          const x0 = c - (bw * series.length) / 2
-          return (
-            <g key={g.key}>
-              {g.values.map((v, i) => v === null ? null : (
-                <rect key={series[i].id} className={`eval-gbar eval-gbar--${(i % 6) + 1}${i >= 6 ? ' eval-gbar--alt' : ''}${hasWinner ? (series[i].winner ? ' eval-gbar--win' : ' eval-gbar--dim') : ''}`} x={x0 + i * bw} y={y(v)} width={Math.max(2, bw - 1)} height={Math.max(1, M.top + ih - y(v))} rx={2}>
-                  <title>{`${series[i].name} (${series[i].model}) - ${g.label}: ${pctText(v)}${series[i].winner ? ' (winner)' : ''}`}</title>
-                </rect>
-              ))}
-              <text className="chart__axis" x={c} y={height - 8} textAnchor="middle">{g.label.length > 14 ? `${g.label.slice(0, 13)}…` : g.label}</text>
-            </g>
-          )
-        })}
-      </svg>
+    <aside className={`eval-side${fill ? ' eval-side--fill' : ''}`} style={{ height }} aria-label={label}>
+      <div className="dc-seg" role="group" aria-label="Win type">
+        <button type="button" className="dc-seg__btn" aria-pressed={mode === 'top'} onClick={() => onMode('top')}>Top scorer</button>
+        <button type="button" className="dc-seg__btn" aria-pressed={mode === 'balanced'} onClick={() => onMode('balanced')}>Balanced</button>
       </div>
-      <ul className="chart__legend">
-        {series.map((s, i) => <li key={s.id} title={s.detail} tabIndex={s.detail ? 0 : undefined} aria-label={s.detail}><span className={`chart__swatch eval-sw--${(i % 6) + 1}${i >= 6 ? ' eval-sw--alt' : ''}`} />{s.winner ? '🏆 ' : ''}{s.name} ({s.model})</li>)}
-      </ul>
-    </div>
+      <p className="eval-note eval-side__why" role="status">{note ?? (winner ? `${runName(runs.find((r) => r.run_id === winner)!)}: ${winnerNote(res, mode, winner)}` : 'No winner: no run is above the minimum on every metric.')}</p>
+      <ChartLegend label="Runs (tick to show or hide)" items={items} hidden={hidden} onToggle={onToggle} onAll={onAll} onNone={onNone} onHover={onHot} dense={runs.length > 6} />
+      {children}
+    </aside>
   )
 }
+
+/** Side-panel order: the winner first, then overall high to low. Returns indexes into `runs`. */
+export const sideOrder = (runs: ManyRun[], winner: string | null): number[] =>
+  runs.map((_, i) => i).sort((a, b) => Number(runs[b].run_id === winner) - Number(runs[a].run_id === winner) || (runs[b].overall ?? -1) - (runs[a].overall ?? -1))

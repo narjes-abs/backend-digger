@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { diffValues } from '../../../../components/forms'
@@ -9,7 +9,7 @@ import { ManyCompare } from './ManyCompare'
 import {
   PAIR_TITLE, deltaDirection, deltaOf, formatDelta, formatFlipped, formatMismatchText, groupCompare, groupLabel, defaultPair, resolveRunAlias, withPair, lowerIsBetter, metricInfo, metricLabel, verdictLine, winnerLabel, winnerOf,
 } from './eval-logic'
-import { PairedBars } from './EvalCharts'
+import { PairedBars } from '../../../../design-system'
 import { MetricNum } from './RunsTab'
 import type { CompareResult, EvalRun } from './eval-types'
 
@@ -19,7 +19,8 @@ export function CompareTab() {
   const [error, setError] = useState('')
   // `?a=&b=` links (the assistant, "Compare two in detail") open the two-run view
   const [mode, setMode] = useState<'many' | 'pair'>(params.has('a') || params.has('b') ? 'pair' : 'many')
-  useEffect(() => { listRuns().then(setRuns, (e: unknown) => setError(e instanceof Error ? e.message : String(e))) }, [])
+  const reload = useCallback(() => { listRuns().then(setRuns, (e: unknown) => setError(e instanceof Error ? e.message : String(e))) }, [])
+  useEffect(() => { reload() }, [reload])
   const goPair = (a: string, b: string) => { setParams((prev) => withPair(prev, a, b), { replace: true }); setMode('pair') }
   if (error) return <p className="dc-card dc-error" role="alert">Could not load runs: {error}</p>
   if (!runs) return <div className="dc-card dc-empty" role="status">Loading...</div>
@@ -29,7 +30,7 @@ export function CompareTab() {
         <button type="button" className="dc-btn" aria-pressed={mode === 'many'} onClick={() => setMode('many')}>Find the winner</button>
         <button type="button" className="dc-btn" aria-pressed={mode === 'pair'} onClick={() => setMode('pair')}>Compare two in detail</button>
       </div>
-      {mode === 'many' ? <ManyCompare runs={runs} onPair={goPair} /> : <PairCompare runs={runs} />}
+      {mode === 'many' ? <ManyCompare runs={runs} onPair={goPair} onDeleted={reload} /> : <PairCompare runs={runs} />}
     </>
   )
 }

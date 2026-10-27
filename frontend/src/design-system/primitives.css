@@ -1,0 +1,70 @@
+/* Design-system primitives (class prefix dc-). Colours come from tokens only. Moved unchanged from dev-console.css. */
+
+/* glass surfaces: one recipe. Inner boxes of a card do NOT blur again (no nested backdrop-filter). */
+.dc-card, .dc-kpi, .dc-table-wrap, .dc-dialog, .dc-btn, .dc-seg {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+.dc-seg { display: flex; border: 1px solid var(--glass-edge); border-radius: 999px; overflow: hidden; }
+.dc-seg__btn { padding: 5px 12px; border: 0; background: var(--surface-glass); color: var(--text-muted); font-size: 13px; }
+.dc-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* ---- cards, grid, kpi ---- */
+.dc-card { background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-panel); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); padding: 16px; min-width: 0; }
+.dc-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.dc-card__title { margin: 0; font-size: 15px; font-weight: 600; }
+.dc-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(var(--dc-min, 280px), 100%), 1fr)); }
+.dc-stack { display: grid; gap: 16px; }
+.dc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dc-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.dc-kpi { background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-card); padding: 12px 14px; }
+.dc-kpi__label { font-size: 12px; color: var(--text-muted); }
+.dc-kpi__value { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.dc-kpi__hint { font-size: 12px; color: var(--text-faint); }
+.dc-spark-row { display: grid; grid-template-columns: minmax(0, 1.2fr) auto minmax(80px, 1fr); align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; }
+.dc-spark-row span { color: var(--text-muted); }
+
+/* ---- text helpers ---- */
+.dc-muted { color: var(--text-muted); }
+.dc-faint { color: var(--text-faint); font-size: 12px; }
+.dc-link { color: var(--accent-strong); text-decoration: none; font-size: 13px; }
+.dc-link:hover { text-decoration: underline; }
+.dc-briefing { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.dc-briefing li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-weight: 300; }
+.dc-empty { color: var(--text-muted); text-align: center; padding: 28px 16px; }
+.dc-error { color: var(--bad-text); border-color: var(--bad); }
+/* ---- buttons, tags ---- */
+.dc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--edge-strong); border-radius: 8px; background: var(--surface-raised); color: var(--text); text-decoration: none; font-size: 14px; }
+.dc-btn:hover:not(:disabled) { border-color: var(--accent-strong); }
+.dc-btn:disabled, .dc-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.dc-btn--sm { padding: 5px 11px; font-size: 13px; }
+.dc-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+.dc-btn--danger { background: var(--bad); border-color: var(--bad); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+.dc-btn--ghost { background: none; border: 0; color: var(--accent-strong); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dc-tag { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--edge-strong); border-radius: 999px; font-size: 11px; color: var(--text-muted); background: var(--surface-raised); white-space: nowrap; }
+.dc-tag--ok { color: var(--ok-text); border-color: var(--ok); }
+.dc-tag--warn { color: var(--warn-text); border-color: var(--warn); }
+.dc-tag--bad { color: var(--bad-text); border-color: var(--bad); }
+.dc-tag--slice { color: var(--brain-text); border-color: var(--brain); }
+
+/* ---- tables, tabs, form controls ---- */
+.dc-table-wrap { overflow-x: auto; border: 1px solid var(--glass-edge); border-radius: var(--radius-card); background: var(--surface-glass); }
+.dc-card .dc-table-wrap { border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dc-table th { text-align: left; font-weight: 600; color: var(--text-muted); padding: 9px 12px; border-bottom: 1px solid var(--edge-strong); white-space: nowrap; }
+.dc-table td { padding: 9px 12px; border-bottom: 1px solid var(--rule); font-weight: 300; vertical-align: top; }
+.dc-table tr:last-child td { border-bottom: 0; }
+.dc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin-bottom: 16px; overflow-x: auto; }
+.dc-tab { padding: 8px 14px; border: 0; background: none; color: var(--text-muted); white-space: nowrap; }
+.dc-tab[aria-selected='true'] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent-strong); font-weight: 600; }
+.dc-input { padding: 6px 10px; border: 1px solid var(--field-edge); border-radius: 8px; background: var(--surface); box-shadow: inset 0 1px 0 var(--glass-highlight); color: var(--text); min-width: 0; }
+.dc-field { display: grid; gap: 4px; font-size: 13px; color: var(--text-muted); }
+
+/* ---- confirm dialog ---- */
+.dc-dialog { padding: 0; border: 1px solid var(--glass-edge); border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--text); max-width: min(440px, calc(100vw - 32px)); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); }
+.dc-dialog::backdrop { background: var(--scrim); }
+.dc-dialog__body { padding: 20px; display: grid; gap: 12px; }
+.dc-dialog__title { margin: 0; font-size: 17px; }
+.dc-dialog__text { color: var(--text-muted); font-weight: 300; }
+.dc-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }

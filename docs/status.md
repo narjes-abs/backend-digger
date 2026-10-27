@@ -10,7 +10,7 @@ which APIs a new feature needs. Also the Sprint 2 Part 5 course project (LangCha
   evaluation judge, assistant) from a 5-model registry with built-in prices; backup on provider errors, 60 s sticky
   cooldown. `JUDGE_MODEL` and price env vars are no longer used.
 - Developer console: answer-check KPIs (Overview), Reports → Answer check + feedback list, fallbacks in Errors,
-  Evaluation Compare "Find the winner" over 2-10 runs (`evaluation-module.md`, `design-dev-console.md`).
+  Evaluation Compare "Find the winner" over 2-20 runs (`evaluation-module.md`, `design-dev-console.md`).
 - Open: guardrails upgrade (next topic), user/developer access split, 8 pending diagram items.
 The sections below are the older history.
 

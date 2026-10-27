@@ -1,4 +1,4 @@
-import type { KpiCompare } from '../../../api/dev-types'
+import type { KpiCompare } from '../../api/dev-types'
 import { deltaLabel, deltaOf } from './delta-logic'
 
 /** Arrow and amount against the previous period; green when better, red when worse. */

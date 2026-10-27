@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from core.llm.registry import USE_BY_KEY, other_than
+from core.llm.registry import JEV, USE_BY_KEY, other_than
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_DIR = BACKEND_DIR.parent
@@ -125,7 +125,7 @@ def _llm_env(chat_model: str) -> dict[str, str]:
         env = f"LLM_{key.upper()}_"
         model = chat_model if key == "chat" else (os.getenv(env + "MODEL") or use.model)
         backup = os.getenv(env + "BACKUP") or use.backup
-        if backup == model:
+        if backup == model or backup == JEV:
             backup = other_than(model)
         out[f"llm_{key}_backup"] = backup
         if key != "chat":

@@ -1,21 +1,28 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isRealDevApi, useBackendStatus } from '../../../../api/dev-real'
 import type { PipelineSchema, Profile, SettingValue } from '../../../../api/dev-types'
-import { applyDefaults, diffValues, isSliceLocked, SchemaForm, validate } from '../../../../components/forms'
+import { applyDefaults, Callout, diffValues, isSliceLocked, SchemaForm, Tile, TileGrid, validate } from '../../../../design-system'
 import { formatAgo } from '../../../../api/dev-logic'
 import { usePageContext } from '../../assistant/page-context'
 import { useDevClient } from '../../context'
 import { useAsync } from '../../hooks'
 import { AsyncView, ConfirmDialog, ModulePage } from '../../components'
-import { listRuns } from '../evaluation/eval-api'
-import type { EvalRun } from '../evaluation/eval-types'
-import { backupErrors, changedByGroup, copyName, defaultGroup, differences, latestRunFor, modeErrors, renameError, showValue, visibleSettings } from './profile-logic'
-import { FlowStrip, ModePicker, ProfileSummary } from './summary'
+import { backupErrors, changedByGroup, copyName, defaultGroup, modeErrors, renameError, showValue, visibleSettings } from './profile-logic'
+import { FlowStrip, ModePicker } from './summary'
+import { StepWinner } from './StepWinner'
+import { useLatestComparison } from '../evaluation/useLatestComparison'
 import { mockPipelineApi, realPipelineApi } from './profile-api'
 import type { PipelineApi } from './profile-api'
 import './pipeline.css'
+
+/** Sets ?profile while keeping other params. */
+function withProfile(params: URLSearchParams, id: string) {
+  const next = new URLSearchParams(params)
+  next.set('profile', id)
+  return next
+}
 
 type Values = Record<string, SettingValue>
 
@@ -39,6 +46,7 @@ export default function Module() {
 
 function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: PipelineSchema; initialProfiles: Profile[] }) {
   const navigate = useNavigate()
+  const cmp = useLatestComparison()
   const [params, setParams] = useSearchParams()
   const allSettings = useMemo(() => schema.steps.flatMap((s) => s.settings), [schema])
 
@@ -65,20 +73,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   const errorKeys = Object.keys(errors)
   const compareProfile = profiles.find((p) => p.id === compareId && p.id !== selected.id)
   const labelOf = useMemo(() => new Map(allSettings.map((s) => [s.key, s.label])), [allSettings])
-  const defaultProfile = profiles.find((p) => p.builtin) ?? profiles.find((p) => p.id === 'default')
-  const isDefault = selected.id === defaultProfile?.id
-  const vsDefault = useMemo(
-    () => (defaultProfile && !isDefault ? differences(draft, applyDefaults(allSettings, defaultProfile.values), labelOf) : []),
-    [defaultProfile, isDefault, draft, allSettings, labelOf],
-  )
-  const [runs, setRuns] = useState<EvalRun[] | null>(null)
-  useEffect(() => {
-    if (!api.real) return
-    let live = true
-    listRuns().then((r) => { if (live) setRuns(r) }).catch(() => { if (live) setRuns([]) })
-    return () => { live = false }
-  }, [api])
-  const latestRun = runs ? latestRunFor(runs, selected.id) : undefined
   const stepOfKey = useMemo(() => new Map(schema.steps.flatMap((st) => st.settings.map((x) => [x.key, st.id] as [string, string]))), [schema])
   const changedSteps = useMemo(() => new Set([...changed].map((k) => stepOfKey.get(k) ?? '')), [changed, stepOfKey])
   const reindexSteps = useMemo(() => new Set((selected.reindex_keys ?? []).map((k) => stepOfKey.get(k) ?? '')), [selected, stepOfKey])
@@ -110,7 +104,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
     setRenaming(false)
     setMessage('')
     setFailure('')
-    setParams({ profile: id }, { replace: true })
+    setParams(withProfile(params, id), { replace: true })
   }
 
   function requestSwitch(id: string) {
@@ -150,7 +144,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
       setSelectedId(r.created.id)
       setCompareId('')
       setMessage(`Created "${name}" from the current values.`)
-      setParams({ profile: r.created.id }, { replace: true })
+      setParams(withProfile(params, r.created.id), { replace: true })
     }
   }
 
@@ -173,7 +167,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
     const first = next.find((p) => p.active) ?? next[0]
     setSelectedId(first.id)
     setDraft(applyDefaults(allSettings, first.values))
-    setParams({ profile: first.id }, { replace: true })
+    setParams(withProfile(params, first.id), { replace: true })
     setMessage(`Deleted profile "${selected.name}".`)
   }
 
@@ -193,8 +187,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
 
   const renameErr = renaming ? renameError(renameValue, selected, profiles) : undefined
 
-  return (
-    <>
+  const barEl = (
       <div className="pipeline-bar">
         <label className="dc-field">
           Profile
@@ -220,44 +213,32 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
           {dirty ? 'Save and test this profile' : 'Test this profile'}
         </button>
       </div>
+  )
 
-      {readOnly ? (
-        <div className="pipeline-readonly" data-assist-id="pipeline-readonly" role="status">
-          <span className="pipeline-readonly__icon" aria-hidden="true">&#128274;</span>
-          <p>Default follows backend/.env: it is read-only. Duplicate it to edit.</p>
-          <button type="button" className="dc-btn dc-btn--primary" onClick={duplicate} disabled={busy}>Duplicate to edit</button>
-        </div>
+  const notesEl = readOnly ? (
+        <Callout icon="&#128274;" data-assist-id="pipeline-readonly" role="status" actions={<button type="button" className="dc-btn dc-btn--primary" onClick={duplicate} disabled={busy}>Duplicate to edit</button>}>
+          Default follows backend/.env: it is read-only. Duplicate it to edit.
+        </Callout>
       ) : (
         <p className="dc-faint pipeline-saved">
           {selected.active && <span className="dc-tag dc-tag--ok" style={{ marginRight: 6 }}>active</span>}
           {`Profile "${selected.name}" last saved ${formatAgo(selected.updated_at)}.`}
         </p>
-      )}
+      )
 
-      {selected.needs_reindex && (
-        <div className="dc-card pipeline-reindex" role="alert">
+  const reindexEl = selected.needs_reindex && (
+        <Callout role="alert">
           <b>This profile needs a re-index.</b>{' '}
           It differs from the data in the index: {(selected.reindex_keys ?? []).map((k) => labelOf.get(k) ?? k).join(', ')}. Search and answers keep using the existing chunks until the data is re-indexed.{' '}
           <Link className="dc-btn dc-btn--sm" to="/dev/ingest">Re-index in Data sources</Link>
-        </div>
-      )}
+        </Callout>
+      )
 
-      <ProfileSummary
-        selectedName={selected.name}
-        activeName={profiles.find((p) => p.active)?.name}
-        isDefault={isDefault}
-        diffs={vsDefault}
-        needsReindex={selected.needs_reindex === true}
-        reindexLabels={(selected.reindex_keys ?? []).map((k) => labelOf.get(k) ?? k)}
-        runsKnown={runs !== null}
-        latestRun={latestRun}
-        onTest={() => { void testProfile() }}
-        testDisabled={busy || errorKeys.length > 0}
-        testLabel="Test this profile"
-      />
+  const flowEl = (
       <FlowStrip values={draft} changedSteps={changedSteps} reindexSteps={reindexSteps} />
+  )
 
-      {renaming && (
+  const renameEl = renaming && (
         <form className="pipeline-rename" onSubmit={rename} aria-label="Rename profile">
           <label className="dc-field">
             New name
@@ -267,14 +248,16 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
           <button type="button" className="dc-btn dc-btn--sm" onClick={() => setRenaming(false)} style={{ alignSelf: 'flex-end' }}>Cancel</button>
           {renameErr && <p className="pipeline-rename__err" role="alert">{renameErr}</p>}
         </form>
-      )}
+      )
 
+  const statusEl = (
       <div role="status" aria-live="polite">
         {message && !dirty && <p className="dc-muted" style={{ margin: '0 0 12px' }}>{message}</p>}
         {failure && <p className="dc-error" role="alert">{failure}</p>}
       </div>
+  )
 
-      {compareProfile && (
+  const diffEl = compareProfile && (
         <section className="dc-card pipeline-diff" data-assist-id="pipeline-diff" aria-label={`Differences between ${selected.name} and ${compareProfile.name}`}>
           <div className="dc-card__head">
             <h2 className="dc-card__title">Diff: {selected.name}{dirty ? ' (with unsaved changes)' : ''} vs {compareProfile.name}</h2>
@@ -297,10 +280,9 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
             </div>
           )}
         </section>
-      )}
+      )
 
-      <div className="pipeline-cards">
-        {schema.steps.map((step) => {
+  const renderStep = (step: PipelineSchema['steps'][number]) => {
           const stepChanged = step.settings.filter((s) => changed.has(s.key)).length
           const locked = isSliceLocked(step.slice, schema.current_slice)
           const sel = step.group_selector
@@ -308,15 +290,13 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
           const perGroup = changedByGroup(step, changed)
           const badPerGroup = new Set(step.settings.filter((x) => x.group && errors[x.key]).map((x) => x.group))
           return (
-            <section key={step.id} className="dc-card" data-assist-id={`pipeline-step-${step.id}`} aria-labelledby={`pipeline-step-${step.id}`}>
-              <div className="dc-card__head">
-                <h2 className="dc-card__title" id={`pipeline-step-${step.id}`}>{step.label}</h2>
+            <Tile key={step.id} data-assist-id={`pipeline-step-${step.id}`} title={step.label} titleId={`pipeline-step-${step.id}`} actions={
                 <span className="pipeline-step__tags">
                   {readOnly && <span className="dc-tag" title="Read-only profile">read-only</span>}
                   {stepChanged > 0 && <span className="dc-tag dc-tag--warn">{stepChanged} changed</span>}
                   <span className={`dc-tag${locked ? ' dc-tag--slice' : ''}`} title={locked ? `Available from slice ${step.slice}` : `Slice ${step.slice}`}>{step.slice}</span>
                 </span>
-              </div>
+              }>
               <p className="pipeline-step__desc">{step.description}</p>
               {step.id === 'retrieval' && (
                 <ModePicker values={draft} errors={errors} disabled={busy || readOnly || locked} defaultSetting={step.settings.find((x) => x.key === 'retrieval_default_mode')}
@@ -343,11 +323,25 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
                 currentSlice={schema.current_slice}
                 errors={errors}
                 disabled={busy}
+                changedKeys={changed}
                 onChange={(key, value) => { setMessage(''); setDraft((d) => ({ ...d, [key]: value })) }}
               />
-            </section>
+              <StepWinner stepId={step.id} cmp={cmp} />
+            </Tile>
           )
-        })}
+        }
+
+  return (
+    <>
+      <div className="pipeline-page">
+        {barEl}
+        {notesEl}
+        {renameEl}
+        {statusEl}
+        {diffEl}
+        {reindexEl}
+        {flowEl}
+        <TileGrid balanced>{schema.steps.map(renderStep)}</TileGrid>
       </div>
 
       {dirty && (

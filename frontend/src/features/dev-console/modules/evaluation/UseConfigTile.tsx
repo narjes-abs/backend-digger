@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Profile } from '../../../../api/dev-types'
+import { Callout, Tile, tileAt } from '../../../../design-system'
 import { realPipelineApi, realSettingLabels } from '../pipeline/profile-api'
 import { profileChanges, showVal, valuesFromRunConfig, winnerProfileName } from './eval-logic'
 import type { SettingChange } from './eval-logic'
@@ -41,12 +42,11 @@ export function UseConfigTile({ run, runName, hasWinner }: { run: EvalRun | unde
   }
 
   return (
-    <section className="eval-tile eval-tile--config" data-assist-id="eval-use-config" aria-label="Use this config">
-      <h3 className="eval-tile__title">Use this config</h3>
+    <Tile className="eval-stack" title="Use this config" titleId="eval-config-title" data-assist-id="eval-use-config" style={tileAt(8, 5)}>
       {saved ? (
         <>
           <p role="status" style={{ margin: 0 }}>Saved as new profile <b>{saved.profile.name}</b>{saved.activated ? ' and made active' : ''}. <Link to={`/dev/pipeline?profile=${encodeURIComponent(saved.profile.id)}`}>Open in Pipeline</Link></p>
-          {saved.profile.needs_reindex && <div className="eval-attn" role="status"><strong>Re-index needed</strong><span>This profile changes settings that need a new index before they take effect.</span></div>}
+          {saved.profile.needs_reindex && <Callout compact role="status"><b>Re-index needed</b> This profile changes settings that need a new index before they take effect.</Callout>}
         </>
       ) : plan ? (
         <>
@@ -57,7 +57,7 @@ export function UseConfigTile({ run, runName, hasWinner }: { run: EvalRun | unde
               {plan.changes.map((c) => <li key={c.key}><span className="eval-flow__model">{c.label}</span><span className="dc-muted">{showVal(c.from)} → {showVal(c.to)}</span></li>)}
             </ul>
           )}
-          <div className="eval-attn"><strong>Answer model not copied</strong><span>The run's answer model is the evaluation model; the chat model in the profile is not changed.</span></div>
+          <Callout compact><b>Answer model not copied</b> The run's answer model is the evaluation model; the chat model in the profile is not changed.</Callout>
           <div className="eval-toolbar">
             <button type="button" className="dc-btn" disabled={busy || !name.trim()} onClick={() => { void save(false) }}>Save as new profile</button>
             <button type="button" className="dc-btn" disabled={busy || !name.trim()} onClick={() => { void save(true) }}>Save and activate</button>
@@ -73,6 +73,6 @@ export function UseConfigTile({ run, runName, hasWinner }: { run: EvalRun | unde
         </>
       )}
       {error && <p className="dc-error" role="alert" style={{ margin: 0 }}>{error}</p>}
-    </section>
+    </Tile>
   )
 }

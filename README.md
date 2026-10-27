@@ -1,3 +1,5 @@
+
+#! not polished for presentation yet 
 # Backend Digger
 
 Status: **research and exploration**. No product code yet. This folder holds the early notes and the UI

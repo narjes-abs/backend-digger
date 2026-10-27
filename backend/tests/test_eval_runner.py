@@ -304,3 +304,42 @@ def test_single_judge_scorer_receives_the_chosen_names(stores, settings, monkeyp
     run_eval({"answerer": "none", "groups": ["ragas"], "ragas_metrics": ["faithfulness"]}, stores=stores,
              testset=ITEMS[:1], settings=settings, judge_llm=object(), embeddings=Fake(size=4))
     assert seen == [("faithfulness",)]
+
+
+class _CountingChat(FakeListChatModel):
+    calls: int = 0
+
+    def _call(self, *args, **kwargs):
+        self.calls += 1
+        return super()._call(*args, **kwargs)
+
+
+def _simple_rag_run(stores, settings, ragas_metrics):
+    chat = _CountingChat(responses=["Use POST /v2/checkout [api.json, p0]"])
+    cfg = {"groups": ["ragas"], "modes": ["hybrid"]}
+    if ragas_metrics is not None:
+        cfg["ragas_metrics"] = ragas_metrics
+    run = run_eval(cfg, stores=stores, testset=ITEMS, settings=settings, chat_llm=chat, scorer=fake_scorer)
+    return run, chat
+
+
+def test_context_only_metrics_skip_the_answer(stores, settings):
+    run, chat = _simple_rag_run(stores, settings, ["context_precision", "context_recall"])
+    assert chat.calls == 0
+    assert all(r["answer"] is None for r in run["rows"])
+    assert run["rows"][0]["metrics"]["context_precision"] == 0.5 and run["rows"][0]["metrics"]["context_recall"] == 0.4
+    assert run["config"]["chat_model"] is None
+
+
+@pytest.mark.parametrize("chosen", [["context_recall", "faithfulness"], ["answer_relevancy"], None])
+def test_answer_metrics_still_generate_the_answer(stores, settings, chosen):
+    run, chat = _simple_rag_run(stores, settings, chosen)
+    assert chat.calls == len(ITEMS)
+    assert all(r["answer"] for r in run["rows"])
+    assert run["config"]["chat_model"] == "chat-x"
+
+
+def test_default_run_label_is_model_and_answerer():
+    from core.eval.runner import default_run_label
+    assert default_run_label("simple_rag", "openai/gpt-5-mini") == "gpt-5-mini · simple_rag"
+    assert default_run_label("simple_rag", None) == "simple_rag"

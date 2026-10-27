@@ -1,4 +1,4 @@
-import type { CheckStatus } from '../../../api/analytics-types'
+import type { CheckStatus } from '../../api/analytics-types'
 
 const CHECK: Record<CheckStatus, { label: string; cls: string }> = {
   pass: { label: 'Passed', cls: 'dc-tag dc-tag--ok' },

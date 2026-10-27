@@ -38,7 +38,7 @@ from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStor
 from core.storage.feedback_store import FeedbackStore
 from core.tools._common import set_default_stores
 
-CORS_ORIGINS = ["http://localhost:5173"]
+CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]  # comma-separated; each thread branch sets its own frontend port
 _UNSAFE_TYPES = {".html", ".htm", ".svg", ".xml"}  # never served as something a browser would run
 
 
@@ -48,7 +48,7 @@ class RunRequest(EvalConfig):
 
 
 class CompareManyRequest(BaseModel):
-    run_ids: list[str] = Field(default_factory=list)  # 2-10 ids, checked by load_for_compare (400, not 422)
+    run_ids: list[str] = Field(default_factory=list)  # 2-20 ids, checked by load_for_compare (400, not 422)
 
 
 class SearchRequest(BaseModel):

@@ -10,13 +10,14 @@ from dataclasses import replace
 from typing import Any
 
 from core.config import Settings
-from core.llm.registry import MODELS, USES, option_label, other_than, setting_keys
+from core.llm.registry import JEV, JEV_LABEL, MODELS, USES, option_label, other_than, setting_keys
 
 CURRENT_SLICE = "S6"  # everything here is real, nothing is locked
 
 MODE_KEYS = {"semantic": "mode_semantic", "keyword": "mode_keyword", "hybrid": "mode_hybrid"}
 EFFORTS = [("", "Model default"), ("low", "Low"), ("medium", "Medium"), ("high", "High")]
-MODEL_OPTIONS = [{"value": m.id, "label": option_label(m)} for m in MODELS]
+BACKUP_OPTIONS = [{"value": m.id, "label": option_label(m)} for m in MODELS]  # jev is not allowed as a backup
+MODEL_OPTIONS = [*BACKUP_OPTIONS, {"value": JEV, "label": JEV_LABEL}]  # jev: a picker LLM chooses per use
 
 
 def _s(key: str, label: str, type_: str, field: str | None, slice_: str, **kw: Any) -> dict[str, Any]:
@@ -29,7 +30,7 @@ def _llm_settings(use: str) -> list[dict[str, Any]]:
     return [
         _s(model, "Model", "select", None, "S3", group=use, options=MODEL_OPTIONS,
            help="The model that does this job. Prices are per 1M input / output tokens."),
-        _s(backup, "Backup model", "select", None, "S3", group=use, options=MODEL_OPTIONS,
+        _s(backup, "Backup model", "select", None, "S3", group=use, options=BACKUP_OPTIONS,
            help="Used only when the main model's provider fails (down, timeout, rate limit)."),
         _s(effort, "Reasoning effort", "select", None, "S3", group=use,
            options=[{"value": v, "label": lab} for v, lab in EFFORTS], help="Lower is faster and cheaper."),

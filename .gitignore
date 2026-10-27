@@ -20,3 +20,8 @@ data/mock/
 
 # Claude Code local setup
 .claude/
+
+# Local-only tooling and runtime output, never pushed
+skills-lock.json
+.agents/
+data/eval/runs/

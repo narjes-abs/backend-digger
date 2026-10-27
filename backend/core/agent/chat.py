@@ -441,6 +441,10 @@ def _run(turn: _Turn, message: str, focus_id: str | None, agent: Any, llm: Any, 
          crag_llm: Any = None) -> Iterator[ChatEvent]:
     question = validate_question(message, settings)
     turn.question = question
+    if agent is None:  # jev: the picker chooses the chat and CRAG models for this question
+        from core.llm.jev import resolve_uses
+
+        settings = resolve_uses(settings, ("chat", "crag"), question)
     turn.drop_weak = bool(settings.crag_drop_weak)
     if agent is None:
         rt = _runtime_for(settings) if use_default_agent else _default_runtime()

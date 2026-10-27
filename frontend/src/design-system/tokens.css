@@ -1,0 +1,164 @@
+/* The only place colours are defined. Components use these tokens, never colour literals.
+   Themes are [data-theme] blocks on <html>. Two glass themes: glass-dark (default) and glass-light; keep names semantic. */
+
+/* Liquid glass, dark: smoky translucent panels over a deep, softly coloured background. */
+:root,
+:root[data-theme='glass-dark'] {
+  --ground: #070a1a;
+  --ground-glow: #1b1f4a;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-glass: rgba(255, 255, 255, 0.08);
+  --surface-raised: rgba(255, 255, 255, 0.12);
+  --edge: rgba(255, 255, 255, 0.14);
+  --edge-strong: rgba(255, 255, 255, 0.32);
+  --line: rgba(190, 200, 255, 0.4);
+  --line-active: #c4b5fd;
+  --text: #f4f6ff;
+  --text-muted: #b4bad6;
+  --text-faint: #7d84a6;
+  --accent: #8ab4ff;
+  --accent-strong: #b8d0ff;
+  --on-accent: #0a0f24;
+
+  --brain: #a78bfa;
+  --brain-core: #f5f3ff;
+  --brain-glow: rgba(167, 139, 250, 0.55);
+
+  --group-swagger: #8ab4ff;
+  --group-git: #7dd3c0;
+  --group-docs: #c7cce6;
+  --group-suggested: #c4b5fd;
+  --group-other: #8c92b3;
+
+  --ok: #4ade80;
+  --warn: #fbbf5a;
+  --bad: #fb7185;
+
+  --chart-1: #8ab4ff;
+  --chart-2: #c4b5fd;
+  --chart-3: #4ade80;
+  --chart-4: #fbbf5a;
+  --chart-5: #7dd3c0;
+  --chart-6: #fb7185;
+  --run-s: 72%;
+  --run-l: 68%;
+  --chart-grid: rgba(255, 255, 255, 0.1);
+  --row-highlight: rgba(255, 255, 255, 0.12);
+  --scrim: rgba(4, 6, 18, 0.55);
+
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --glass-blur: 24px;
+  --glass-saturate: 180%;
+  --glass-highlight: rgba(255, 255, 255, 0.22);
+  --glass-edge: rgba(255, 255, 255, 0.18);
+  --radius-panel: 22px;
+  --radius-card: 16px;
+  --backdrop:
+    radial-gradient(40% 50% at 12% 30%, rgba(124, 92, 255, 0.45), transparent 70%),
+    radial-gradient(35% 45% at 85% 20%, rgba(56, 132, 255, 0.35), transparent 70%),
+    radial-gradient(45% 50% at 60% 90%, rgba(236, 72, 153, 0.22), transparent 70%);
+  color-scheme: dark;
+}
+
+/* Liquid glass, light: milky frosted panels over a bright pastel background. */
+:root[data-theme='glass-light'] {
+  --ground: #eef1fb;
+  --ground-glow: #dfe6ff;
+  --surface: rgba(255, 255, 255, 0.5);
+  --surface-glass: rgba(255, 255, 255, 0.55);
+  --surface-raised: rgba(255, 255, 255, 0.72);
+  --edge: rgba(255, 255, 255, 0.7);
+  --edge-strong: rgba(80, 90, 160, 0.35);
+  --line: rgba(90, 100, 190, 0.4);
+  --line-active: #6d4fe0;
+  --text: #1c2140;
+  --text-muted: #4b5378;
+  --text-faint: #7a81a3;
+  --accent: #3d63dd;
+  --accent-strong: #2a4cc0;
+  --on-accent: #ffffff;
+
+  --brain: #7c5cf0;
+  --brain-core: #ffffff;
+  --brain-glow: rgba(124, 92, 240, 0.4);
+
+  --group-swagger: #3d63dd;
+  --group-git: #0f9b8e;
+  --group-docs: #5b6487;
+  --group-suggested: #7c5cf0;
+  --group-other: #8088a8;
+
+  --ok: #15964f;
+  --warn: #b7791f;
+  --bad: #d23a58;
+
+  --chart-1: #3d63dd;
+  --chart-2: #7c5cf0;
+  --chart-3: #15964f;
+  --chart-4: #b7791f;
+  --chart-5: #0f9b8e;
+  --chart-6: #d23a58;
+  --run-s: 62%;
+  --run-l: 42%;
+  --chart-grid: rgba(40, 50, 110, 0.1);
+  --row-highlight: rgba(61, 99, 221, 0.12);
+  --scrim: rgba(30, 36, 70, 0.35);
+
+  --shadow: 0 10px 34px rgba(40, 50, 110, 0.16);
+  --glass-blur: 24px;
+  --glass-saturate: 180%;
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --radius-panel: 22px;
+  --radius-card: 16px;
+  --backdrop:
+    radial-gradient(40% 50% at 10% 25%, rgba(167, 139, 250, 0.45), transparent 70%),
+    radial-gradient(35% 45% at 88% 15%, rgba(125, 211, 252, 0.5), transparent 70%),
+    radial-gradient(45% 50% at 60% 95%, rgba(251, 182, 206, 0.45), transparent 70%);
+  color-scheme: light;
+}
+
+/* Helper tokens used by the primitives and forms (moved from dev-console.css). Defaults are for glass-dark. */
+:root {
+  --rule: var(--edge);
+  --field-edge: var(--edge);
+  --ok-text: var(--ok);
+  --warn-text: var(--warn);
+  --bad-text: var(--bad);
+  --brain-text: var(--brain);
+}
+
+/* ---- glass-light: tokens alone fall short here (WCAG AA, visible edges) ---- */
+:root[data-theme='glass-light'] {
+  /* status colours are mid-tone: darken them for small text, as on the chat page */
+  --ok-text: color-mix(in srgb, var(--ok) 55%, var(--text));
+  --warn-text: color-mix(in srgb, var(--warn) 50%, var(--text));
+  --bad-text: color-mix(in srgb, var(--bad) 60%, var(--text));
+  --brain-text: color-mix(in srgb, var(--brain) 60%, var(--text));
+  /* white hairlines vanish on a light page: use a faint ink line for dividers and field borders */
+  --rule: color-mix(in srgb, var(--text) 14%, transparent);
+  --field-edge: var(--line);
+}
+/* glass-dark: small tag text sits on a lighter glass chip, so lift the status colours a little toward the text colour */
+:root[data-theme='glass-dark'] {
+  --ok-text: color-mix(in srgb, var(--ok) 70%, var(--text));
+  --warn-text: color-mix(in srgb, var(--warn) 70%, var(--text));
+  --bad-text: color-mix(in srgb, var(--bad) 65%, var(--text));
+  --brain-text: color-mix(in srgb, var(--brain) 45%, var(--text));
+}
+
+/* Scales shared by every theme: spacing, type, tile padding. Use these instead of page-local numbers. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --fs-xs: 11px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 24px;
+  --tile-pad: 12px 14px;
+}

@@ -111,7 +111,7 @@ Only rows that finished without error are counted. The tools group needs `answer
   flipped: [ { question_id, metric, a, b } ], verdict: "string", note?, format_mismatch: bool,
   formats: { a, b } }`. `format_mismatch` is true when the runs' `answer_format` differ (a free-text run against a
   structured one: answer metrics are not like for like); `a` / `b` also carry `answer_format`. When the runs answered different question sets, retrieval and RAGAs means are recomputed over the questions both answered and `note` says so; tools metrics have no counterpart in a run without the agent, so they show "–" and are not a win.
-- `POST /eval/compare-many` body `{ "run_ids": [...] }` (2-10 different ids of finished runs) → `{ runs: [ { run_id,
+- `POST /eval/compare-many` body `{ "run_ids": [...] }` (2-20 different ids of finished runs) → `{ runs: [ { run_id,
   label, started_at, answer_model, judge_model, answer_format, testset, questions, metrics: { <metric>: mean },
   overall, passes, bad_metrics, cost_per_question } ], shared_metrics, best_by_metric: { <metric>: run_id }, winner,
   warnings: [ { kind, text } ] }` (`compare_many` + `load_for_compare` in `compare.py`, pure).
@@ -297,13 +297,32 @@ hit@k miss). Answer relevancy is still low (RAGAs penalises "not in the docs" an
 
 ## Compare tab
 
-The tab is called "Compare". It has two views: "Compare runs · find the winner (2 to 10 runs)" and "Compare two runs in
-detail (A and B)". The first view lists "Saved runs (N), newest first" for the chosen test set, shows the winner with a
-one-line "Best: <run> · <overall>" (or the closest run when none passes all metrics), and has a hover/focus text with every
-metric of a run on the chart legend and table rows.
+The tab is called "Compare". It has two views: "Compare runs · find the winner (2 to 20 runs)" and "Compare two runs in
+detail (A and B)". The first view lists "Saved runs (N), newest first" for the chosen test set (run names are
+`<answer model> · <answerer>`, with the judge as the subtitle) and, after "Compare N runs", shows:
 
-**Use this config** (only when a run passes all metrics; disabled otherwise) saves the winner's settings as a NEW profile and
-never overwrites an existing one. It starts from the profile the run used (or the active profile if that is gone), sets the
-retrieval modes, default mode, top-k, fusion weight and, for agent runs, corrective RAG (`crag_drop_weak`, `answer_max_attempts`),
-and lists the settings that change before saving ("Save as new profile" or "Save and activate"). Limit: the run's answer
-model is the evaluation model, so the chat model in the profile is not changed.
+- **Rules** (`modules/evaluation/compare-rules.ts`, no backend): the frontend rescores the runs itself; the backend's `overall`,
+  `passes` and `shared_metrics` are not used. A run's usable metrics are those with a real value (null is never 0), 0-1,
+  higher is better. **S** = the metrics every run has. Metrics that only some runs have are left out for everyone, with a
+  note. Lower-is-better numbers (for example average tool calls) are shown as a separate line, never in a chart or overall.
+  Overall = equal-weight mean over the axes, always labelled "Overall over N metrics"; the winner tile says "Winner on N
+  metrics". Winner: best overall among the runs that pass every metric's minimum; ties go to fewer bad metrics, then the
+  higher minimum, then the lower cost per question. When none passes, the best overall is shown as "none passes" (no winner).
+- **Charts by number of metrics n**: the winner chart ("Overall and metrics by run", lines) is shown for 2 or more metrics; for
+  0 or 1 it is a table of each run's own values (0: all their own metrics, no winner). The detail part "Winner per phase" appears
+  for 3 or more metrics: one box per phase (Retrieval, Generation, Answer check, Tools, Other, from `phaseOf`), each by its own
+  count: radar for 3+, line chart for 2, compact table for 1. When no phase reaches 3 but S does, the short phases merge into
+  one "Mixed" radar over all of S.
+- **Winner tile** with "Winner on N metrics" and the one-line "Best: <run> · <overall>". It follows the **win type** switch in
+  the right section: *Top scorer* (best overall) or *Balanced* (best weakest metric group).
+- **Suggestion and warnings**: when S has under 3 metrics and one run is the cause, a note offers "Compare without <run> (+k
+  metrics)"; the button runs the compare again without that run. Warnings (different test sets, different judge models,
+  fewer than 10 questions in a run, plus the backend's answer-format and judging-method warnings) are a callout; they never
+  block.
+- **Right section** (shared by the winner line chart and the phase boxes): win type, why the winner won, legend with a checkbox to hide or
+  show each run (display only), All / None, sorted winner first. Its height equals the boxes' and the run rows share it.
+- **Details**: the runs by metric table, folded.
+
+The Pipeline page shows no chart: the Retrieval, Agent and Corrective RAG cards end with one line "Suggested: <run> · <overall>", the
+best passing run on that step's metrics (fed by the last 5 finished runs of the newest test set). Nothing is shown while loading,
+when no run passes, or when a phase of the step is missing in some run (for example the agent's tools metrics).

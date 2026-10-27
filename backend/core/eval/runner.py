@@ -39,6 +39,7 @@ from core.retrieval import Stores
 
 WEAKEST_COUNT = 3
 WEAK_BELOW = 0.8
+ANSWER_METRICS = ("faithfulness", "answer_relevancy")  # RAGAs metrics that read the generated answer
 CHECKED = ("pass", "retried", "partial")  # answer-check statuses that count as checked (skipped does not)
 
 
@@ -303,6 +304,12 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, env: di
     return out
 
 
+def default_run_label(answerer: str, chat_model: str | None) -> str:
+    """Standard run name: short answer model and answerer type, e.g. "gpt-5-mini · simple_rag"."""
+    model = (chat_model or "").rsplit("/", 1)[-1]
+    return f"{model} · {answerer}" if model else answerer
+
+
 def run_eval(
     config: EvalConfig | dict[str, Any],
     label: str = "",
@@ -333,9 +340,15 @@ def run_eval(
     k = cfg.k or settings.retrieval_k
     use_ragas = "ragas" in cfg.groups
     ragas_names = tuple(cfg.ragas_metrics) if (use_ragas and cfg.ragas_metrics) else METRICS
-    generate = cfg.answerer == "simple_rag" and use_ragas  # an answer is only needed for the RAGAs answer metrics
+    # an answer is only needed for the RAGAs answer metrics (context precision and recall do not use it)
+    generate = cfg.answerer == "simple_rag" and use_ragas and any(m in ANSWER_METRICS for m in ragas_names)
     use_agent = cfg.answerer == "agent"
     settings = _with_run_models(settings, cfg)
+    from core.llm.jev import resolve_uses
+
+    jev_cache: dict[str, str] = {}  # jev picks once per run, so compared answers stay consistent
+    settings = resolve_uses(settings, [u for u, on in (("eval_answer", generate or use_agent), ("crag", use_agent),
+                                                       ("eval_judge", use_ragas)) if on], cache=jev_cache)
     if use_agent and not cfg.crag:
         settings = dataclasses.replace(settings, crag_drop_weak=False, answer_max_attempts=1)
     log = get_logger("eval")
@@ -360,7 +373,7 @@ def run_eval(
                   else ragas_scorer(judge_llm, emb))
 
     run: dict[str, Any] = {
-        "run_id": run_id or new_run_id(), "label": label, "started_at": _now(), "finished_at": None, "status": "running",
+        "run_id": run_id or new_run_id(), "label": label or default_run_label(cfg.answerer, answer_model if (generate or use_agent) else None), "started_at": _now(), "finished_at": None, "status": "running",
         "config": {"answerer": cfg.answerer, "crag": cfg.crag if use_agent else None, "modes": cfg.modes, "k": k,
                    "fusion_weight": cfg.fusion_weight if cfg.fusion_weight is not None else settings.fusion_weight,
                    "chat_model": answer_model if (generate or use_agent) else None,
@@ -489,7 +502,7 @@ def run_eval(
     run["error"] = state["stop"] or (rows[0]["error"] if failed_all else None)
     if store:
         store.finish(run)
-    log.info("run %s %s label=%r cost=$%.4f", run["run_id"], run["status"], label, run["summary"]["cost_usd"])
+    log.info("run %s %s label=%r cost=$%.4f", run["run_id"], run["status"], run["label"], run["summary"]["cost_usd"])
     return run
 
 

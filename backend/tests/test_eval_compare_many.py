@@ -100,7 +100,7 @@ def test_load_for_compare_errors():
     runs = {r["run_id"]: r for r in (run("a", retrieval=R_GOOD), run("b", retrieval=R_GOOD),
                                      run("r", retrieval=R_GOOD, status="running"))}
     get = runs.get
-    for ids, msg in ((["a"], "2 to 10"), ([f"x{i}" for i in range(11)], "2 to 10"), (["a", "a"], "once"),
+    for ids, msg in ((["a"], "2 to 20"), ([f"x{i}" for i in range(21)], "2 to 20"), (["a", "a"], "once"),
                      (["a", "nope"], r"unknown run id\(s\): nope"), (["a", "r"], "only finished runs")):
         with pytest.raises(ValueError, match=msg):
             load_for_compare(ids, get)
@@ -147,7 +147,7 @@ def test_compare_many_api_and_testset_on_runs(client):  # noqa: F811
     assert [w["kind"] for w in body["warnings"]] == ["too_few_questions", "too_few_questions"]
     assert set(body) == {"runs", "shared_metrics", "best_by_metric", "winner", "warnings"}
 
-    for payload, msg in (({"run_ids": ids[:1]}, "2 to 10"), ({"run_ids": [ids[0], "nope"]}, "unknown"), ({}, "2 to 10")):
+    for payload, msg in (({"run_ids": ids[:1]}, "2 to 20"), ({"run_ids": [ids[0], "nope"]}, "unknown"), ({}, "2 to 20")):
         r = client.post("/eval/compare-many", json=payload)
         assert r.status_code == 400 and msg in r.json()["detail"], r.text
     assert client.get("/eval/compare", params={"a": ids[0], "b": ids[1]}).status_code == 200  # the 2-run compare stays

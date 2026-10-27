@@ -12,17 +12,27 @@ class ModelInfo:
     label: str
     price_in: float  # USD per 1M input tokens
     price_out: float  # USD per 1M output tokens
+    note: str = ""  # short strength note, shown to the jev picker
 
 
 MODELS: tuple[ModelInfo, ...] = (
-    ModelInfo("openai/gpt-5-mini", "GPT-5 mini", 0.25, 2.00),
-    ModelInfo("openai/gpt-4.1-mini", "GPT-4.1 mini", 0.40, 1.60),
-    ModelInfo("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", 0.10, 0.50),
-    ModelInfo("anthropic/claude-haiku-4.5", "Claude Haiku 4.5", 1.00, 5.00),
-    ModelInfo("google/gemini-2.5-flash", "Gemini 2.5 Flash", 0.30, 2.50),
+    ModelInfo("openai/gpt-5-mini", "GPT-5 mini", 0.25, 2.00, "balanced all-rounder, good reasoning and tool use"),
+    ModelInfo("openai/gpt-4.1-mini", "GPT-4.1 mini", 0.40, 1.60, "fast, strong instruction following, no deep reasoning"),
+    ModelInfo("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", 0.10, 0.50, "cheapest and fast, good for simple or short tasks"),
+    ModelInfo("anthropic/claude-haiku-4.5", "Claude Haiku 4.5", 1.00, 5.00, "higher quality writing, most expensive"),
+    ModelInfo("google/gemini-2.5-flash", "Gemini 2.5 Flash", 0.30, 2.50, "long context, strong at grading and summarising"),
 )
 BY_ID: dict[str, ModelInfo] = {m.id: m for m in MODELS}
 DEFAULT_MODEL = MODELS[0].id
+JEV = "jev"  # a selector, not a model: a small picker LLM chooses the concrete model per use (core/llm/jev.py)
+JEV_PREFIX = JEV + "/"  # stored with the chosen model: "jev/<concrete id>"
+JEV_LABEL = "jev (picks per use)"
+
+
+def strip_jev(model_id: str | None) -> str:
+    """The concrete model of a stored id: "jev/openai/gpt-5-mini" -> "openai/gpt-5-mini"; other ids stay."""
+    model_id = model_id or ""
+    return model_id[len(JEV_PREFIX):] if model_id.startswith(JEV_PREFIX) else model_id
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,7 @@ def model_for(settings: Any, use: str) -> tuple[str, str, str]:
 def lookup(model_id: str | None) -> ModelInfo | None:
     """The registry entry of an id: exact, else without a provider prefix or with a dated / suffixed name (providers
     may report e.g. `gpt-5-mini-2025-08-07` for `openai/gpt-5-mini`)."""
+    model_id = strip_jev(model_id)
     if not model_id:
         return None
     if model_id in BY_ID:
@@ -102,5 +113,7 @@ def option_label(m: ModelInfo) -> str:
 
 
 def models_payload() -> list[dict[str, Any]]:
-    """[{id, label, price_in, price_out}] for the console (pricing)."""
-    return [{"id": m.id, "label": m.label, "price_in": m.price_in, "price_out": m.price_out} for m in MODELS]
+    """[{id, label, price_in, price_out}] for the console (pricing), then the `jev` selector (no price: null)."""
+    out: list[dict[str, Any]] = [{"id": m.id, "label": m.label, "price_in": m.price_in, "price_out": m.price_out}
+                                 for m in MODELS]
+    return [*out, {"id": JEV, "label": JEV_LABEL, "price_in": None, "price_out": None, "selector": True}]

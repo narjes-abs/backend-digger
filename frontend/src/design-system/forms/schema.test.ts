@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SettingSchema } from '../../api/dev-types'
-import { applyDefaults, diffValues, formatStepValue, isSliceLocked, validate } from './schema'
+import { applyDefaults, diffValues, formatStepValue, isSliceLocked, splitAdvanced, validate } from './schema'
 
 const settings: SettingSchema[] = [
   { key: 'chunking.size', label: 'Size', type: 'number', default: 600, min: 100, max: 2000, slice: 'S1', required: true },
@@ -76,5 +76,20 @@ describe('formatStepValue', () => {
     expect(formatStepValue(0.5, 0.05)).toBe('0.50')
     expect(formatStepValue(3, 1)).toBe('3')
     expect(formatStepValue(Number.NaN, 1)).toBe('')
+  })
+})
+
+describe('splitAdvanced', () => {
+  const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `k${i}` })) as never[]
+  it('shows the first 3, folds the rest', () => {
+    const r = splitAdvanced(mk(5), new Set(), new Set())
+    expect(r.visible).toHaveLength(3)
+    expect(r.advanced).toHaveLength(2)
+    expect(r.forceOpen).toBe(false)
+  })
+  it('forces open on error or change inside Advanced only', () => {
+    expect(splitAdvanced(mk(5), new Set(['k4']), new Set()).forceOpen).toBe(true)
+    expect(splitAdvanced(mk(5), new Set(), new Set(['k3'])).forceOpen).toBe(true)
+    expect(splitAdvanced(mk(5), new Set(['k0']), new Set(['k1'])).forceOpen).toBe(false)
   })
 })

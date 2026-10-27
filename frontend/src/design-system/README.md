@@ -1,0 +1,41 @@
+# Design system
+
+One import path: `import { Tile, TileGrid, Callout } from '<relative>/design-system'`.
+Live catalogue: run the app, open `/dev/design-system`. Owner rules: `docs/ui-preferences.md`.
+
+**Rule:** reuse from here. Need something new? Add it here first (component + row below + catalogue block), then use it.
+No page-local copies of tiles, grids, fields, folds, legends, callouts or delete buttons. Colours only from tokens.
+
+## Catalogue
+| Component | Folder | Use for | Status |
+|---|---|---|---|
+| `TileGrid`, `Tile`, `tileAt(start, span, rows?)` | `layout/` | Puzzle grid: stacked < 880 px, 12 columns from 880 px, 3 balanced columns from 1100 px (`balanced`). `mode="spans"` + `tileAt(start, span)` for fixed placement | new (Pipeline, Ingest use it) |
+| `NumberField`, `CompactRow`, `AdvancedFold`, `InfoIcon` | `forms/` | Compact number fields with faint range, two-per-row layout, "Advanced (n)" fold, "i" help | extracted from `SchemaForm` |
+| `SchemaForm` | `forms/` | Settings form built from a schema | existing |
+| `Callout` | `data/` | Attention note with a coloured left bar (warn/ok/bad/info, `compact`) | new (Pipeline) |
+| `ScrollList`, `useShown` | `data/` | Long lists: fixed box, sticky header, "Show N more" | moved |
+| `Delta`, `CheckChip` | `data/` | Change arrow, check status chip | moved |
+| `DeleteConfirm` | `actions/` | Trash icon, arm, Confirm, error line (controlled) | new (Evaluation still uses `RunDeleteControl`) |
+| `DeleteLink` | `actions/` | Red text "Delete" that asks in `ConfirmDialog` (owns its dialog state) | new (Evaluation Compare) |
+| `ConfirmDialog` | `actions/` | Modal confirm | moved |
+| `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card | moved |
+| `ChartLegend` | `charts/` | Legend that is also the show/hide control: checkbox + colour + name per row, "n of N shown", All / None, scrolls in its own box (any number of series) | new (Evaluation) |
+| `Radar`, `zoomRange`, `MIN_RADAR_AXES` | `charts/` | Radar: axis per metric (needs 3; fewer metrics use `MultiLineChart` or a table), polygon per series, winner glow, dashed yellow minimum, best ring, zoomed rings | new (Evaluation Compare: Winner per phase) |
+| `MultiLineChart` (+ `columnAt`, `stepColumn`, `cardLeft`) | `charts/` | Line per series over groups (metrics), zoomed axis, yellow dashed minimum, winner glow, best ring, fading, optional hover card with arrow-key navigation | new (Compare lines, Pipeline "Winner for this step", via `RunLines`) |
+| `TrendChart` | `charts/` | One metric over runs with a target line and the best point ringed | moved (Evaluation Runs trends) |
+| `PairedBars` | `charts/` | Run A next to run B per metric | moved (Evaluation run-vs-run compare) |
+| `HoverCard` | `charts/` | One transparent hover card per chart column: colour cube + value per series, optional tag, note, footer | new (Evaluation) |
+| `seriesColor()`, `seriesStyle()` | `charts/chart-utils` | Generated colour for the i-th series, any count (golden-angle hue, theme saturation/lightness); classes `chart-series`, `chart__swatch--series` | new (Evaluation) |
+| `primitives.css` (`dc-card`, `dc-btn`, `dc-tag`, `dc-seg`, `dc-table`, `dc-field`, `dc-input`, `dc-kpi`, `dc-dialog`) | root | Base classes | moved out of `dev-console.css` unchanged |
+
+## Tokens (`tokens.css`)
+Surface `--ground --surface --surface-glass --surface-raised --scrim`; edge `--edge --edge-strong --line --glass-edge`; text `--text --text-muted --text-faint`;
+accent `--accent --accent-strong --on-accent`; status `--ok --warn --bad` and text variants `--ok-text --warn-text --bad-text`; charts `--chart-1..6`;
+shape `--radius-panel --radius-card`; scales (new) `--space-1..6`, `--fs-xs..xl`, `--tile-pad`.
+
+## Known gaps (not done yet)
+- Evaluation: the chart is chosen by `modules/evaluation/compare-rules.ts` (0-1 metrics table, 2 line chart, 3+ radar per phase box) and drawn by `CompareCharts`; the small table is `ValuesTable` (`PhaseRadars.tsx`, not in the design system yet). `RunLines` and `RunSide` (`modules/evaluation/EvalCharts.tsx`) are thin adapters from a comparison result to `MultiLineChart` / `ChartLegend`; no chart drawing code is left outside the design system.
+- Evaluation (Thread 3 owns it): the Compare tab uses `TileGrid`/`Tile`, `Callout`, `DeleteLink`, `ChartLegend`, `HoverCard`. Still on page-local styles: the Runs tab (`eval-bento` -> `TileGrid`, `eval-attn` -> `Callout`), `.eval-tile` is defined twice in `evaluation.css`, metric tile `eval-tile` vs `dc-kpi`.
+- `ItemList` (dot, bold title, muted text) and `MetricTile`: not extracted yet.
+- Colour literals still outside tokens: `assistant.css`, `ingest-orb.css`, `graph.css`.
+- Old paths `src/components/{charts,forms}/` and `dev-console/components/` are re-export shims; delete after Evaluation is switched.

@@ -12,7 +12,7 @@ Rebuilding is costly, so do NOT update the model or diagrams on your own. Instea
 
 ## How work is run
 
-- **Subagents by default.** Run implementation with subagents (`superpowers:subagent-driven-development`): one fresh
+- **Subagents by default.** Run implementation with subagents (pstack `/swarm`): one fresh
   agent per independent task, several at once when tasks do not depend on each other. Work inline only for small,
   quick things or when the owner asks. Give implementation subagents `model: sonnet` unless the task needs deep
   reasoning.
@@ -21,3 +21,9 @@ Rebuilding is costly, so do NOT update the model or diagrams on your own. Instea
   2. how long it takes (wall-clock minutes) and roughly what it costs (agents, tokens);
   3. what changes (files and folders).
   Double-check the tools and the estimate before presenting them.
+
+## UI: reuse from the design system
+
+Before writing any UI, check `docs/ui-preferences.md` and `frontend/src/design-system/README.md`. Reuse the listed component.
+If none fits, add it to `frontend/src/design-system/` first (component, catalogue row in its README, block on `/dev/design-system`),
+then use it. No page-local copies of tiles, grids, fields, folds, legends, callouts or delete buttons. Colours only from tokens.

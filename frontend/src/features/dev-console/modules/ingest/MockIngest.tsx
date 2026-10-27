@@ -12,6 +12,7 @@ import { IngestOrb, RunViewToggle } from './IngestOrb'
 import type { RunView } from './IngestOrb'
 import { RunPanel } from './RunPanel'
 import { sourceLog } from './logrefs'
+import { TileGrid, tileAt } from '../../../../design-system'
 import './ingest.css'
 
 const KIND_LABEL: Record<SourceItem['kind'], string> = { file_upload: 'File upload', swagger_url: 'Swagger URL', postman_url: 'Postman URL', git_repo: 'Git repo' }
@@ -111,6 +112,7 @@ export function MockIngest() {
     <ModulePage title="Data sources & ingest" subtitle="What the knowledge base is built from, and how a run is going.">
       {error && <p className="dc-card dc-error" role="alert">{error}</p>}
 
+      <TileGrid mode="spans">
       <section className="dc-section" data-assist-id="ingest-sources" aria-labelledby="ingest-h-sources">
         <div className="dc-card">
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-sources">Sources</h2></div>
@@ -148,14 +150,14 @@ export function MockIngest() {
         </div>
       </section>
 
-      <section className="dc-section" data-assist-id="ingest-add-data" aria-labelledby="ingest-h-add">
+      <section className="dc-section" data-assist-id="ingest-add-data" aria-labelledby="ingest-h-add" style={tileAt(1, 6)}>
         <div className="dc-card">
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-add">Add data</h2></div>
           <AddData busy={running} onStart={start} onDemo={() => void startDemo()} onAddUrl={addUrl} />
         </div>
       </section>
 
-      <section className="dc-section" data-assist-id="ingest-run" aria-labelledby="ingest-h-run">
+      <section className="dc-section" data-assist-id="ingest-run" aria-labelledby="ingest-h-run" style={tileAt(7, 6)}>
         <div className="dc-card">
           <div className="dc-card__head"><h2 className="dc-card__title" id="ingest-h-run">Run progress</h2><RunViewToggle view={runView} onChange={setRunView} /></div>
           {runView === 'animation' ? <IngestOrb run={run} running={running} /> : <RunPanel run={run} busy={running} onRetry={retry} />}
@@ -169,6 +171,7 @@ export function MockIngest() {
       <section className="dc-section" data-assist-id="ingest-documents" aria-labelledby="ingest-h-docs">
         <FeedsCard key={feedsKey} />
       </section>
+      </TileGrid>
 
       <ConfirmDialog open={!!toRemove} title="Remove this source?" danger confirmLabel="Remove" onCancel={() => setToRemove(undefined)} onConfirm={() => { const s = toRemove; setToRemove(undefined); if (s) void act(s.id, 'remove') }}>
         {toRemove && <>This removes <strong>{toRemove.name}</strong> and its {toRemove.documents} documents ({toRemove.chunks} chunks) from the knowledge base.</>}

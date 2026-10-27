@@ -148,11 +148,6 @@
      "description": "Shown for the default profile, which follows backend/.env; Duplicate to edit."
     },
     {
-     "id": "pipeline-summary",
-     "label": "Profile summary",
-     "description": "Active profile, differences vs default, re-index flag and the latest evaluation result of this profile."
-    },
-    {
      "id": "pipeline-flow",
      "label": "Pipeline flow strip",
      "description": "Load to Guards with each step's key value; click a step to jump to its card."

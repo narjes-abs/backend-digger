@@ -23,7 +23,7 @@ const JUDGE_MODES: { id: JudgeMode; label: string; help: string }[] = [
 ]
 const K_OPTIONS = [3, 5, 8, 10, 15, 20]
 const EFFORTS = [{ value: '', label: 'Model default' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]
-const modelLabel = (m: RegistryModel) => `${m.label} ($${m.price_in.toFixed(2)} / $${m.price_out.toFixed(2)} per 1M)`
+const modelLabel = (m: RegistryModel) => (m.price_in == null || m.price_out == null ? m.label : `${m.label} ($${m.price_in.toFixed(2)} / $${m.price_out.toFixed(2)} per 1M)`)
 type Step = { title: string; text: string }
 const SIMPLE_STEPS: Step[] = [
   { title: 'Search', text: 'Finds the top chunks with the chosen retrieval mode.' },
@@ -203,7 +203,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
   const setPick = (part: 'answer' | 'judge', field: keyof ModelPick, value: string) => setPicked((p) => {
     const next = { ...p[part], [field]: value }
     const cur = { ...pick(part), ...next }
-    if (field === 'model' && cur.backup === value) next.backup = models.find((m) => m.id !== value)?.id ?? cur.backup // the backup must differ
+    if (field === 'model' && cur.backup === value) next.backup = models.find((m) => m.id !== value && m.id !== 'jev')?.id ?? cur.backup // the backup must differ
     return { ...p, [part]: next }
   })
   const [judgeMode, setJudgeMode] = useState<JudgeMode>('single')
@@ -317,7 +317,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
               <div className="eval-pair">
                 <label className="dc-field">Backup model
                   <select className="dc-input" value={v.backup} onChange={(e) => setPick(part, 'backup', e.target.value)} disabled={models.length === 0}>
-                    {[...new Set([v.backup, ...models.map((m) => m.id)])].filter((id) => id && id !== v.model).map((id) => <option key={id} value={id}>{models.find((m) => m.id === id)?.label ?? id}</option>)}
+                    {[...new Set([v.backup, ...models.map((m) => m.id)])].filter((id) => id && id !== v.model && id !== 'jev').map((id) => <option key={id} value={id}>{models.find((m) => m.id === id)?.label ?? id}</option>)}
                   </select>
                 </label>
                 <label className="dc-field">Reasoning effort

@@ -1,6 +1,6 @@
 import { formatDateTime } from '../../../../api/dev-logic'
 import { ScrollList, useShown } from '../../components'
-import { TrendChart } from './EvalCharts'
+import { TrendChart } from '../../../../design-system'
 import { TREND_METRICS, bestIndex, formatMetric, metricInfo, metricLabel, metricStatus, trendPoints } from './eval-logic'
 import type { EvalRun } from './eval-types'
 import './evaluation.css'

@@ -95,8 +95,15 @@ export function toggleMode(v: Values, mode: SearchMode): Values {
   return { ...v, [MODE_FLAGS[mode]]: v[MODE_FLAGS[mode]] !== true }
 }
 
+/** One choice of three: the picked mode becomes the default and the only modes switched on (hybrid needs semantic and keyword, so all three). */
+export function pickMode(v: Values, mode: SearchMode): Values {
+  const on: SearchMode[] = mode === 'hybrid' ? ['semantic', 'keyword', 'hybrid'] : [mode]
+  return { ...v, ...Object.fromEntries(MODES.map((m) => [MODE_FLAGS[m], on.includes(m)])), retrieval_default_mode: mode }
+}
+
 /** Errors of the search mode settings, by setting key (same rules as the backend). */
 export function modeErrors(v: Values): Record<string, string> {
+  if (MODES.every((m) => v[MODE_FLAGS[m]] === undefined)) return {} // schema without mode settings (offline demo): nothing to check
   const on = activeModes(v)
   const out: Record<string, string> = {}
   if (on.length === 0) out[MODE_FLAGS.semantic] = 'Switch on at least one search mode'

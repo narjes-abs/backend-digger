@@ -61,7 +61,7 @@ def test_config(client):
     s = get_settings()
     assert (prices["chat_in"], prices["chat_out"]) == price(s.chat_model)
     assert (prices["judge_in"], prices["judge_out"]) == price(s.llm_eval_judge_model)
-    assert models == prices["models"] and [m["id"] for m in models] == [m.id for m in MODELS]
+    assert models == prices["models"] and [m["id"] for m in models] == [*(m.id for m in MODELS), "jev"]
     assert models[0] == {"id": "openai/gpt-5-mini", "label": "GPT-5 mini", "price_in": 0.25, "price_out": 2.0}
 
 

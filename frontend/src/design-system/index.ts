@@ -1,0 +1,17 @@
+// The design system's only import path: `import { ... } from '<rel>/design-system'`.
+// Catalogue: README.md in this folder. Owner rules: docs/ui-preferences.md.
+export * from './charts'
+export * from './forms'
+export { ScrollList, useShown } from './data/ScrollList'
+export type { ScrollListProps } from './data/ScrollList'
+export { Delta } from './data/Delta'
+export { CheckChip, checkLabel } from './data/CheckChip'
+export { ConfirmDialog } from './actions/ConfirmDialog'
+export type { ConfirmDialogProps } from './actions/ConfirmDialog'
+export * from './layout'
+export { Callout } from './data/Callout'
+export type { CalloutProps } from './data/Callout'
+export { DeleteConfirm } from './actions/DeleteConfirm'
+export type { DeleteConfirmProps } from './actions/DeleteConfirm'
+export { DeleteLink } from './actions/DeleteLink'
+export type { DeleteLinkProps } from './actions/DeleteLink'
