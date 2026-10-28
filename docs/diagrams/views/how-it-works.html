@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend Digger: how it works</title>
+<style>
+:root{
+  --bg:#0a0c0f; --dots:#1a1e25; --panel:#14181e; --card:#171b22; --border:#2b313b; --text:#e7eaf0; --muted:#8a93a3;
+  --blue:#4c9aff; --teal:#2dd4bf; --pink:#f472b6; --amber:#f5b83d; --purple:#a78bfa; --green:#4ade80; --red:#fb7185;
+  --edge:#566072; --flow:#9fb4d6; --group:#2b313b; --shadow:0 8px 30px rgba(0,0,0,.45); --chip:#1f252e;
+}
+:root[data-theme="light"]{
+  --bg:#f3f5f8; --dots:#dfe3ea; --panel:#ffffff; --card:#ffffff; --border:#cdd3dd; --text:#171b22; --muted:#667085;
+  --blue:#1d6fe0; --teal:#0c9d8a; --pink:#d6336c; --amber:#b7791f; --purple:#7c5cd6; --green:#1f9d55; --red:#d6334f;
+  --edge:#98a2b3; --flow:#3b5b8f; --group:#c3cad6; --shadow:0 8px 30px rgba(20,30,50,.18); --chip:#eef1f6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#viewport{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;
+  background-image:radial-gradient(var(--dots) 1px,transparent 1px);background-size:24px 24px}
+#viewport.panning{cursor:grabbing}
+.layer{position:absolute;inset:0;will-change:transform,opacity}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.world svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+
+/* top bar */
+#topbar{position:fixed;left:0;right:0;top:0;height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;
+  background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);z-index:30}
+.iconbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--chip);display:grid;place-items:center;font-size:16px}
+.iconbtn:hover{border-color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--blue);box-shadow:0 0 10px var(--blue)}
+#title{font-weight:650;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+#pill{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);
+  padding:6px 8px 6px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}
+#crumbs{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+#crumbs button{background:none;border:0;padding:0;color:var(--muted)}
+#crumbs button:hover{color:var(--text)}
+#crumbs .cur{font-weight:650}
+#crumbs .sep{color:var(--muted);opacity:.6}
+#count{color:var(--muted);font-size:12.5px;white-space:nowrap}
+#info{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:var(--chip);font-style:italic;font-family:Georgia,serif;font-size:13px}
+#infopop{position:fixed;top:104px;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));z-index:26;background:var(--panel);
+  border:1px solid var(--border);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);color:var(--muted);display:none}
+#infopop.open{display:block}
+
+/* nodes */
+.node{position:absolute;border-radius:14px;background:var(--card);border:1.5px solid var(--k);padding:9px 12px 10px;cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.25);transition:box-shadow .15s,transform .15s;overflow:hidden;user-select:none}
+.node:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 25%,transparent),0 6px 18px rgba(0,0,0,.3)}
+.node.sel{box-shadow:0 0 0 3px var(--k),0 6px 22px rgba(0,0,0,.35)}
+.node.drill{box-shadow:5px 5px 0 -1px var(--card),5px 5px 0 0 color-mix(in srgb,var(--k) 55%,transparent),0 2px 10px rgba(0,0,0,.25)}
+.node .row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.badge{font-size:10px;font-weight:700;letter-spacing:.08em;padding:2px 7px;border-radius:6px;color:var(--k);
+  background:color-mix(in srgb,var(--k) 16%,transparent);border:1px solid color-mix(in srgb,var(--k) 45%,transparent)}
+.tag{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{margin-left:auto;font-size:10.5px;color:var(--muted);background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.node .t{font-weight:700;font-size:14.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .s{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.k-USER{--k:var(--blue)} .k-AREA{--k:var(--teal)} .k-STAGE{--k:var(--teal)} .k-LLM{--k:var(--pink)}
+.k-STORE{--k:var(--amber)} .k-TOOL{--k:var(--green)} .k-EXTERNAL{--k:var(--purple)} .k-QUARANTINE{--k:var(--red)}
+.node.dashed{border-style:dashed}
+.node.ext{background:transparent;border:0;box-shadow:none;display:flex;align-items:center;gap:12px;padding:0 6px;overflow:visible}
+.node.ext:hover,.node.ext.sel{box-shadow:none}
+.node.ext .orb{flex:none;width:62px;height:62px;border-radius:50%;border:2px dashed var(--k);display:grid;place-items:center;font-size:24px;color:var(--k);
+  background:color-mix(in srgb,var(--k) 10%,var(--card))}
+.node.ext:hover .orb,.node.ext.sel .orb{box-shadow:0 0 0 4px color-mix(in srgb,var(--k) 30%,transparent)}
+.node.ext .t{font-size:14px}
+.node.parent{opacity:.95}
+.node.ghost{background:transparent;border-style:dashed;opacity:.85;padding:7px 12px}
+.node.ghost:hover{opacity:1}
+.node.ghost .row{margin-bottom:3px}
+.node.ghost .t{font-size:13.5px}
+.group{position:absolute;border:1px solid var(--group);border-radius:18px;background:color-mix(in srgb,var(--panel) 30%,transparent)}
+.group .gl{position:absolute;left:14px;top:7px;font-size:11.5px;color:var(--muted)}
+.hdr{position:absolute;height:34px;border-radius:999px;border:1px solid var(--border);background:var(--panel);display:flex;align-items:center;justify-content:center;
+  gap:8px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.hdr b{width:20px;height:20px;border-radius:50%;background:var(--teal);color:#06201c;display:grid;place-items:center;font-size:11px}
+.hdr i{font-style:normal;color:var(--muted);font-weight:500}
+.elabel{position:absolute;transform:translate(-50%,-50%);font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel);
+  border:1px solid var(--border);color:var(--muted);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.edge{fill:none;stroke:var(--edge);stroke-width:1.6}
+.edge.dashed{stroke-dasharray:6 5}
+.flow{fill:none;stroke:var(--flow);stroke-width:2.6;stroke-dasharray:1 15;stroke-linecap:round;animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-32}}
+
+/* controls */
+#controls{position:fixed;right:16px;bottom:16px;z-index:28;display:flex;align-items:center;gap:4px;padding:5px;border-radius:12px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}
+#controls button{min-width:32px;height:32px;border-radius:8px;border:0;background:transparent}
+#controls button:hover:not(:disabled){background:var(--chip)}
+#controls button:disabled{opacity:.35;cursor:default}
+#zoomtxt{min-width:46px;text-align:center;font-size:12.5px;color:var(--muted)}
+#hint{position:fixed;left:16px;bottom:16px;z-index:20;font-size:12px;color:var(--muted)}
+
+/* sheet */
+#sheet{position:fixed;left:50%;bottom:0;width:min(760px,100vw);transform:translate(-50%,105%);z-index:40;background:var(--panel);border:1px solid var(--border);border-bottom:0;
+  border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.4);transition:transform .38s cubic-bezier(.2,.8,.2,1);max-height:62vh;display:flex;flex-direction:column}
+#sheet.open{transform:translate(-50%,0)}
+#sheet .head{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}
+#sheet .ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:19px;color:var(--k);border:1px solid var(--k);background:color-mix(in srgb,var(--k) 14%,transparent);flex:none}
+#sheet h2{margin:0;font-size:17px;line-height:1.2}
+#sheet .meta{display:flex;gap:6px;align-items:center;margin-top:3px}
+#sheet .navs{margin-left:auto;display:flex;gap:6px}
+#tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--border)}
+#tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 10px;color:var(--muted);font-weight:600}
+#tabs button.on{color:var(--text);border-bottom-color:var(--k)}
+#body{padding:12px 18px;overflow:auto;flex:1;min-height:110px}
+#body ul{margin:0;padding-left:18px} #body li{margin:4px 0}
+#body p{margin:0}
+#body code{background:var(--chip);border:1px solid var(--border);border-radius:5px;padding:0 5px;font-size:12.5px}
+#body a{color:var(--blue);text-decoration:none} #body a:hover{text-decoration:underline}
+#foot{padding:8px 16px 14px;display:flex;gap:8px}
+#openbtn{border:1px solid var(--k);background:color-mix(in srgb,var(--k) 16%,transparent);color:var(--text);border-radius:10px;padding:8px 14px;font-weight:650}
+#openbtn:hover{background:color-mix(in srgb,var(--k) 28%,transparent)}
+
+/* drawer + search */
+#drawer{position:fixed;left:0;top:52px;bottom:0;width:290px;z-index:35;background:var(--panel);border-right:1px solid var(--border);padding:14px;overflow:auto;
+  transform:translateX(-101%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#drawer.open{transform:none}
+#drawer h3{margin:0 0 8px;font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+#drawer button.v{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 8px;color:var(--text)}
+#drawer button.v:hover,#drawer button.v.on{background:var(--chip)}
+#drawer .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#drawer .legend span{--k:var(--teal)}
+#search{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:none;padding:12vh 12px 0}
+#search.open{display:block}
+#search .box{max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+#search input{width:100%;padding:14px 16px;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;outline:none;border-bottom:1px solid var(--border)}
+#results{max-height:50vh;overflow:auto}
+#results button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:9px 16px}
+#results button:hover,#results button.on{background:var(--chip)}
+#results small{color:var(--muted);margin-left:auto;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}#sheet,#drawer{transition:none}}
+@media (max-width:640px){#title{display:none}#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="viewport"></div>
+<div id="topbar">
+  <button class="iconbtn" id="menu" title="Views" aria-label="Views">&#9776;</button>
+  <span class="dot"></span><span id="title">Backend Digger: how it works</span>
+  <span class="spacer"></span>
+  <button class="iconbtn" id="searchbtn" title="Search" aria-label="Search">&#8981;</button>
+  <button class="iconbtn" id="theme" title="Dark / light" aria-label="Toggle theme">&#9681;</button>
+</div>
+<div id="pill"><div id="crumbs"></div><span id="count"></span><button id="info" title="About this view" aria-label="About this view">i</button></div>
+<div id="infopop"></div>
+<div id="hint">Drag to pan, wheel to zoom, click a node for details</div>
+<div id="controls">
+  <button id="up" title="Up to parent view" aria-label="Up">&#8593;</button>
+  <button id="zout" title="Zoom out" aria-label="Zoom out">&#8722;</button>
+  <span id="zoomtxt">100%</span>
+  <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+  <button id="one" title="Actual size" aria-label="Actual size">1:1</button>
+  <button id="mode" title="Fit all / reading flow" aria-label="Fit or flow">&#8862;</button>
+</div>
+<aside id="drawer"></aside>
+<div id="search"><div class="box"><input id="q" placeholder="Search nodes by name" autocomplete="off"><div id="results"></div></div></div>
+<section id="sheet" aria-live="polite"></section>
+
+<script>
+/* ===================== DATA (what is shown) ===================== */
+const MAP = {
+  root: 'root',
+  kinds: {
+    USER:{glyph:'☺',label:'User'}, AREA:{glyph:'◧',label:'Area'}, STAGE:{glyph:'▸',label:'Stage'},
+    LLM:{glyph:'✦',label:'Calls an LLM'}, STORE:{glyph:'▤',label:'Store'}, TOOL:{glyph:'⚙',label:'Agent tool'},
+    EXTERNAL:{glyph:'◌',label:'External'}, QUARANTINE:{glyph:'⊗',label:'Quarantine'}
+  },
+
+  /* views: layout = columns left to right. Items: node id | {gap:n} | {group,label,cols:[[items],...]} */
+  views: {
+    root: { name:'Backend Digger', info:'The whole system in a few blocks. A developer feeds the knowledge base, tunes the chat, runs evaluation and asks the assistant; users chat against the knowledge base; Monitoring collects logs and feedback and shows them back to the developer. Open a block to see its parts.',
+      layout:[ {items:[{gap:1},'developer',{gap:1},'assistant']}, {items:[{gap:.2},'ingest',{gap:.8},'monitoring']}, {items:[{gap:.2},'kb',{gap:1.8},'openrouter']}, {items:[{gap:1},'chat','eval']}, {items:[{gap:1},'user']} ],
+      edges:[
+        {from:'developer',to:'ingest',label:'console upload'},
+        {from:'developer',to:'chat',label:'tunes Pipeline profiles'},
+        {from:'developer',to:'eval',label:'starts runs'},
+        {from:'developer',to:'assistant',label:'asks / answers',both:true},
+        {from:'ingest',to:'kb',label:'chunks, vectors, keywords'},
+        {from:'kb',to:'chat',label:'retrieved chunks'},
+        {from:'user',to:'chat',label:'question / answer',both:true},
+        {from:'openrouter',to:'ingest',label:'embeddings'},
+        {from:'openrouter',to:'chat',label:'models'},
+        {from:'openrouter',to:'eval',label:'judge'},
+        {from:'openrouter',to:'assistant',label:'model + embeddings'},
+        {from:'eval',to:'chat',label:'runs the agent'},
+        {from:'chat',to:'monitoring',label:'logs, feedback'},
+        {from:'ingest',to:'monitoring',label:'logs'},
+        {from:'eval',to:'monitoring',label:'logs, run results'},
+        {from:'monitoring',to:'developer',label:'Overview'}
+      ]},
+
+    ingest: { name:'Ingest', parent:'root', parentNode:'ingest', info:'Each uploaded file passes six stages: received, loading, chunking, embedding, writing vectors, saving. Every stage has a guard; one bad file never stops the rest.',
+      layout:[ {title:'Receive',items:['upload']}, {title:'Prepare',items:['load','chunk']}, {title:'Guard',items:['scan',{gap:1},'quarantine']}, {title:'Index',items:['embed','write']} ],
+      edges:[
+        {from:'upload',to:'load'},{from:'load',to:'chunk'},{from:'chunk',to:'scan'},
+        {from:'scan',to:'quarantine',label:'flagged',dashed:true},
+        {from:'scan',to:'embed',label:'clean'},{from:'embed',to:'write'}
+      ],
+      ports:{ in:{ developer:{to:['upload'],label:'console upload'}, embeddings:{to:['embed'],label:'vectors'} },
+              out:{ kb:{to:['write'],label:'chunks, vectors, keywords'}, monitoring:{to:['write'],label:'logs'} } }},
+
+    kb: { name:'Knowledge base', parent:'root', parentNode:'kb', arrows:false, info:'Only knowledge: the search stores, the records of what was indexed and the original files. Ingest writes it, chat reads it. Feedback, chat memory and eval runs live with the areas that own them. Files live under data/ (git-ignored).',
+      layout:[ {title:'Search stores',items:['chroma','fts']}, {title:'Records',items:['records','originals']} ],
+      edges:[],
+      ports:{ in:{ ingest:{to:['chroma','fts','records','originals'],label:'chunks, vectors, keywords'} },
+              out:{ chat:{to:['chroma','fts'],label:'retrieved chunks'} } }},
+
+    chat: { name:'Chat', parent:'root', parentNode:'chat', info:'One question: guard, rewrite, agent (pick, tools, answer), check, deliver. Agent and Answer check open one level deeper. Chat memory (the thread history) lives here.',
+      layout:[ {title:'Guard',items:['guards']}, {title:'Understand',items:['qt','memory']}, {title:'Act',items:['agent']}, {title:'Answer',items:['answer']},
+               {title:'Check',items:['check','output']}, {title:'Retry · once',items:['crag']} ],
+      edges:[
+        {from:'guards',to:'qt',label:'clean question'},{from:'qt',to:'agent',label:'standalone'},{from:'agent',to:'answer'},{from:'answer',to:'check'},
+        {from:'memory',to:'qt',label:'history'},{from:'agent',to:'memory',label:'thread state'},
+        {from:'check',to:'output',label:'passes'},
+        {from:'check',to:'crag',label:'fails → CRAG retry (once)',dashed:true},
+        {from:'crag',to:'check',label:'re-check',dashed:true,loop:true}
+      ],
+      ports:{ in:{ user:{to:['guards'],label:'question'}, kb:{to:['agent'],label:'retrieved chunks'}, developer:{to:['agent'],label:'tunes profiles'},
+                   openrouter:{to:['qt','agent','crag'],label:'models'}, eval:{to:['agent'],label:'runs the agent'} },
+              out:{ user:{to:['output'],label:'answer'}, monitoring:{to:['output'],label:'logs, feedback'} } }},
+
+    agent: { name:'Agent', parent:'chat', parentNode:'agent', info:'Two model calls and one tool round: the model picks up to 4 tools at once, they run in parallel, weak hits are dropped. The answer itself is written in Chat (Structured answer).',
+      layout:[ {title:'Pick',items:['pick']},
+               {title:'Run tools',items:[{group:'g1',label:'/tools · up to 4 in parallel',cols:[['t_search','t_find','t_owner','t_missing']]}]},
+               {title:'Grade',items:['drop']} ],
+      edges:[ {from:'pick',to:'g1',label:'≤ 4 tool calls'},{from:'g1',to:'drop',label:'results'} ],
+      ports:{ in:{ qt:{to:['pick'],label:'standalone question'} }, out:{ answer:{to:['drop'],label:'strong hits only'}, memory:{to:['drop'],label:'thread state'} } }},
+
+    hybrid: { name:'Hybrid search', parent:'agent', parentNode:'t_search', info:'search_knowledge_base runs semantic and keyword search in parallel, fuses them with reciprocal rank fusion and marks weak hits.',
+      layout:[ {title:'Detect',items:['exact']},
+               {title:'Search',items:[{group:'g2',label:'/search · in parallel',cols:[['semantic','keyword']]}]},
+               {title:'Fuse',items:['rrf']}, {title:'Grade',items:['weak']}, {title:'Return',items:['report']} ],
+      edges:[ {from:'exact',to:'g2',label:'query + filters'},{from:'g2',to:'rrf',label:'two ranked lists'},{from:'rrf',to:'weak'},{from:'weak',to:'report'} ],
+      ports:{ in:{ pick:{to:['exact'],label:'tool call'} },
+              out:{ drop:{to:['report'],label:'results'}, chroma:{to:['semantic'],label:'nearest vectors'}, fts:{to:['keyword'],label:'BM25 match'} } }},
+
+    check: { name:'Answer check', parent:'chat', parentNode:'check', info:'Code (not a model) checks the structured answer. A failing check triggers at most one corrective retry. Provider errors fall back to a backup model; that lives in the OpenRouter view.',
+      layout:[ {title:'Rules',items:['rules']}, {title:'Retry',items:[{gap:1},'retr','gen']}, {title:'Outcome',items:['pass',{gap:1},'fail']} ],
+      edges:[
+        {from:'rules',to:'pass',label:'passes'},
+        {from:'rules',to:'retr',label:'retrieval reason'},{from:'rules',to:'gen',label:'generation reason'},
+        {from:'retr',to:'gen',label:'then regenerate'},
+        {from:'gen',to:'fail',label:'still failing',dashed:true}
+      ],
+      ports:{ in:{ answer:{to:['rules'],label:'structured answer'}, crag:{to:['rules'],label:'re-check',dashed:true} },
+              out:{ output:{to:['pass','fail'],label:'send'} } }},
+
+    eval: { name:'Evaluation', parent:'root', parentNode:'eval', info:'Measure the chat: run a test set through the agent or a simple RAG chain, score it, keep every run and compare runs. Usage and quality are read in Monitoring.',
+      layout:[ {title:'Prepare',items:['testset']}, {title:'Run',items:['runs','run_store']}, {title:'Score',items:['judge','metrics']}, {title:'Compare',items:['compare']} ],
+      edges:[ {from:'testset',to:'runs'},{from:'runs',to:'run_store',label:'results saved'},{from:'runs',to:'judge',label:'answers'},{from:'runs',to:'metrics',label:'chunks, tool calls'},
+              {from:'judge',to:'compare'},{from:'metrics',to:'compare'},{from:'run_store',to:'compare',label:'stored runs',dashed:true} ],
+      ports:{ in:{ developer:{to:['testset','runs'],label:'starts runs'}, openrouter:{to:['runs','judge'],label:'answers, judge'} },
+              out:{ agent:{to:['runs'],label:'runs the agent'}, monitoring:{to:['run_store'],label:'logs, run results'} } }},
+
+    monitoring: { name:'Monitoring', parent:'root', parentNode:'monitoring', info:'What the system did and how it went: logs from every area, thumbs feedback on answers, and the Overview analytics that turn them into usage, quality and API gaps for the developer.',
+      layout:[ {title:'Collect',items:['logs','feedback']}, {title:'Read',items:['logreader','overview']} ],
+      edges:[ {from:'logs',to:'logreader',label:'entries, stats'},{from:'logs',to:'overview',label:'log lines'},{from:'feedback',to:'overview',label:'answers, ratings'} ],
+      ports:{ in:{ chat:{to:['logs','feedback'],label:'logs, feedback'}, ingest:{to:['logs'],label:'logs'}, eval:{to:['logs'],label:'logs, run results'} },
+              out:{ developer:{to:['overview','logreader'],label:'Overview, Logs'} } }},
+
+    assistant: { name:'Assistant', parent:'root', parentNode:'assistant', info:'The developer console helper: a chat panel on every console page, an agent that knows the current page and has read-only tools, over its own index of the project docs and code. Separate from the product chat and its knowledge base.',
+      layout:[ {title:'Console',items:['a_panel']}, {title:'Think',items:['a_agent']}, {title:'Look up',items:['a_tools']}, {title:'Know',items:['a_index']} ],
+      edges:[ {from:'a_panel',to:'a_agent',label:'question + current page',both:true},{from:'a_agent',to:'a_tools',label:'tool calls'},{from:'a_tools',to:'a_index',label:'search_project'} ],
+      ports:{ in:{ developer:{to:['a_panel'],label:'asks / answers',both:true}, openrouter:{to:['a_agent','a_index'],label:'model + embeddings'} } }},
+
+    models: { name:'OpenRouter', parent:'root', parentNode:'openrouter', arrows:false, info:'Five named uses of a chat model, each with its own model, backup and reasoning effort, plus the embedding model. Provider errors fall back to the backup (Backup and sticky cooldown).',
+      layout:[ {title:'Chat model uses',items:['u_chat','u_crag','u_eval_answer','u_eval_judge','u_assistant']}, {title:'Around the models',items:['embeddings','fallback']} ],
+      edges:[ {from:'u_chat',to:'fallback',label:'provider error',dashed:true},{from:'u_crag',to:'fallback',dashed:true},{from:'u_eval_answer',to:'fallback',dashed:true},
+              {from:'u_eval_judge',to:'fallback',dashed:true},{from:'u_assistant',to:'fallback',dashed:true} ],
+      ports:{ out:{ embed:{to:['embeddings'],label:'chunk vectors'}, semantic:{to:['embeddings'],label:'query vectors'}, chat:{to:['u_chat','u_crag'],label:'models'},
+                    eval:{to:['u_eval_answer','u_eval_judge'],label:'answers, judge'}, assistant:{to:['u_assistant'],label:'model'} } }}
+  },
+
+  /* nodes: sheet content. view = drill-in view id */
+  nodes: {
+    /* ---------- root ---------- */
+    developer:{kind:'EXTERNAL',icon:'🛠️',title:'Developer',sub:'Feeds, tunes and measures the system',tag:'console',
+      what:['Uploads docs and watches ingest in the developer console (served on the app at /dev).','Tunes retrieval, agent, CRAG and model per use in Pipeline (saved as profiles that chat, search and evaluation run on); starts evaluation runs; reads logs and Overview; asks the assistant.','The user never sees any of this.'],
+      when:'Whenever the knowledge base or its settings change.',
+      how:['Console pages: Overview, Data sources, Pipeline, Playground, Evaluation, Logs, Diagrams, Design system.','A chat Assistant button on every console page knows the current page and the project docs.'],
+      links:['docs/design-dev-console.md','backend/core/profiles/store.py','frontend/src/features/dev-console/']},
+    user:{kind:'EXTERNAL',icon:'💬',title:'User',sub:'Asks questions on the chat page',tag:'chat page',
+      what:['Asks which APIs a feature uses, who owns an API, or which APIs a new feature still needs.','Gets a structured answer, a results map, sources and follow-up questions.'],
+      when:'Every chat turn.',
+      how:['No login. A question may be up to 2000 characters (MAX_QUESTION_CHARS).','Questions are sent to OpenRouter along with retrieved chunk text.'],
+      links:['docs/design-chat-page.md','frontend/src/features/chat-page/','backend/core/guards/input_check.py']},
+    openrouter:{kind:'EXTERNAL',icon:'☁️',title:'OpenRouter',sub:'Chat models and embeddings',tag:'paid API',view:'models',
+      what:['One OpenAI-compatible gateway for every chat model call and for embeddings.','Every call is paid; there is no free path except fake embeddings (RETRIEVAL_FAKE=1).'],
+      when:'Ingest (embeddings), chat (agent, query translation, CRAG), evaluation (answers and judge), console assistant (model and project-docs embeddings).',
+      how:['Chat models are set per use in the registry; each has a backup that is used on provider errors only (see the OpenRouter view).','Embedding model comes from EMBEDDING_MODEL; README names text-embedding-3-small (1536 dimensions).'],
+      links:['backend/core/llm/registry.py','backend/core/agent/model.py','backend/core/ingest/embedder.py']},
+    ingest:{kind:'AREA',title:'Ingest',sub:'Upload → Chunk → Scan → Embed',tag:'/ingest',view:'ingest',
+      what:['Turns uploaded files (.txt .md .json .tex .pdf) into searchable chunks.','Scans every chunk for prompt injection; flagged chunks are quarantined, not indexed.','Writes vectors, keywords and records.'],
+      when:'When the developer uploads or re-indexes files.',
+      how:['Six stages per file: received, loading, chunking, embedding, writing_vectors, saving.','Runs in a background thread; progress streams as events.'],
+      links:['docs/ingest-module.md','backend/core/ingest/pipeline.py','backend/core/ingest/README.md']},
+    kb:{kind:'STORE',title:'Knowledge base',sub:'Chroma, SQLite FTS5, records, originals',tag:'data/db',view:'kb',
+      what:['Vectors in Chroma, keywords in SQLite FTS5, documents and ingest runs in a records SQLite, original files on disk.','Both search stores sit behind one generic CRUD interface with a write lock.'],
+      when:'Written by ingest, read by chat and the console.',
+      how:['Files: data/db/chroma, keywords.sqlite, records.sqlite.','Swapping a store means a new class behind the same interface.'],
+      links:['backend/core/storage/','docs/rag-pipeline.md']},
+    chat:{kind:'AREA',title:'Chat',sub:'Guard → Rewrite → Agent → Check',tag:'/chat',view:'chat',
+      what:['Answers one question from the knowledge base with sources.','A LangChain agent calls up to 4 tools in one round; code checks the structured answer; one corrective retry may run.'],
+      when:'Every user question (POST /chat, streamed as events).',
+      how:['Memory per session in a SQLite checkpointer (the Chat memory node).','Every model call has a backup model.'],
+      links:['docs/agent-module.md','backend/core/agent/chat.py','backend/core/agent/turn.py']},
+    eval:{kind:'AREA',title:'Evaluation',sub:'Runs → judge → metrics',tag:'/eval',view:'eval',
+      what:['Runs a test set through the agent (or a simple RAG chain) and scores it.','Keeps every run and compares runs. Usage and quality are read in Monitoring.'],
+      when:'On demand from the console.',
+      how:['Runs stop when the estimated cost passes the cap (default $2, EVAL_MAX_COST_USD).','Stored in eval.sqlite and exported as JSON (the Eval runs node).'],
+      links:['docs/evaluation-module.md','backend/core/eval/runner.py']},
+
+    /* ---------- ingest ---------- */
+    upload:{kind:'STAGE',title:'Upload',sub:'Receive files, keep originals',tag:'received',
+      what:['POST /ingest/upload accepts multipart files and answers 202 with a run id.','Hashes the file (sha256); an unchanged, already indexed file is skipped unless forced.','Copies every ingested file to data/raw/<run>/.'],
+      when:'When the developer drops files into Data sources.',
+      how:['Guard: only json, md, txt, tex, pdf; MAX_UPLOAD_MB 20 per file; bad type or duplicate name gives 422, too large gives 413.','The run starts in a background thread; events replay over SSE.'],
+      links:['backend/api/routers/ingest_live.py','backend/core/ingest/live.py','backend/core/ingest/raw_store.py']},
+    load:{kind:'STAGE',title:'Load',sub:'One loader per format',tag:'loading',
+      what:['Every loader returns the same Document shape (text plus source, type, location).','json keeps the field path; tex strips markup but keeps section titles; pdf uses PyPDFLoader.'],
+      when:'After receiving, per file.',
+      how:['Guard: error codes empty_file, parse_failed, pdf_no_text (scanned PDFs), pdf_encrypted, unsupported_type.','A failed file is copied to data/failed/<run>/ with error.json.'],
+      links:['backend/core/ingest/loaders/','backend/core/ingest/errors.py','backend/core/ingest/quarantine.py']},
+    chunk:{kind:'STAGE',title:'Chunk and metadata',sub:'Split, tag with API facts',tag:'chunking',
+      what:['RecursiveCharacterTextSplitter cuts documents into chunks.','Metadata is read from content: method, path, api_key, team, status, platforms, tags, apis_mentioned.'],
+      when:'After loading, per file.',
+      how:['CHUNK_SIZE 800 and CHUNK_OVERLAP 120 by default.','Guard: chunks shorter than MIN_CHUNK_CHARS (40) are skipped and counted.','Nothing is hand-tagged; a missing fact means the key is absent.'],
+      links:['backend/core/ingest/chunker.py','backend/core/ingest/metadata.py']},
+    scan:{kind:'STAGE',title:'Injection scan',sub:'Five rules per chunk',tag:'guard',
+      what:['Checks every chunk for text that tries to steer the model.','Flagged chunks are not embedded or indexed; the rest of the file is.'],
+      when:'Per chunk, before embedding.',
+      how:['Rules: instruction_override, chat_role_markup, hidden_unicode, data_exfiltration, long_base64 (200+ characters).','If every chunk of a file is flagged the file fails with flagged_content.','Each check writes a guards.log line.'],
+      links:['backend/core/guards/injection_scan.py','backend/core/guards/README.md']},
+    quarantine:{kind:'QUARANTINE',dashed:true,title:'Quarantine',sub:'Flagged and failed files',tag:'data/failed',
+      what:['Nothing is dropped silently: the original plus a report are kept for the developer.','Shown in Data sources with an Open link.'],
+      when:'When a chunk is flagged or a file fails.',
+      how:['data/failed/<run>/<file>/ holds original.<ext> and error.json or flagged.json.','Records table ingest_flags keeps rule and excerpt; paths are relative.'],
+      links:['backend/core/ingest/quarantine.py','backend/core/ingest/failed.py']},
+    embed:{kind:'STAGE',title:'Embed',sub:'Chunks to vectors via OpenRouter',tag:'embedding',
+      what:['Calls the embedding model for clean chunks.'],
+      when:'After the injection scan, per file.',
+      how:['Batches of EMBED_BATCH_SIZE (32) in a thread pool with retries and a rate limit.','Guard: embedding_failed after the retries.'],
+      links:['backend/core/ingest/embedder.py','backend/core/ingest/pipeline.py']},
+    write:{kind:'STORE',title:'Write stores',sub:'Vectors, keywords, records',tag:'writing_vectors · saving',
+      what:['Vectors go to Chroma, chunk text to the FTS5 keyword index, the document and run to the records store.'],
+      when:'Last stages of every file.',
+      how:['Guard: write_failed; a lock per store serialises writes, and a lock per document prevents two runs on one file.','Re-index re-runs the kept originals under the same names.'],
+      links:['backend/core/storage/vector_store.py','backend/core/storage/keyword_store.py','backend/core/storage/record_store.py']},
+
+    /* ---------- knowledge base ---------- */
+    chroma:{kind:'STORE',title:'Chroma',sub:'Vectors, HNSW index',tag:'data/db/chroma',
+      what:['Embedded on disk, collection chunks, default HNSW index.','Used for semantic search.'],
+      when:'Written at ingest, queried at every semantic search.',
+      how:['HNSW: 16 neighbours, ef 100 (README).','L2 only orders neighbours inside HNSW; every score and threshold uses cosine = 1 - d / 2 (d is the squared L2 Chroma returns).','Embeddings are unit length (0.9995 to 1.0006), so both agree; re-check if the embedding model changes.'],
+      links:['backend/core/storage/vector_store.py','backend/core/retrieval/semantic.py','README.md']},
+    fts:{kind:'STORE',title:'SQLite FTS5',sub:'Keywords, BM25 ranking',tag:'keywords.sqlite',
+      what:['Full-text index of the chunk text with metadata.','Finds exact names (paths, error codes, ids) that vectors blur.','Also serves exact lookups by api_key or path.'],
+      when:'Written at ingest, queried by keyword search and find_api.',
+      how:['Ranking by bm25(); upsert, delete_where(doc_id=), search, count.','RETRIEVAL_FAKE=1 uses a separate keywords_fake.sqlite.'],
+      links:['backend/core/storage/keyword_store.py','backend/core/retrieval/keyword.py']},
+    records:{kind:'STORE',title:'Records SQLite',sub:'Documents, runs, stages, errors',tag:'records.sqlite',
+      what:['Which documents exist, their status, chunks and hash.','Ingest runs, per-stage progress, errors and flags.'],
+      when:'Written during ingest; read by Data sources, coverage and Overview.',
+      how:['Tables: documents, ingest_runs, ingest_stages, ingest_errors, ingest_flags.','A source is stale after STALE_DAYS (7) without indexing.'],
+      links:['backend/core/storage/record_store.py','backend/core/ingest/feeds.py','backend/core/ingest/catalog.py']},
+    originals:{kind:'STORE',title:'Originals',sub:'Raw copies and failed files',tag:'data/raw · data/failed',
+      what:['data/raw/<run>/ keeps the original of every ingested file.','data/failed/<run>/ keeps failed and flagged files with their reports.'],
+      when:'Written at ingest; used by re-index and the Open links.',
+      how:['File endpoints refuse paths outside their folder and send html, svg and xml as octet-stream.'],
+      links:['backend/core/ingest/raw_store.py','backend/core/ingest/quarantine.py']},
+
+    /* ---------- chat ---------- */
+    guards:{kind:'STAGE',title:'Input guards',sub:'Empty, too long, injection',tag:'guard',
+      what:['Validates the question before anything else runs.','Blocked questions end the turn with a friendly error.'],
+      when:'First step of every turn.',
+      how:['Codes: empty, too_long (MAX_QUESTION_CHARS 2000), injection (same rules as the ingest scan).','Every check writes a guards.log line.'],
+      links:['backend/core/guards/input_check.py','backend/core/guards/injection_scan.py']},
+    qt:{kind:'LLM',title:'Query translation',sub:'Rewrite follow-ups, split broad asks',tag:'chat use',
+      what:['Rewrites a follow-up into a standalone question using the thread history.','Splits a broad question into several searches.'],
+      when:'Every turn with history (rewrite); only when the standalone question has 6+ words (split).',
+      how:['rewrite_followup and split_question use the chat model with its backup.','Its token use is not yet counted in done.usage.'],
+      links:['backend/core/retrieval/query_translation.py','backend/core/agent/chat.py']},
+    memory:{kind:'STORE',title:'Chat memory',sub:'Conversation per session',tag:'checkpoints.sqlite',
+      what:['checkpoints.sqlite keeps the conversation per thread_id (= session id).','The next turn reads it to rewrite a follow-up; after a structured answer its plain text is written back so the follow-up can see it.'],
+      when:'Every chat turn.',
+      how:['Eval sessions use an in-memory checkpointer, so they never touch the chat history.','The developer assistant has its own file (assistant_checkpoints.sqlite).'],
+      links:['backend/core/agent/agent.py','backend/core/agent/chat.py']},
+    agent:{kind:'LLM',title:'Agent',sub:'Picks ≤ 4 tools, one round',tag:'chat use',view:'agent',
+      what:['A LangChain agent decides: answer directly, or call tools.','Two model calls per turn: pick, then answer (the answer is written in Chat).'],
+      when:'After query translation.',
+      how:['At most AGENT_MAX_TOOL_CALLS (4) in the pick; reasoning effort low by default.','Opens into pick, parallel tools and weak-hit grading; the answer call is the Structured answer node in Chat.'],
+      links:['backend/core/agent/agent.py','backend/core/agent/system_prompt.md','docs/agent-module.md']},
+    answer:{kind:'LLM',title:'Structured answer',sub:'Model writes, code fills',tag:'AgentAnswer',
+      what:['The model ends with one AgentAnswer call: kind, headline, items, warnings, not_covered, choices.','Code fills result ids, status, confidence and sources by matching items to found results.'],
+      when:'After the tools, before the check (model call 2 of the turn).',
+      how:['The model is offered only AgentAnswer, forced; a stray search call here is dropped. If no answer comes out, chat() streams a tools-free answer from the collected results.','Items are capped at 5 (deprecated items never cut); file names and local paths are removed from every text field.','answer_to_text gives the plain text sent as a token.'],
+      links:['backend/core/agent/answer.py','backend/core/contracts/chat_events.py']},
+    check:{kind:'STAGE',title:'Answer check',sub:'Rules in code, then CRAG',tag:'guard',view:'check',
+      what:['Pure code checks the answer against what was found.','A failing check starts one corrective retry.'],
+      when:'After every structured answer.',
+      how:['answer_check_enabled is on by default; answer_max_attempts 2 (first included).'],
+      links:['backend/core/agent/check.py','backend/core/agent/turn.py']},
+    crag:{kind:'LLM',title:'CRAG retry',sub:'Corrective retry, once',tag:'crag use',dashed:true,
+      what:['Retries by phase: regenerate from trimmed results, or rewrite queries and search again.','Still failing: a partial answer or an honest "could not confirm".'],
+      when:'Only when the check fails and attempts and time budget remain.',
+      how:['answer_time_budget_s 30; the retry stops about 10 s before it.','Own model, backup and effort (the crag use).'],
+      links:['backend/core/agent/turn.py','backend/core/llm/registry.py']},
+    output:{kind:'STAGE',title:'Answer, results, sources',sub:'Streamed to the chat page',tag:'SSE events',
+      what:['Events: status, tool_call, tool_result, source, result, answer, token, done.','done carries follow_ups (2-3), coverage, usage, model and answer_check.'],
+      when:'During the turn, as events happen.',
+      how:['POST /chat answers with SSE, one JSON event per data: line.','Memory is saved per thread_id after the answer.'],
+      links:['docs/contract.md','backend/core/contracts/chat_events.py','backend/api/app.py']},
+
+    /* ---------- agent ---------- */
+    pick:{kind:'LLM',title:'Pick call',sub:'Model call 1: which tools?',tag:'OneToolRound',
+      what:['The model sees the search tools plus the AgentAnswer tool.','It names 1 to 4 tool calls at once, or answers directly (greeting, off-domain).'],
+      when:'First model call of the turn.',
+      how:['Extra calls beyond AGENT_MAX_TOOL_CALLS are dropped (logged as tool_calls_capped).','The AgentAnswer call does not count as a tool call.','The model cannot ask for a second lookup; only the CRAG retry searches again.'],
+      links:['backend/core/agent/agent.py','backend/core/agent/system_prompt.md']},
+    t_search:{kind:'TOOL',title:'search_knowledge_base',sub:'Hybrid search over chunks',tag:'tool',view:'hybrid',
+      what:['Searches the knowledge base and returns top chunks with source, location, api_key, score and a weak flag.'],
+      when:'Questions in plain words, how-to, topics.',
+      how:['Arguments: query, optional mode and filters.','Default mode and k come from settings (hybrid, k 8).'],
+      links:['backend/core/tools/search_knowledge_base.py','backend/core/retrieval/search.py']},
+    t_find:{kind:'TOOL',title:'find_api',sub:'Exact API lookup',tag:'tool',
+      what:['Looks up one API by method and path in the keyword store metadata (api_key, path).','Returns matching chunks or "not found".'],
+      when:'The question names a specific METHOD /path.',
+      how:['At most 5 rows; matches are exact and never graded as weak.'],
+      links:['backend/core/tools/find_api.py']},
+    t_owner:{kind:'TOOL',title:'who_owns',sub:'Team behind an API or topic',tag:'tool',
+      what:['Reads the team from chunk metadata, with evidence (chunk id, score).','For an exact API it also uses chunks whose apis_mentioned lists it.'],
+      when:'Ownership questions ("who do I page for ...").',
+      how:['A team backed only by weak passages is left out.','Returns "No team is recorded" when nothing is found.'],
+      links:['backend/core/tools/who_owns.py']},
+    t_missing:{kind:'TOOL',title:'suggest_missing_api',sub:'Near APIs and what is missing',tag:'tool',
+      what:['Finds the nearest existing APIs for a feature and what is missing; never invents.','A proposed endpoint is accepted only when enough_info.'],
+      when:'"Is there an endpoint for ..." or a new feature.',
+      how:['enough_info: at least 2 non-weak near APIs, or one with score >= 0.6.'],
+      links:['backend/core/tools/suggest_missing_api.py']},
+    drop:{kind:'STAGE',title:'Drop weak hits',sub:'DropWeakResults middleware',tag:'CRAG grading',
+      what:['Removes weak hits from what the model reads and adds weak_dropped: n.','All weak gives the tool\'s empty shape (no_good_match).','The 3 strongest hits carry whole chunk text (up to 1500 characters).'],
+      when:'After every search, who_owns and suggest_missing_api result (crag_drop_weak, on by default).',
+      how:['The full result stays in the tool artifact, so events, checks and evaluation still see every hit.','find_api is never graded.'],
+      links:['backend/core/agent/agent.py','backend/core/tools/_common.py']},
+    /* ---------- hybrid ---------- */
+    exact:{kind:'STAGE',title:'Exact API match',sub:'METHOD /path goes first',tag:'boost',
+      what:['A query holding METHOD /path or /path puts chunks whose api_key or path equals it first.'],
+      when:'Keyword and hybrid modes, when the query names an API.',
+      how:['Fetched by metadata, so they appear even below the BM25 cut; marked exact_match: true.','Optional filters on every mode: method, path, team, status, platforms, type, source.'],
+      links:['backend/core/retrieval/keyword.py','backend/core/retrieval/search.py']},
+    semantic:{kind:'STAGE',title:'Semantic via Chroma',sub:'Cosine = 1 - d / 2',tag:'vectors',
+      what:['Embeds the query and asks Chroma for the nearest chunks.'],
+      when:'Always in hybrid mode.',
+      how:['Chroma returns squared L2; for unit vectors cosine = 1 - d / 2 (checked 0.5413 vs 0.5411).','Hits below MIN_SIMILARITY (0.30) stay in the list with weak: true.'],
+      links:['backend/core/retrieval/semantic.py','backend/core/retrieval/search.py']},
+    keyword:{kind:'STAGE',title:'Keyword BM25 via FTS5',sub:'Exact names and codes',tag:'keywords',
+      what:['SQLite FTS5 ranks chunks by BM25.'],
+      when:'Always in hybrid mode.',
+      how:['Score is raw (-bm25) divided by the best raw score in the list.'],
+      links:['backend/core/retrieval/keyword.py','backend/core/storage/keyword_store.py']},
+    rrf:{kind:'STAGE',title:'RRF fusion',sub:'Reciprocal rank fusion, k = 60',tag:'merge',
+      what:['Merges the two ranked lists into one top-k list; each hit keeps its rank per mode.'],
+      when:'After both searches finish.',
+      how:['score = sum of weight / (60 + rank); FUSION_WEIGHT 0.5 is the semantic share.','Normalised by the best possible RRF (rank 1 in every mode, 1/61 when weights sum to 1).','Own implementation, because LangChain\'s ensemble returns no per-mode contributions.'],
+      links:['backend/core/retrieval/fusion.py','backend/core/retrieval/search.py']},
+    weak:{kind:'STAGE',title:'Weak-hit grading',sub:'Below 0.30 is weak',tag:'MIN_SIMILARITY',
+      what:['Marks weak semantic hits; hybrid and overlap ignore them.','summary.no_good_match is true when no mode has a non-weak hit.'],
+      when:'On every search result.',
+      how:['0.30 sits in a measured gap: a real query scored 0.50 to 0.54, a query not in the corpus 0.20 to 0.22.','The agent\'s DropWeakResults then hides weak hits from the model.'],
+      links:['docs/retrieval-module.md','backend/core/retrieval/search.py']},
+    report:{kind:'STAGE',title:'SearchReport',sub:'Hits, overlap, timings',tag:'output',
+      what:['Per mode the ranked hits, the fused list with per-mode contributions, overlap and ms per mode.'],
+      when:'Returned to the tool and to the Playground.',
+      how:['Logged to retrieval.log; POST /retrieval/search returns it.'],
+      links:['backend/core/retrieval/search.py','backend/core/retrieval/modes.py']},
+
+    /* ---------- answer check ---------- */
+    rules:{kind:'STAGE',title:'Rule check',sub:'Generation and retrieval reasons',tag:'check_answer',
+      what:['Generation reasons: unknown_api, file_name, items_on_unrelated, no_choices.','Retrieval reason: weak_results (no strong hit for search, how_to or question).'],
+      when:'After each structured answer.',
+      how:['Generation wins when both apply.','Allowed results are this turn\'s plus earlier ones in the conversation.','Strong passages with no API name still count as grounded.'],
+      links:['backend/core/agent/check.py','backend/core/agent/answer.py']},
+    retr:{kind:'LLM',title:'Retrieval retry',sub:'1-2 rewritten queries',tag:'crag use',
+      what:['Rewrites the query and searches again with a larger k, then regenerates.'],
+      when:'Check failed with weak_results.',
+      how:['Keyword mode when the question names an exact endpoint (crag_exact_path_keyword), else hybrid.','k = retrieval_k x crag_retry_k_multiplier (default 2).','Nothing new found stops the retry.','Provider errors fall back to a backup model; see the OpenRouter view.'],
+      links:['backend/core/agent/turn.py','backend/core/config.py']},
+    gen:{kind:'LLM',title:'Generation retry',sub:'Regenerate from trimmed results',tag:'crag use',
+      what:['One structured-output call over this turn\'s results with score >= min_similarity plus those the answer matched.','api_key is limited to their keys, with the exact error lines.'],
+      when:'Check failed with a generation reason, or after a retrieval retry.',
+      how:['Hard timeout of the rest of the time budget (at least 4 s).','Our own call, not a second agent run.','Provider errors fall back to a backup model; see the OpenRouter view.'],
+      links:['backend/core/agent/turn.py']},
+    pass:{kind:'STAGE',title:'Pass',sub:'Send the answer',tag:'answer_check',
+      what:['The answer is sent as it is; done.answer_check records status and attempts.'],
+      when:'Check passes, first time or after a retry.',
+      how:['Status values include pass, retried, partial and skipped.'],
+      links:['backend/core/agent/turn.py','docs/contract.md']},
+    fail:{kind:'STAGE',title:'Still failing',sub:'Partial or unsure',tag:'answer_on_fail',dashed:true,
+      what:['partial keeps matched and missing items and adds a "Not found in the results" line.','unsure answers that it could not confirm an answer.'],
+      when:'Attempts or time ran out (reason retry_timeout) or the retry failed (retry_failed).',
+      how:['Both report status partial; confidence is weak.'],
+      links:['backend/core/agent/turn.py','docs/agent-module.md']},
+
+    /* ---------- eval ---------- */
+    testset:{kind:'STORE',title:'Test set',sub:'Questions with expectations',tag:'testset.json',
+      what:['Questions with expected_apis, expected_sources, a reference answer and expected_tools.','Starter set: 12 questions on the sample docs plus 14 tool cases.'],
+      when:'Edited by the developer; tracked in git.',
+      how:['Editing a question gives a new test set id.'],
+      links:['data/eval/testset.json','backend/core/eval/testset.py']},
+    runs:{kind:'STAGE',title:'Eval runs',sub:'Agent or simple RAG',tag:'runner',
+      what:['Runs every question through the chosen answerer in a background thread.','The agent answerer runs chat() in a fresh session per question.'],
+      when:'POST /eval/runs from the console.',
+      how:['Answerers: simple_rag, agent, none; groups: retrieval, ragas, tools.','Cost cap stops the run when the estimate passes it (default $2).'],
+      links:['backend/core/eval/runner.py','backend/core/eval/simple_rag.py','backend/core/eval/run_store.py']},
+    run_store:{kind:'STORE',title:'Eval runs',sub:'Results of every run',tag:'eval.sqlite',
+      what:['Every run with its scores, per-question results and cost.','Each finished run is also exported as JSON.'],
+      when:'Written by the runner; read by Compare, the console and Overview.',
+      how:['data/db/eval.sqlite and data/eval/runs/<id>.json.','Test runs use eval_fake.sqlite when RETRIEVAL_FAKE=1.'],
+      links:['backend/core/eval/run_store.py','backend/core/eval/compare.py']},
+    judge:{kind:'LLM',title:'RAGAs judge',sub:'Model-graded quality',tag:'eval_judge use',
+      what:['Scores context_precision, context_recall, faithfulness and answer_relevancy.','Optional: semantic_similarity and factual_correctness.'],
+      when:'Group ragas.',
+      how:['Targets: faithfulness >= 0.8 good, < 0.6 problem; context metrics < 0.7 mean fix retrieval first.','Judge model has its own backup.'],
+      links:['backend/core/eval/ragas_metrics.py','docs/evaluation-module.md']},
+    metrics:{kind:'STAGE',title:'Retrieval and tool metrics',sub:'Free and deterministic',tag:'no LLM',
+      what:['Retrieval: hit@k, recall@k, MRR against expected APIs and sources.','Tools: selection, argument match, no-tool accuracy, calls per question.'],
+      when:'Groups retrieval and tools (tools needs the agent answerer).',
+      how:['A metric that cannot run is null, never 0.','Selection and no-tool accuracy: good >= 0.85, bad < 0.7.'],
+      links:['backend/core/eval/retrieval_metrics.py','backend/core/eval/tool_metrics.py']},
+    compare:{kind:'STAGE',title:'Compare runs',sub:'A/B and many-way',tag:'winner',
+      what:['Per metric deltas, flipped questions and a verdict; best run per metric.','Warns when answer formats differ (free-text against structured).'],
+      when:'After two or more runs finish.',
+      how:['GET /eval/compare and POST /eval/compare-many (2-20 runs).'],
+      links:['backend/core/eval/compare.py']},
+    /* ---------- monitoring ---------- */
+    monitoring:{kind:'AREA',title:'Monitoring',sub:'Logs, feedback, Overview',tag:'/logs · /analytics',view:'monitoring',
+      what:['Collects what the other areas did: log lines from every area and thumbs on answers.','Turns them into the console Overview and the Logs page for the developer.'],
+      when:'Written during every ingest, chat turn and eval run; read when the developer opens Overview or Logs.',
+      how:['Chat and ingest write logs; chat also writes the answer row feedback hangs on; eval writes logs and runs.','Read-only on the developer side: no page here changes the system.'],
+      links:['backend/core/logs/','backend/core/analytics/','backend/api/routers/logs.py','backend/api/routers/analytics.py']},
+    logs:{kind:'STORE',title:'Area logs',sub:'One file per area',tag:'data/logs',
+      what:['One rotating log file per area: ingest, retrieval, agent, api, guards, eval.','Lines are structured (key=value) and redacted.'],
+      when:'Written by every area as it works.',
+      how:['5 MB x 3 rotation, secrets redacted.','Written through get_logger(area) and log_event.'],
+      links:['backend/core/logs/area_logger.py','backend/core/logs/redact.py','backend/core/logs/log_format.py']},
+    feedback:{kind:'STORE',title:'Feedback store',sub:'Answers and ratings',tag:'feedback.sqlite',
+      what:['One row per answered turn: question, answer, result ids, check status.','Thumbs up or down with an optional comment (POST /feedback).'],
+      when:'Written after every answer; read by Overview analytics.',
+      how:['Tables: answers (keyed by done.message_id) and feedback.'],
+      links:['backend/core/storage/feedback_store.py','backend/api/routers/feedback.py']},
+    logreader:{kind:'STAGE',title:'Log reader',sub:'Entries, stats, search, raw lines',tag:'/logs',
+      what:['Reads the log files with their rotated copies: entries, statistics, field suggestions and the raw view.','Backs the console Logs page.'],
+      when:'When the developer opens Logs.',
+      how:['Endpoints per area: entries, stats, fields, raw, file; plus runs and search across areas.','Lines that do not match the format stay in the raw view but are not entries.'],
+      links:['backend/core/logs/reader.py','backend/core/logs/query.py','backend/api/routers/logs.py']},
+    overview:{kind:'STAGE',title:'Overview analytics',sub:'Usage, quality, API gaps',tag:'data/logs',
+      what:['Per-area log files feed Overview: usage and cost, answer quality, API gaps, freshness, errors.'],
+      when:'Whenever the console Overview opens.',
+      how:['Logs: one file per area (ingest, retrieval, agent, api, guards, eval), 5 MB x 3 rotation, secrets redacted.','Also reads the records store, the eval runs and the feedback store.'],
+      links:['backend/core/analytics/overview.py','backend/core/logs/']},
+
+
+    /* ---------- assistant ---------- */
+    assistant:{kind:'AREA',title:'Assistant',sub:'Console helper that knows the docs',tag:'/assistant',view:'assistant',
+      what:['A chat button on every console page. It knows the page the developer is on and answers from the project docs and code.','Read-only: it looks things up and can point at parts of the console; it never changes data.'],
+      when:'When the developer asks it.',
+      how:['Own agent, own tool loop and limit, own memory file; not the product chat.','Own project-docs index, separate from the knowledge base.'],
+      links:['docs/dev-assistant.md','backend/core/assistant/','frontend/src/features/dev-console/assistant/']},
+    a_panel:{kind:'STAGE',title:'Assistant panel',sub:'Button, chat, voice',tag:'console',
+      what:['The floating button and chat panel in the console; it sends the question plus a snapshot of the current page.','Shows the streamed answer, sources and suggested follow-ups.'],
+      when:'On every console page.',
+      how:['Page context comes from the console map (console-map.json) and a page snapshot.','Voice input and speech output are optional.'],
+      links:['frontend/src/features/dev-console/assistant/AssistantPanel.tsx','frontend/src/features/dev-console/assistant/page-context.tsx','frontend/src/features/dev-console/assistant/useAssistantChat.ts']},
+    a_agent:{kind:'LLM',title:'Assistant agent',sub:'Same event stream as chat',tag:'assistant use',
+      what:['chat(session_id, message, page) streams contract events like the product chat.','The page the developer is on goes into the turn as a "Current page" block placed first.'],
+      when:'Every assistant message.',
+      how:['Own model, backup and effort (the assistant use).','Memory in assistant_checkpoints.sqlite, thread devassist-<session>; logs go to the agent area with assistant=True.','Every failure becomes error + done; nothing is raised out of the generator.'],
+      links:['backend/core/assistant/assistant.py','backend/core/assistant/system_prompt.md','backend/api/routers/assistant.py']},
+    a_tools:{kind:'TOOL',title:'Read-only tools',sub:'Six lookups, none writes',tag:'tools',
+      what:['search_project, get_eval_run, compare_runs, get_log_stats, get_ingest_status, get_profiles.','Results are path-scrubbed before the model sees them.'],
+      when:'When the agent needs a fact about the project or the system state.',
+      how:['Failures come back as {ok: false, error} so the model can say what is missing.','Every call is logged with assistant=True.'],
+      links:['backend/core/assistant/tools.py','backend/core/assistant/console_map.py']},
+    a_index:{kind:'STORE',title:'Project docs index',sub:'Docs and code summaries',tag:'project_docs',
+      what:['The assistant\'s own knowledge base: README, docs, markdown and Python summaries (docstrings and signatures) and the console frontend files.','Own Chroma collection project_docs, own keyword file and manifest.'],
+      when:'Built and refreshed incrementally; searched by search_project.',
+      how:['A file is re-embedded only when its sha256 changed.','Never reads .env, git-ignored files or data/; home and repo paths are replaced in every chunk.'],
+      links:['backend/core/assistant/project_index.py','docs/dev-assistant.md']},
+
+    /* ---------- models ---------- */
+    u_chat:{kind:'LLM',title:'chat',sub:'Agent, query translation, follow-ups',tag:'use',
+      what:['The user chat model: agent, query translation, follow-up suggestions, step-limit fallback answer.'],
+      when:'Every chat turn.',
+      how:['Keys chat_model, llm_chat_backup, agent_reasoning_effort (default low).'],
+      links:['backend/core/llm/registry.py','backend/core/agent/runtime.py']},
+    u_crag:{kind:'LLM',title:'crag',sub:'Answer check retry',tag:'use',
+      what:['Query rewrite and regeneration of the corrective retry.'],
+      when:'Only when the answer check fails.',
+      how:['Settings llm_crag_model, llm_crag_backup, llm_crag_effort.'],
+      links:['backend/core/llm/registry.py','backend/core/agent/turn.py']},
+    u_eval_answer:{kind:'LLM',title:'eval_answer',sub:'Answers in evaluation runs',tag:'use',
+      what:['Writes answers for the simple RAG chain or the agent during evaluation.'],
+      when:'Evaluation runs.',
+      how:['Own model, backup and effort settings.'],
+      links:['backend/core/llm/registry.py','backend/core/eval/simple_rag.py']},
+    u_eval_judge:{kind:'LLM',title:'eval_judge',sub:'RAGAs judge',tag:'use',
+      what:['The model that grades answers and contexts.'],
+      when:'Evaluation runs with the ragas group.',
+      how:['Own model, backup and effort settings.'],
+      links:['backend/core/llm/registry.py','backend/core/eval/ragas_metrics.py']},
+    u_assistant:{kind:'LLM',title:'assistant',sub:'Developer console assistant',tag:'use',
+      what:['Chat button on every console page; knows the current page and the project docs.'],
+      when:'When the developer asks it.',
+      how:['Keeps its own tool loop and limit, unlike the chat agent.'],
+      links:['backend/core/assistant/assistant.py','docs/dev-assistant.md']},
+    embeddings:{kind:'EXTERNAL',title:'Embedding model',sub:'Chunks and queries to vectors',tag:'not a use',
+      what:['Embeds chunks at ingest and queries at search time.'],
+      when:'Ingest, every semantic search and the assistant\'s project index.',
+      how:['Set by EMBEDDING_MODEL; README names text-embedding-3-small (1536 dimensions).','Not part of the registry prices.'],
+      links:['backend/core/ingest/embedder.py','backend/core/config.py']},
+    fallback:{kind:'LLM',title:'Backup and sticky cooldown',sub:'Provider errors only',tag:'policy',
+      what:['Each use has a backup that must differ from its model.','Only provider errors switch to it.'],
+      when:'HTTP 5xx, 408, 429, timeouts, connection errors.',
+      how:['Both models failing gives the error model_unavailable.','A failed main opens a cooldown (default 60 s, 0-600) during which the backup goes first.','Prices live only in registry.py.'],
+      links:['backend/core/llm/policy.py','backend/core/llm/fallback.py','backend/core/llm/registry.py']}
+  }
+};
+
+/*PURE-START*/
+/* Edges of a view as drawn: its own edges, an arrow from the parent card to the first phase, and the ghost (boundary) edges. */
+function ghostSpecs(v) {
+  const out = [];
+  for (const side of ['in', 'out']) for (const [id, spec] of Object.entries((v.ports || {})[side] || {})) {
+    const s = Array.isArray(spec) ? {to: spec} : spec;
+    out.push({key: side + ':' + id, id, side, to: s.to, label: s.label, dashed: !!s.dashed, both: !!s.both});
+  }
+  return out;
+}
+function viewEdges(v) {
+  const es = v.edges.map(e => ({...e}));
+  if (v.parent && v.layout.length) v.layout[0].items.forEach(it => {
+    const id = typeof it === 'string' ? it : it.group;
+    if (id) es.push({from: v.parentNode, to: id, parent: true});
+  });
+  ghostSpecs(v).forEach(g => g.to.forEach((t, i) => {
+    const e = {label: i === 0 ? g.label : undefined, dashed: g.dashed, both: g.both, ghost: true};
+    es.push(g.side === 'in' ? {from: g.key, to: t, ...e} : {from: t, to: g.key, ...e});
+  }));
+  return es;
+}
+/*PURE-END*/
+
+/* ===================== RENDERER (how it is drawn) ===================== */
+const GHH = 66, GGY = 26;
+const NW = 232, NH = 92, GX = 130, GY = 66, GXG = 70, GP = 18, GH = 32, HDR = 34, OFF = 90;
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const $ = id => document.getElementById(id);
+const vp = $('viewport');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const VIEWS = MAP.views, NODES = MAP.nodes;
+
+/* indexes */
+const home = {};
+function layoutNodeIds(items, out) {
+  for (const it of items) {
+    if (typeof it === 'string') out.push(it);
+    else if (it.group) it.cols.forEach(c => layoutNodeIds(c, out));
+  }
+  return out;
+}
+for (const [vid, v] of Object.entries(VIEWS)) {
+  v.id = vid;
+  v.order = [];
+  v.layout.forEach(c => layoutNodeIds(c.items, v.order));
+  v.order.forEach(n => { home[n] = vid; });
+}
+function depthChain(vid) { const c = []; while (vid) { c.unshift(vid); vid = VIEWS[vid].parent; } return c; }
+
+/* layout */
+function measure(it) {
+  if (typeof it === 'string') return {w: NW, h: NH};
+  if (it.gap) return {w: 0, h: it.gap * (NH + GY) - GY};
+  const cols = it.cols.map(measureCol);
+  return {cols, w: cols.reduce((a, c) => a + c.w, 0) + (cols.length - 1) * GXG + 2 * GP,
+          h: GH + GP + Math.max(...cols.map(c => c.h)) + GP};
+}
+function measureCol(items) {
+  const ms = items.map(measure);
+  return {items, ms, w: Math.max(...ms.map(m => m.w)), h: ms.reduce((a, m) => a + m.h, 0) + (ms.length - 1) * GY};
+}
+function placeCol(col, x, y, out, colW) {
+  let cy = y;
+  col.items.forEach((it, i) => {
+    const m = col.ms[i];
+    const ix = x + (colW - m.w) / 2;
+    if (typeof it === 'string') out.rects[it] = {x: ix, y: cy, w: NW, h: NH};
+    else if (it.group) {
+      out.rects[it.group] = {x: ix, y: cy, w: m.w, h: m.h};
+      out.groups.push({id: it.group, label: it.label, ...out.rects[it.group]});
+      let gx = ix + GP;
+      m.cols.forEach(c => { placeCol(c, gx, cy + GH, out, c.w); gx += c.w + GXG; });
+    }
+    cy += m.h + GY;
+  });
+}
+function layoutView(v) {
+  const out = {rects: {}, groups: [], headers: []};
+  const titled = v.layout.some(c => c.title);
+  const cols = v.layout.map(c => ({title: c.title, ...measureCol(c.items)}));
+  const maxH = Math.max(...cols.map(c => c.h));
+  const y0 = titled ? HDR + 34 : 0;
+  const gs = v.parent ? ghostSpecs(v) : [], gin = gs.filter(g => g.side === 'in'), gout = gs.filter(g => g.side === 'out');
+  const above = Math.ceil(gin.length / 2);
+  const inH = v.parent ? gin.length * (GHH + GGY) + NH : 0;
+  const outH = gout.length ? gout.length * (GHH + GGY) - GGY : 0;
+  const H = Math.max(maxH, inH, outH), shift = (H - maxH) / 2;
+  let x = 0;
+  if (v.parent) {                                  /* left column: ghosts above and below the parent card */
+    let cy = y0 + (H - inH) / 2;
+    gin.forEach((g, i) => {
+      if (i === above) { out.rects.__parent = {x: 0, y: cy, w: NW, h: NH}; cy += NH + GGY; }
+      out.rects[g.key] = {x: 0, y: cy, w: NW, h: GHH}; cy += GHH + GGY;
+    });
+    if (!out.rects.__parent) out.rects.__parent = {x: 0, y: cy, w: NW, h: NH};
+    x = NW + GX;
+  }
+  let n = 0;
+  cols.forEach(c => {
+    placeCol(c, x, y0 + shift, out, c.w);
+    if (c.title) { n++; const parts = c.items.reduce((a, it) => a + (typeof it === 'string' ? 1 : it.group ? layoutNodeIds([it], []).length : 0), 0);
+      out.headers.push({x: x + (c.w - NW) / 2, y: 0, w: NW, num: n, title: c.title, parts}); }
+    x += c.w + GX;
+  });
+  if (gout.length) {                               /* right column: outgoing ghosts */
+    let cy = y0 + (H - outH) / 2;
+    gout.forEach(g => { out.rects[g.key] = {x, y: cy, w: NW, h: GHH}; cy += GHH + GGY; });
+    x += NW + GX;
+  }
+  out.width = x - GX; out.height = y0 + H;
+  return out;
+}
+
+/* edges */
+function ports(a, b, e) {
+  const acx = a.x + a.w / 2, bcx = b.x + b.w / 2, acy = a.y + a.h / 2, bcy = b.y + b.h / 2;
+  const dx = bcx - acx, dy = bcy - acy;
+  let p0, p3, c1, c2;
+  if (e.loop) {
+    const top = Math.min(a.y, b.y) - 64;
+    p0 = [acx, a.y]; p3 = [bcx, b.y]; c1 = [acx, top - 20]; c2 = [bcx, top - 20];
+  } else if (Math.abs(dx) < Math.max(a.w, b.w) * 0.5) {
+    const k = Math.max(30, Math.abs(dy) * 0.35);
+    if (dy >= 0) { p0 = [acx, a.y + a.h]; p3 = [bcx, b.y]; c1 = [p0[0], p0[1] + k]; c2 = [p3[0], p3[1] - k]; }
+    else { p0 = [acx, a.y]; p3 = [bcx, b.y + b.h]; c1 = [p0[0], p0[1] - k]; c2 = [p3[0], p3[1] + k]; }
+  } else if (dx > 0) {
+    p0 = [a.x + a.w, acy]; p3 = [b.x, bcy]; const k = Math.max(40, dx * 0.4); c1 = [p0[0] + k, p0[1]]; c2 = [p3[0] - k, p3[1]];
+  } else {
+    p0 = [a.x, acy]; p3 = [b.x + b.w, bcy]; const k = Math.max(40, -dx * 0.4); c1 = [p0[0] - k, p0[1]]; c2 = [p3[0] + k, p3[1]];
+  }
+  const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+  return {d: `M${f(p0)} C${f(c1)} ${f(c2)} ${f(p3)}`,
+          mid: [(p0[0] + 3 * c1[0] + 3 * c2[0] + p3[0]) / 8, (p0[1] + 3 * c1[1] + 3 * c2[1] + p3[1]) / 8]};
+}
+
+/* state */
+const S = {view: null, node: null, k: 1, x: 0, y: 0, mode: 'fit', layer: null, lay: null};
+
+function nodeEl(id, r, opts) {
+  const n = NODES[id], kind = n.kind, kd = MAP.kinds[kind];
+  const el = document.createElement('div');
+  el.className = `node k-${kind}` + (n.dashed ? ' dashed' : '') + (n.view && !opts.parent ? ' drill' : '') + (kind === 'EXTERNAL' && !opts.parent ? ' ext' : '') + (opts.parent ? ' parent' : '');
+  el.dataset.id = id;
+  el.style.cssText = `left:${r.x + OFF}px;top:${r.y + OFF}px;width:${r.w}px;height:${r.h}px`;
+  const chip = `<span class="chip" title="${n.links.length} links${n.view ? ', opens a deeper view' : ''}">${n.view ? '⤢ ' : '↗ '}${n.links.length}</span>`;
+  if (el.classList.contains('ext')) {
+    el.innerHTML = `<div class="orb">${n.icon || kd.glyph}</div><div style="min-width:0"><div class="row"><span class="badge">${kind}</span>${chip}</div><div class="t">${esc(n.title)}</div><div class="s">${esc(n.sub)}</div></div>`;
+  } else {
+    el.innerHTML = `<div class="row"><span class="badge">${opts.parent ? 'PARENT' : kind}</span><span class="tag">${esc(n.tag || '')}</span>${chip}</div><div class="t">${esc(n.title)}</div><div class="s">${esc(n.sub)}</div>`;
+  }
+  return el;
+}
+
+function ghostEl(g, r) {
+  const n = NODES[g.id], el = document.createElement('div');
+  el.className = `node ghost k-${n.kind}`;
+  el.dataset.ghost = g.id;
+  el.title = `${n.title} (${g.side === 'in' ? 'comes in from' : 'goes out to'} ${VIEWS[home[g.id]].name}); click to open`;
+  el.style.cssText = `left:${r.x + OFF}px;top:${r.y + OFF}px;width:${r.w}px;height:${r.h}px`;
+  el.innerHTML = `<div class="row"><span class="badge">${g.side === 'in' ? 'FROM' : 'TO'}</span><span class="tag">${esc(VIEWS[home[g.id]].name)}</span></div><div class="t">${esc(n.title)}</div>`;
+  return el;
+}
+
+function buildLayer(vid) {
+  const v = VIEWS[vid], lay = layoutView(v);
+  const layer = document.createElement('div'); layer.className = 'layer';
+  const world = document.createElement('div'); world.className = 'world';
+  const W = lay.width + 2 * OFF, H = lay.height + 2 * OFF;
+  world.style.width = W + 'px'; world.style.height = H + 'px';
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>';
+  const labels = [];
+  const rect = id => id === v.parentNode ? lay.rects.__parent : lay.rects[id];
+  const gspecs = v.parent ? ghostSpecs(v) : [];
+  const addPath = (d, dashed, both) => {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'edge' + (dashed ? ' dashed' : ''));
+    p.setAttribute('marker-end', 'url(#ah)'); if (both) p.setAttribute('marker-start', 'url(#ah)'); svg.appendChild(p);
+    const f = document.createElementNS(NS, 'path'); f.setAttribute('d', d); f.setAttribute('class', 'flow'); svg.appendChild(f);
+  };
+  const off = r => ({x: r.x + OFF, y: r.y + OFF, w: r.w, h: r.h});
+  viewEdges(v).forEach(e => {
+    const a = rect(e.from), b = rect(e.to); if (!a || !b) return;
+    const pr = ports(off(a), off(b), e);
+    addPath(pr.d, e.dashed, e.both);
+    if (e.label) labels.push({t: e.label, x: pr.mid[0], y: pr.mid[1]});
+  });
+  /* phase header arrows */
+  if (v.arrows !== false) for (let i = 0; i + 1 < lay.headers.length; i++) {
+    const a = lay.headers[i], b = lay.headers[i + 1], y = a.y + OFF + HDR / 2;
+    addPath(`M${a.x + OFF + a.w} ${y} L${b.x + OFF} ${y}`, false, false);
+  }
+  /* groups */
+  lay.groups.forEach(g => {
+    const el = document.createElement('div'); el.className = 'group';
+    el.style.cssText = `left:${g.x + OFF}px;top:${g.y + OFF}px;width:${g.w}px;height:${g.h}px`;
+    el.innerHTML = `<span class="gl mono">${esc(g.label)}</span>`; world.appendChild(el);
+  });
+  world.appendChild(svg);
+  lay.headers.forEach(h => {
+    const el = document.createElement('div'); el.className = 'hdr';
+    el.style.cssText = `left:${h.x + OFF}px;top:${h.y + OFF}px;width:${h.w}px`;
+    el.innerHTML = `<b>${h.num}</b>${esc(h.title)}<i>· ${h.parts} part${h.parts === 1 ? '' : 's'}</i>`; world.appendChild(el);
+  });
+  if (v.parent) world.appendChild(nodeEl(v.parentNode, lay.rects.__parent, {parent: true}));
+  gspecs.forEach(g => world.appendChild(ghostEl(g, lay.rects[g.key])));
+  v.order.forEach(id => world.appendChild(nodeEl(id, lay.rects[id], {})));
+  labels.forEach(l => { const el = document.createElement('div'); el.className = 'elabel'; el.style.cssText = `left:${l.x}px;top:${l.y}px`; el.textContent = l.t; world.appendChild(el); });
+  layer.appendChild(world);
+  return {layer, world, lay, W, H};
+}
+
+/* transform helpers */
+function applyT() {
+  if (!S.cur) return;
+  S.cur.world.style.transform = `translate(${S.x}px,${S.y}px) scale(${S.k})`;
+  $('zoomtxt').textContent = Math.round(S.k * 100) + '%';
+}
+function fitT(c) {
+  const vw = innerWidth, vh = innerHeight, top = 120, bottom = 80;
+  if (S.mode === 'flow') { S.k = 1; S.x = 30; S.y = top + 10 - OFF * 0 ; S.y = Math.max(top, (vh - c.H) / 2); return; }
+  const k = Math.max(0.6, Math.min((vw - 40) / c.W, (vh - top - bottom) / c.H, 1.1));
+  S.k = k; S.x = Math.max(20, (vw - c.W * k) / 2); S.y = Math.max(top, top + (vh - top - bottom - c.H * k) / 2);
+}
+function zoomAt(f, px, py) {
+  const nk = Math.min(2.5, Math.max(0.15, S.k * f)), r = nk / S.k;
+  S.x = px - (px - S.x) * r; S.y = py - (py - S.y) * r; S.k = nk; applyT();
+}
+const toScreen = (c, r, k, x, y) => [x + (r.x + OFF + r.w / 2) * k, y + (r.y + OFF + r.h / 2) * k];
+
+/* show a view with animation */
+function showView(vid, dir, prev) {
+  const c = buildLayer(vid);
+  const old = S.cur;
+  const oldT = {k: S.k, x: S.x, y: S.y};
+  S.mode = S.mode; fitT(c);
+  S.cur = c; S.view = vid; vp.appendChild(c.layer); applyT();
+  if (old) {
+    if (RM.matches || dir === 'swap' && false) { old.layer.remove(); }
+    else {
+      let origin = [innerWidth / 2, innerHeight / 2];
+      const D = 380, ease = 'cubic-bezier(.2,.8,.2,1)';
+      if (dir === 'in') { const pr = prev.lay.rects[VIEWS[vid].parentNode]; if (pr) origin = toScreen(prev, pr, oldT.k, oldT.x, oldT.y); }
+      if (dir === 'out') { const pr = c.lay.rects[VIEWS[prev.vid].parentNode]; if (pr) origin = toScreen(c, pr, S.k, S.x, S.y); }
+      const o = `${origin[0]}px ${origin[1]}px`;
+      old.layer.style.transformOrigin = o; c.layer.style.transformOrigin = o;
+      const big = 'scale(2.6)', small = 'scale(.35)';
+      const oldTo = dir === 'in' ? big : dir === 'out' ? small : 'scale(.96)';
+      const newFrom = dir === 'in' ? small : dir === 'out' ? big : 'scale(1.04)';
+      old.layer.style.pointerEvents = 'none';
+      old.layer.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: oldTo}], {duration: D, easing: ease, fill: 'forwards'}).onfinish = () => old.layer.remove();
+      c.layer.animate([{opacity: 0, transform: newFrom}, {opacity: 1, transform: 'none'}], {duration: D, easing: ease});
+    }
+  }
+  chrome(vid);
+}
+function chrome(vid) {
+  const v = VIEWS[vid], chain = depthChain(vid);
+  $('crumbs').innerHTML = chain.map((id, i) => i === chain.length - 1
+    ? `<span class="cur">${esc(i === 0 ? 'Backend Digger' : VIEWS[id].name)}</span>`
+    : `<button data-v="${id}">${esc(i === 0 ? 'Backend Digger' : VIEWS[id].name)}</button><span class="sep">›</span>`).join('');
+  const ng = v.parent ? ghostSpecs(v).length : 0;
+  $('count').textContent = v.order.length + ' nodes' + (ng ? ' · ' + ng + ' linked' : '');
+  $('infopop').textContent = v.info; $('up').disabled = !v.parent;
+  document.title = (vid === MAP.root ? 'Backend Digger' : v.name + ' – Backend Digger') + ': how it works';
+  document.querySelectorAll('#drawer .v').forEach(b => b.classList.toggle('on', b.dataset.v === vid));
+}
+
+/* navigation through the hash */
+function go(view, node) { location.hash = 'view=' + view + (node ? '&node=' + node : ''); }
+function applyHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  let vid = p.get('view'); if (!VIEWS[vid]) vid = MAP.root;
+  let nid = p.get('node'); if (!NODES[nid]) nid = null;
+  if (nid && home[nid] !== vid && !(VIEWS[vid].parentNode === nid)) { vid = home[nid] || vid; }
+  if (S.view !== vid) {
+    const prev = S.cur ? {lay: S.cur.lay, vid: S.view, k: S.k} : null;
+    let dir = 'swap';
+    if (S.view) { if (depthChain(vid).includes(S.view)) dir = 'in'; else if (depthChain(S.view).includes(vid)) dir = 'out'; }
+    if (S.view) { prev.layer = S.cur.layer; prev.world = S.cur.world; prev.lay = S.cur.lay; prev.k = S.k; }
+    showView(vid, dir, prev);
+  }
+  select(nid);
+}
+
+/* sheet */
+let tab = 'what';
+function select(id) {
+  S.node = id;
+  document.querySelectorAll('.node.sel').forEach(e => e.classList.remove('sel'));
+  const sh = $('sheet');
+  if (!id) { sh.classList.remove('open'); return; }
+  const el = S.cur.world.querySelector(`.node[data-id="${id}"]:not(.parent)`) || S.cur.world.querySelector(`.node[data-id="${id}"]`);
+  if (el) el.classList.add('sel');
+  renderSheet();
+  sh.classList.add('open');
+}
+function renderSheet() {
+  const id = S.node, n = NODES[id], kd = MAP.kinds[n.kind], v = VIEWS[S.view];
+  const sh = $('sheet'); sh.className = (sh.classList.contains('open') ? 'open ' : '') + 'k-' + n.kind;
+  const body = {
+    what: `<ul>${n.what.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>`,
+    when: `<p>${fmt(n.when)}</p>`,
+    how: `<ul>${n.how.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>`,
+    links: `<ul>${n.links.map(l => `<li><a href="../${esc(l)}" title="Relative to the repository root"><code>${esc(l)}</code></a></li>`).join('')}</ul>`
+  }[tab];
+  sh.innerHTML = `
+    <div class="head"><div class="ico">${kd.glyph}</div>
+      <div><h2>${esc(n.title)}</h2><div class="meta"><span class="badge">${n.kind}</span>${n.tag ? `<span class="chip">${esc(n.tag)}</span>` : ''}</div></div>
+      <div class="navs"><button class="iconbtn" id="prev" aria-label="Previous node">‹</button><button class="iconbtn" id="next" aria-label="Next node">›</button><button class="iconbtn" id="close" aria-label="Close">×</button></div></div>
+    <div id="tabs">${['what', 'when', 'how', 'links'].map(t => `<button data-t="${t}" class="${t === tab ? 'on' : ''}">${t === 'links' ? 'Links (' + n.links.length + ')' : t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
+    <div id="body">${body}</div>
+    <div id="foot">${n.view ? `<button id="openbtn">⤢ Open ${esc(n.title)}</button>` : ''}</div>`;
+}
+function step(d) {
+  const ord = VIEWS[S.view].order, i = ord.indexOf(S.node);
+  if (i < 0) return; go(S.view, ord[(i + d + ord.length) % ord.length]);
+}
+
+/* events */
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#sheet')) {
+    if (t.closest('#close')) go(S.view);
+    else if (t.closest('#prev')) step(-1);
+    else if (t.closest('#next')) step(1);
+    else if (t.closest('#openbtn')) go(NODES[S.node].view);
+    else if (t.dataset.t) { tab = t.dataset.t; renderSheet(); }
+    return;
+  }
+  const cr = t.closest('#crumbs button'); if (cr) { go(cr.dataset.v); return; }
+  const gh = t.closest('.node.ghost');
+  if (gh && !moved) { const id = gh.dataset.ghost; if (NODES[id].view) go(NODES[id].view); else go(home[id], id); return; }
+  const nd = t.closest('.node');
+  if (nd && !moved) { const id = nd.dataset.id; if (nd.classList.contains('parent')) { go(VIEWS[S.view].parent, id); } else go(S.view, id); return; }
+  if (t.closest('#drawer .v')) { go(t.closest('.v').dataset.v); $('drawer').classList.remove('open'); return; }
+  if (!t.closest('#drawer') && !t.closest('#menu')) $('drawer').classList.remove('open');
+  if (!t.closest('#info') && !t.closest('#infopop')) $('infopop').classList.remove('open');
+});
+$('info').onclick = () => $('infopop').classList.toggle('open');
+$('menu').onclick = () => $('drawer').classList.toggle('open');
+$('up').onclick = () => { const p = VIEWS[S.view].parent; if (p) go(p); };
+$('zin').onclick = () => zoomAt(1.25, innerWidth / 2, innerHeight / 2);
+$('zout').onclick = () => zoomAt(0.8, innerWidth / 2, innerHeight / 2);
+$('one').onclick = () => zoomAt(1 / S.k, innerWidth / 2, innerHeight / 2);
+$('mode').onclick = () => { S.mode = S.mode === 'fit' ? 'flow' : 'fit'; $('mode').innerHTML = S.mode === 'fit' ? '⊞' : '⇢'; fitT(S.cur); applyT(); };
+$('theme').onclick = () => { const r = document.documentElement; const d = r.dataset.theme === 'light' ? 'dark' : 'light'; r.dataset.theme = d; try { localStorage.setItem('bd-theme', d); } catch (e) {} };
+try { const t = localStorage.getItem('bd-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+/* Inside the developer console (same-origin iframe) the page takes the console's theme tokens and follows its theme switch. */
+(function followConsoleTheme() {
+  let host;
+  try { host = window.parent !== window && window.parent.document.documentElement; } catch (e) { return; }
+  if (!host) return;
+  $('theme').style.display = 'none';
+  const apply = () => {
+    const cs = window.parent.getComputedStyle(host), v = n => cs.getPropertyValue(n).trim();
+    const light = (host.dataset.theme || '').includes('light'), g = v('--ground');
+    const mix = p => `color-mix(in srgb, ${g} ${p}%, #fff)`;
+    const map = {
+      '--bg': g, '--dots': v('--chart-grid'), '--text': v('--text'), '--muted': v('--text-muted'),
+      '--panel': mix(light ? 25 : 90), '--card': mix(light ? 15 : 86), '--chip': mix(light ? 60 : 82),
+      '--border': v('--edge-strong'), '--group': v('--edge-strong'), '--edge': v('--line'), '--flow': v('--accent-strong'),
+      '--blue': v('--accent'), '--teal': v('--chart-5'), '--purple': v('--chart-2'), '--pink': v('--brain'),
+      '--green': v('--ok'), '--amber': v('--warn'), '--red': v('--bad'), '--shadow': v('--shadow'),
+    };
+    const root = document.documentElement;
+    root.dataset.theme = light ? 'light' : 'dark';
+    for (const [k, val] of Object.entries(map)) if (val) root.style.setProperty(k, val);
+  };
+  apply();
+  new MutationObserver(apply).observe(host, {attributes: true, attributeFilter: ['data-theme', 'style', 'class']});
+})();
+addEventListener('hashchange', applyHash);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('search').classList.remove('open'); if (S.node) go(S.view); }
+  else if ($('search').classList.contains('open')) return;
+  else if (e.key === '/' ) { e.preventDefault(); openSearch(); }
+  else if (S.node && e.key === 'ArrowRight') step(1);
+  else if (S.node && e.key === 'ArrowLeft') step(-1);
+});
+
+/* pan and zoom */
+let moved = false; const ptrs = new Map(); let last = null;
+vp.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = false; last = null; });
+addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId); const cur = [e.clientX, e.clientY];
+  if (ptrs.size === 1) {
+    if (Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) > 0 && (moved || Math.hypot(e.movementX || 0, e.movementY || 0) >= 0)) {
+      S.x += cur[0] - prev[0]; S.y += cur[1] - prev[1]; applyT();
+      if (!moved) { S._d = (S._d || 0) + Math.hypot(cur[0] - prev[0], cur[1] - prev[1]); if (S._d > 4) { moved = true; vp.classList.add('panning'); } }
+    }
+    ptrs.set(e.pointerId, cur);
+  } else if (ptrs.size === 2) {
+    const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(cur[0] - other[0], cur[1] - other[1]);
+    ptrs.set(e.pointerId, cur); moved = true;
+    if (d0 > 0) zoomAt(d1 / d0, (cur[0] + other[0]) / 2, (cur[1] + other[1]) / 2);
+  }
+});
+const endP = e => { ptrs.delete(e.pointerId); S._d = 0; vp.classList.remove('panning'); setTimeout(() => { if (!ptrs.size) moved = false; }, 60); };
+addEventListener('pointerup', endP); addEventListener('pointercancel', endP);
+vp.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); }, {passive: false});
+addEventListener('resize', () => { if (S.cur && S.mode === 'fit') { fitT(S.cur); applyT(); } });
+
+/* search */
+function openSearch() { $('search').classList.add('open'); $('q').value = ''; $('q').focus(); renderResults(''); }
+function renderResults(q) {
+  q = q.trim().toLowerCase();
+  const hits = Object.keys(NODES).filter(id => home[id] && (!q || (NODES[id].title + ' ' + NODES[id].sub + ' ' + id).toLowerCase().includes(q))).slice(0, 30);
+  $('results').innerHTML = hits.map((id, i) => `<button data-id="${id}" class="${i === 0 ? 'on' : ''}"><span class="badge k-${NODES[id].kind}">${NODES[id].kind}</span>${esc(NODES[id].title)}<small>${esc(VIEWS[home[id]].name)}</small></button>`).join('') || '<button disabled>No match</button>';
+}
+$('searchbtn').onclick = openSearch;
+$('q').oninput = e => renderResults(e.target.value);
+$('q').onkeydown = e => { if (e.key === 'Enter') { const b = $('results').querySelector('button[data-id]'); if (b) pick(b.dataset.id); } };
+$('results').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) pick(b.dataset.id); };
+$('search').onclick = e => { if (e.target === $('search')) $('search').classList.remove('open'); };
+function pick(id) { $('search').classList.remove('open'); go(home[id], id); }
+
+/* drawer */
+(function () {
+  const rows = [], walk = (vid, d) => { rows.push(`<button class="v" data-v="${vid}" style="padding-left:${8 + d * 16}px">${esc(vid === MAP.root ? 'Backend Digger' : VIEWS[vid].name)} <small style="color:var(--muted)">${VIEWS[vid].order.length}</small></button>`);
+    Object.keys(VIEWS).filter(k => VIEWS[k].parent === vid).forEach(k => walk(k, d + 1)); };
+  walk(MAP.root, 0);
+  $('drawer').innerHTML = `<h3>Views</h3>${rows.join('')}<h3 style="margin-top:18px">Node kinds</h3><div class="legend">${Object.entries(MAP.kinds).map(([k, v]) => `<span class="badge k-${k}" style="color:var(--k)">${k}</span>`).join('')}</div>`;
+})();
+
+/* start */
+applyHash();
+</script>
+</body>
+</html>

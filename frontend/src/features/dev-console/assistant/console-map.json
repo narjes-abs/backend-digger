@@ -863,14 +863,9 @@
    "module": "diagrams",
    "label": "Diagrams",
    "route": "/dev/diagrams",
-   "description": "System map, user journey and diagram images.",
+   "description": "How it works, system map and user journey (interactive pages).",
    "tabs": [],
    "targets": [
-    {
-     "id": "diagrams-kind-tabs",
-     "label": "Diagram kind tabs",
-     "description": "Interactive pages or images."
-    },
     {
      "id": "diagrams-frame",
      "label": "Diagram page",
