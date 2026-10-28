@@ -10,6 +10,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_openai import OpenAIEmbeddings
 
 from core.config import Settings, get_settings
+from core.logs.run_context import submit_in_context
 
 
 class EmbeddingError(Exception):
@@ -77,7 +78,7 @@ def embed_in_batches(
     results: dict[int, list[list[float]]] = {}
     done = 0
     with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-        futures = {pool.submit(_embed_with_retry, embeddings, b, tries, backoff, limiter): (i, len(b)) for i, b in batches}
+        futures = {submit_in_context(pool, _embed_with_retry, embeddings, b, tries, backoff, limiter): (i, len(b)) for i, b in batches}
         try:
             for fut in as_completed(futures):
                 start, count = futures[fut]

@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { isValidElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { AnswerBubble, MessageBubble } from './AnswerBubble'
+import { AnswerBubble, MessageBubble, ProgressLines } from './AnswerBubble'
 import { submitRating } from './feedback'
 import type { AnswerData } from '../../api/types'
 
@@ -197,5 +197,24 @@ describe('submitRating', () => {
     await Promise.resolve()
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('read-only use (no handlers, as in the Playground trace)', () => {
+  it('shows items with a result id as plain text and choices as plain chips, with no thumbs', () => {
+    const out = renderToStaticMarkup(<AnswerBubble answer={answer({ kind: 'clarify', items, choices: ['Orders', 'Payments'], feedback: true })} messageId="m1" />)
+    expect(out).not.toContain('<button')
+    expect(out).toContain('<span class="chip">Orders</span>')
+    expect(out).toContain('Checkout')
+  })
+})
+
+describe('ProgressLines', () => {
+  it('is a polite live region showing every line, the current one last', () => {
+    const out = renderToStaticMarkup(<ProgressLines lines={['Sending your question', 'Searching the docs']} />)
+    expect(out).toContain('role="status"')
+    expect(out).toContain('aria-live="polite"')
+    expect(out.indexOf('Sending your question')).toBeLessThan(out.indexOf('Searching the docs'))
+    expect(out.match(/progress__line--now/g)).toHaveLength(1)
   })
 })

@@ -6,8 +6,95 @@
    "module": "overview",
    "label": "Overview",
    "route": "/dev/overview",
-   "description": "How the knowledge base is doing right now.",
-   "tabs": [],
+   "description": "How the knowledge base is doing now (Now) and over a chosen range (Usage, Answers, API gaps).",
+   "tabs": [
+    {
+     "id": "now",
+     "label": "Now",
+     "query": "tab=now",
+     "description": "Briefing, key numbers, questions per day, last index run.",
+     "targets": [
+      {
+       "id": "overview-tab-now",
+       "label": "Now tab",
+       "description": "Switch to Now."
+      }
+     ],
+     "route": "/dev/overview?tab=now"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "query": "tab=usage",
+     "description": "Questions, tokens, cost and tool use over time.",
+     "targets": [
+      {
+       "id": "overview-tab-usage",
+       "label": "Usage tab",
+       "description": "Switch to Usage."
+      },
+      {
+       "id": "overview-tab-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "overview-panel",
+       "label": "Panel",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/overview?tab=usage"
+    },
+    {
+     "id": "answers",
+     "label": "Answers",
+     "query": "tab=answers",
+     "description": "Answer check: first try pass rate, retries, thumbs.",
+     "targets": [
+      {
+       "id": "overview-tab-answers",
+       "label": "Answers tab",
+       "description": "Switch to Answers."
+      },
+      {
+       "id": "overview-tab-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "overview-panel",
+       "label": "Panel",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/overview?tab=answers"
+    },
+    {
+     "id": "gaps",
+     "label": "API gaps",
+     "query": "tab=gaps",
+     "description": "Questions about APIs that are missing from the knowledge base.",
+     "targets": [
+      {
+       "id": "overview-tab-gaps",
+       "label": "API gaps tab",
+       "description": "Switch to API gaps."
+      },
+      {
+       "id": "overview-tab-briefing",
+       "label": "Briefing",
+       "description": "One-line finding of the tab."
+      },
+      {
+       "id": "overview-panel",
+       "label": "Panel",
+       "description": "Charts and tables of the tab."
+      }
+     ],
+     "route": "/dev/overview?tab=gaps"
+    }
+   ],
    "targets": [
     {
      "id": "overview-briefing",
@@ -55,14 +142,17 @@
      "description": "Stage strip of the latest ingest run with file and failure counts."
     },
     {
-     "id": "overview-errors-chart",
-     "label": "Errors by area",
-     "description": "Stacked bars of errors and warnings per log area, last 7 days."
+     "id": "overview-errors",
+     "label": "Errors line",
+     "description": "Error and warning count of the last 7 days, with a link to Logs."
     },
     {
-     "id": "overview-attention",
-     "label": "Needs attention",
-     "description": "List of problems and ideas with links to the module that fixes them."
+     "id": "overview-range",
+     "label": "Time range",
+     "description": "24 h, 7 d or 30 d for the Usage, Answers and API gaps tabs.",
+     "params": {
+      "tab": "usage"
+     }
     }
    ]
   },
@@ -71,7 +161,47 @@
    "label": "Data sources",
    "route": "/dev/ingest",
    "description": "Sources, uploads, live ingest runs, documents and failed files.",
-   "tabs": [],
+   "tabs": [
+    {
+     "id": "overview",
+     "label": "Overview",
+     "query": "tab=overview",
+     "description": "Summary, the live 2D map of every chunk (similar chunks sit close; lenses for sources or health; it updates while an ingest runs), then run progress, then upload and the per-source table (Re-index all, per-source Re-index) side by side.",
+     "targets": [
+      {
+       "id": "ingest-map",
+       "label": "Map",
+       "description": "The node-growth diagram of documents and their chunks."
+      },
+      {
+       "id": "ingest-map-lens",
+       "label": "Map lens",
+       "description": "Switch the diagram between the Document lens (one colour per file) and Health."
+      },
+      {
+       "id": "ingest-map-connections",
+       "label": "Map connections",
+       "description": "Draw nearest-neighbour links between chunks: Off, Selected (only the selected chunk) or All. Line strength follows the cosine; near-duplicates stay yellow dashed. Not saved."
+      },
+      {
+       "id": "ingest-range",
+       "label": "Time range",
+       "description": "Page header control: show only what was last indexed in the last 24 h, 7 d or 30 d (All shows everything). It applies to the whole Data sources page: summary, map, sources, documents, feeds and failed files. The run progress card is not filtered. Kept in the URL as ?range=, not saved."
+      },
+      {
+       "id": "ingest-sources",
+       "label": "Sources table",
+       "description": "One row per data source with documents, chunks, status; Re-index all and per-source Re-index."
+      },
+      {
+       "id": "ingest-kpi-near-duplicates",
+       "label": "Near-duplicates tile",
+       "description": "Chunk pairs with cosine similarity of 0.97 or more."
+      }
+     ],
+     "route": "/dev/ingest?tab=overview"
+    }
+   ],
    "targets": [
     {
      "id": "ingest-summary",
@@ -84,14 +214,14 @@
      "description": "How many documents failed to index."
     },
     {
-     "id": "ingest-sources",
-     "label": "Sources table",
-     "description": "One row per data source with documents, chunks, status."
-    },
-    {
      "id": "ingest-add-data",
      "label": "Add data",
      "description": "Upload files or add a URL or repo as a source."
+    },
+    {
+     "id": "ingest-slow-motion",
+     "label": "Slow motion",
+     "description": "Optional for a real upload or re-index: waits between steps so you can watch the animation and the map grow. No extra cost."
     },
     {
      "id": "ingest-run",
@@ -206,70 +336,65 @@
   },
   {
    "module": "testlab",
-   "label": "Test lab",
+   "label": "Playground",
    "route": "/dev/testlab",
-   "description": "Try questions on a profile and compare search modes.",
-   "tabs": [
+   "description": "Ask a question on a saved profile (full answer and trace) or run a custom search in several modes side by side.",
+   "tabs": [],
+   "targets": [
     {
-     "id": "playground",
-     "label": "Playground",
-     "query": "tab=playground",
-     "description": "Ask questions and inspect the trace.",
-     "targets": [
-      {
-       "id": "testlab-tab-playground",
-       "label": "Playground tab",
-       "description": "Switch to the playground."
-      },
-      {
-       "id": "playground-profile",
-       "label": "Profile select",
-       "description": "Profile used to answer."
-      },
-      {
-       "id": "playground-input",
-       "label": "Question box",
-       "description": "Where you type a question."
-      },
-      {
-       "id": "playground-trace",
-       "label": "Trace",
-       "description": "Stages, tools, sources, tokens and cost of the last answer."
-      }
-     ],
-     "route": "/dev/testlab?tab=playground"
+     "id": "playground-mode",
+     "label": "Mode choice",
+     "description": "Switch between Profile (saved profile, full answer and trace) and Custom (search modes, hits, filters). Only one is active."
     },
     {
-     "id": "search",
-     "label": "Search compare",
-     "query": "tab=search",
-     "description": "Run one query in several retrieval modes side by side.",
-     "targets": [
-      {
-       "id": "testlab-tab-search",
-       "label": "Search compare tab",
-       "description": "Switch to search compare."
-      },
-      {
-       "id": "search-question",
-       "label": "Question box",
-       "description": "Query to run."
-      },
-      {
-       "id": "search-modes",
-       "label": "Modes",
-       "description": "Semantic, keyword and hybrid toggles."
-      },
-      {
-       "id": "search-results",
-       "label": "Results",
-       "description": "Hits per mode with overlap and timing."
-      }
-     ],
-     "route": "/dev/testlab?tab=search"
+     "id": "playground-profile",
+     "label": "Profile select",
+     "description": "Profile used to answer.",
+     "params": {
+      "mode": "profile"
+     }
+    },
+    {
+     "id": "playground-input",
+     "label": "Question box",
+     "description": "Where you type a question.",
+     "params": {
+      "mode": "profile"
+     }
+    },
+    {
+     "id": "playground-trace",
+     "label": "Trace",
+     "description": "Stages, tools, sources, tokens and cost of the last answer.",
+     "params": {
+      "mode": "profile"
+     }
+    },
+    {
+     "id": "search-question",
+     "label": "Question box",
+     "description": "Query to run.",
+     "params": {
+      "mode": "custom"
+     }
+    },
+    {
+     "id": "search-modes",
+     "label": "Modes",
+     "description": "Semantic, keyword and hybrid toggles.",
+     "params": {
+      "mode": "custom"
+     }
+    },
+    {
+     "id": "search-results",
+     "label": "Results",
+     "description": "Hits per mode with overlap and timing.",
+     "params": {
+      "mode": "custom"
+     }
     }
-   ],
-   "targets": []
+   ]
   },
   {
    "module": "evaluation",
@@ -316,6 +441,11 @@
        "id": "eval-runs-table",
        "label": "Runs table",
        "description": "All runs with key metrics and status. Saved runs are read-only; a run shows the judge model only as a tag, it cannot be changed here."
+      },
+      {
+       "id": "eval-quality-trends",
+       "label": "Quality trends",
+       "description": "Fold under the runs list: one trend chart per metric over finished runs, target line dashed, best run ringed."
       },
       {
        "id": "eval-run-detail",
@@ -618,185 +748,6 @@
    "targets": []
   },
   {
-   "module": "vectors",
-   "label": "Vector map",
-   "route": "/dev/vectors",
-   "description": "2D map of every chunk; similar chunks sit close.",
-   "tabs": [],
-   "targets": [
-    {
-     "id": "vectors-kpi-chunks",
-     "label": "Chunks KPI",
-     "description": "Number of chunks on the map."
-    },
-    {
-     "id": "vectors-kpi-sources",
-     "label": "Sources KPI",
-     "description": "Number of sources."
-    },
-    {
-     "id": "vectors-kpi-near-duplicates",
-     "label": "Near-duplicates KPI",
-     "description": "Chunk pairs with cosine similarity of 0.97 or more."
-    },
-    {
-     "id": "vectors-kpi-stale-share",
-     "label": "Stale share KPI",
-     "description": "Share of chunks indexed more than 7 days ago."
-    },
-    {
-     "id": "vectors-query",
-     "label": "Place a question",
-     "description": "Put a question on the map to see which chunks it lands near."
-    },
-    {
-     "id": "vectors-colour-by",
-     "label": "Colour by",
-     "description": "Colour dots by source, type, team or status."
-    },
-    {
-     "id": "vectors-map",
-     "label": "Map",
-     "description": "The scatter map of chunks."
-    }
-   ]
-  },
-  {
-   "module": "reports",
-   "label": "Reports",
-   "route": "/dev/reports",
-   "description": "What people ask, how good answers are, what is missing.",
-   "tabs": [
-    {
-     "id": "usage",
-     "label": "Usage",
-     "query": "tab=usage",
-     "description": "Questions, tokens and tool use over time.",
-     "targets": [
-      {
-       "id": "reports-tab-usage",
-       "label": "Usage tab",
-       "description": "Switch to Usage."
-      },
-      {
-       "id": "reports-briefing",
-       "label": "Briefing",
-       "description": "One-line finding of the tab."
-      },
-      {
-       "id": "reports-panel",
-       "label": "Report",
-       "description": "Charts and tables of the tab."
-      }
-     ],
-     "route": "/dev/reports?tab=usage"
-    },
-    {
-     "id": "quality",
-     "label": "Quality",
-     "query": "tab=quality",
-     "description": "Evaluation trends over runs.",
-     "targets": [
-      {
-       "id": "reports-tab-quality",
-       "label": "Quality tab",
-       "description": "Switch to Quality."
-      },
-      {
-       "id": "reports-briefing",
-       "label": "Briefing",
-       "description": "One-line finding of the tab."
-      },
-      {
-       "id": "reports-panel",
-       "label": "Report",
-       "description": "Charts and tables of the tab."
-      }
-     ],
-     "route": "/dev/reports?tab=quality"
-    },
-    {
-     "id": "freshness",
-     "label": "Freshness",
-     "query": "tab=freshness",
-     "description": "Age of each source.",
-     "targets": [
-      {
-       "id": "reports-tab-freshness",
-       "label": "Freshness tab",
-       "description": "Switch to Freshness."
-      },
-      {
-       "id": "reports-briefing",
-       "label": "Briefing",
-       "description": "One-line finding of the tab."
-      },
-      {
-       "id": "reports-panel",
-       "label": "Report",
-       "description": "Charts and tables of the tab."
-      }
-     ],
-     "route": "/dev/reports?tab=freshness"
-    },
-    {
-     "id": "errors",
-     "label": "Errors",
-     "query": "tab=errors",
-     "description": "Errors by area and code.",
-     "targets": [
-      {
-       "id": "reports-tab-errors",
-       "label": "Errors tab",
-       "description": "Switch to Errors."
-      },
-      {
-       "id": "reports-briefing",
-       "label": "Briefing",
-       "description": "One-line finding of the tab."
-      },
-      {
-       "id": "reports-panel",
-       "label": "Report",
-       "description": "Charts and tables of the tab."
-      }
-     ],
-     "route": "/dev/reports?tab=errors"
-    },
-    {
-     "id": "gaps",
-     "label": "API gaps",
-     "query": "tab=gaps",
-     "description": "Questions about APIs that are missing from the knowledge base.",
-     "targets": [
-      {
-       "id": "reports-tab-gaps",
-       "label": "API gaps tab",
-       "description": "Switch to API gaps."
-      },
-      {
-       "id": "reports-briefing",
-       "label": "Briefing",
-       "description": "One-line finding of the tab."
-      },
-      {
-       "id": "reports-panel",
-       "label": "Report",
-       "description": "Charts and tables of the tab."
-      }
-     ],
-     "route": "/dev/reports?tab=gaps"
-    }
-   ],
-   "targets": [
-    {
-     "id": "reports-range",
-     "label": "Time range",
-     "description": "Range for the report data."
-    }
-   ]
-  },
-  {
    "module": "logs",
    "label": "Logs",
    "route": "/dev/logs",
@@ -811,42 +762,47 @@
     {
      "id": "logs-summary",
      "label": "Summary",
-     "description": "Briefing and one card per log area."
+     "description": "One card per log area: error count and a small trend of events."
     },
     {
      "id": "logs-area-ingest",
      "label": "ingest area card",
-     "description": "Errors, warnings and error share of the ingest log area (click the card to select it)."
+     "description": "Error count and event trend of the ingest log area (click the card to select it)."
     },
     {
      "id": "logs-area-retrieval",
      "label": "retrieval area card",
-     "description": "Errors, warnings and error share of the retrieval log area (click the card to select it)."
+     "description": "Error count and event trend of the retrieval log area (click the card to select it)."
     },
     {
      "id": "logs-area-agent",
      "label": "agent area card",
-     "description": "Errors, warnings and error share of the agent log area (click the card to select it)."
+     "description": "Error count and event trend of the agent log area (click the card to select it)."
     },
     {
      "id": "logs-area-api",
      "label": "api area card",
-     "description": "Errors, warnings and error share of the api log area (click the card to select it)."
+     "description": "Error count and event trend of the api log area (click the card to select it)."
     },
     {
      "id": "logs-area-guards",
      "label": "guards area card",
-     "description": "Errors, warnings and error share of the guards log area (click the card to select it)."
+     "description": "Error count and event trend of the guards log area (click the card to select it)."
     },
     {
      "id": "logs-area-eval",
      "label": "eval area card",
-     "description": "Errors, warnings and error share of the eval log area (click the card to select it)."
+     "description": "Error count and event trend of the eval log area (click the card to select it)."
+    },
+    {
+     "id": "logs-phase",
+     "label": "Phase",
+     "description": "The pipeline step of the most recent run across all log areas (a dash when no run wrote lines)."
     },
     {
      "id": "logs-chart",
      "label": "Area chart",
-     "description": "Events and error share per hour or day for the selected area."
+     "description": "Stacked bars of info, warning and error events per hour or day for the selected area, with the busiest hour."
     },
     {
      "id": "logs-top-messages",
@@ -872,6 +828,16 @@
      "id": "logs-table",
      "label": "Entries table",
      "description": "The scrolling table of matching log entries (time, level, message with field pills, raw line link)."
+    },
+    {
+     "id": "logs-errors-fold",
+     "label": "Errors by code and over time",
+     "description": "Fold under the chart: errors by code, errors over time and backup-model use, all areas."
+    },
+    {
+     "id": "logs-backup-model",
+     "label": "Backup model used",
+     "description": "How often the backup model answered because the main model's provider failed."
     }
    ]
   },

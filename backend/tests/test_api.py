@@ -111,6 +111,7 @@ def test_ingest_runs_and_failed(client):
     err = client.get("/ingest/failed").json()["errors"][0]
     assert err["failed_dir"] == "failed/r1/bad.json" and err["stage"] == "loading"
     assert err["files"] == ["failed/r1/bad.json/error.json"]
+    assert err["run_name"] == "" and err["source"] == ""  # no log line names run r1
 
 
 def test_failed_file_served_and_traversal_blocked(client):

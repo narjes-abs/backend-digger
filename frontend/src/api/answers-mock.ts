@@ -1,4 +1,4 @@
-// Offline samples for the answer-check views (shapes: AnswersSlice and the four new overview KPIs). Used only when the backend is not reachable.
+// Offline samples for the answer-check views (shapes: AnswersSlice and the overview's answer KPI). Used only when the backend is not reachable.
 import type { AnswersSlice, AnswerTotals, AnswerRates } from './analytics-types'
 import type { Kpi, LogRef } from './dev-types'
 
@@ -6,9 +6,6 @@ const agentLog: LogRef = { area: 'agent' }
 
 export const MOCK_ANSWER_KPIS: Kpi[] = [
   { id: 'first_try_pass', label: 'Passed first try', value: '82.0%', raw: 82, hint: '41 of 50 checked answers', module: 'reports', log: agentLog, compare: { prev: 76.5, better: 'higher', unit: 'pp' } },
-  { id: 'retried', label: 'Needed a retry', value: '12.0%', raw: 12, hint: '6 of 50 checked answers', module: 'reports', log: agentLog, compare: { prev: 16, better: 'lower', unit: 'pp' } },
-  { id: 'partial', label: 'Partial answers', value: '6.0%', raw: 6, hint: '3 of 50 checked answers', module: 'reports', log: agentLog, compare: { prev: 4.5, better: 'lower', unit: 'pp' } },
-  { id: 'thumbs_up', label: 'Helpful (thumbs up)', value: '75.0%', raw: 75, hint: '12 ratings', module: 'reports', log: agentLog, compare: { prev: 75, better: 'higher', unit: 'pp' } },
 ]
 
 /** The sample KPIs appended to a mock overview, unless it already has them. */

@@ -1,4 +1,5 @@
-import type { AnswerCheck, ChatEvent } from '../../../../api/types'
+import type { AnswerCheck, AnswerData, ChatEvent } from '../../../../api/types'
+import { FIRST_LINE, pushProgress } from '../../../chat-page/progress-logic'
 import type { DebugTrace } from '../../../../api/dev-types'
 import { formatCost as formatUsd } from '../../../../api/format'
 
@@ -40,7 +41,12 @@ export interface TraceSourceItem { id: string; source: string; location: string;
 export interface TraceResultItem { api_key: string; group: string }
 
 export interface PlaygroundTrace {
+  /** the streamed text of the answer (always kept; shown when there is no structured answer) */
   answer: string
+  /** the `answer` event, the same shape the user chat renders; null when the backend sent none */
+  structured: AnswerData | null
+  /** the user chat's progress lines so far (same wording, same dedup), for the loading state */
+  progress: string[]
   stages: TraceStageItem[]
   tools: TraceToolItem[]
   sources: TraceSourceItem[]
@@ -74,6 +80,8 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
   const sources: TraceSourceItem[] = []
   const results: TraceResultItem[] = []
   let answer = ''
+  let structured: AnswerData | null = null
+  let progress = [FIRST_LINE]
   let inputTokens = 0
   let outputTokens = 0
   let error: string | null = null
@@ -84,7 +92,7 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
   for (const { event, at } of events) {
     last = Math.max(last, at)
     switch (event.type) {
-      case 'status': stages.push({ stage: event.data.stage, label: event.data.label, start: at }); break
+      case 'status': progress = pushProgress(progress, event); stages.push({ stage: event.data.stage, label: event.data.label, start: at }); break
       case 'tool_call': tools.set(event.data.call_id, { call_id: event.data.call_id, name: event.data.name, args: event.data.args, result: null, resultSize: null, ms: null, ok: null }); break
       case 'tool_result': {
         const prev = tools.get(event.data.call_id)
@@ -93,6 +101,7 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
       }
       case 'source': if (!sources.some((s) => s.id === event.data.id)) sources.push({ id: event.data.id, source: event.data.title, location: event.data.location, score: event.data.score }); break
       case 'result': results.push({ api_key: event.data.api_key, group: event.data.group }); break
+      case 'answer': structured = event.data; break
       case 'token': answer += event.data.text; break
       case 'error': error = event.data.message; break
       case 'done': done = true; check = event.data.answer_check ?? null; inputTokens = event.data.usage?.input_tokens ?? 0; outputTokens = event.data.usage?.output_tokens ?? 0; model = event.data.model ?? null; break
@@ -102,7 +111,7 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
   const closed: TraceStageItem[] = stages.map((s, i) => ({ stage: s.stage, label: s.label, ms: Math.max(0, Math.round((stages[i + 1]?.start ?? totalMs) - s.start)) }))
   const searched = [...tools.values()].some((t) => t.ok !== null)
   return {
-    answer, stages: closed, tools: [...tools.values()], sources, results, inputTokens, outputTokens, model,
+    answer, structured, progress, stages: closed, tools: [...tools.values()], sources, results, inputTokens, outputTokens, model,
     cost: estimateCost(inputTokens, outputTokens, opts.pricing, model), totalMs: Math.round(totalMs),
     noGoodMatch: !error && (results.length === 0 && sources.length === 0) && (searched || done),
     error, done, check,
@@ -110,9 +119,9 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
 }
 
 /** Offline fallback: turns a mock DebugTrace into the same shape. */
-export function traceFromMock(answer: string, t: DebugTrace, pricing?: Pricing | null): PlaygroundTrace {
+export function traceFromMock(answer: string, t: DebugTrace, pricing?: Pricing | null, structured?: AnswerData | null): PlaygroundTrace {
   return {
-    answer,
+    answer, structured: structured ?? null, progress: [],
     stages: t.stages.map((s) => ({ stage: s.stage, label: s.stage.replace(/_/g, ' '), ms: s.ms })),
     tools: t.tools.map((x, i) => ({ call_id: `mock-${i}`, name: x.name, args: x.args, result: x.result, resultSize: JSON.stringify(x.result).length, ms: x.ms, ok: x.ok })),
     sources: t.chunks.map((c) => ({ id: c.id, source: c.source, location: c.location, score: c.score })),

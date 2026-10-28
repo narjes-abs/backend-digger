@@ -1,11 +1,15 @@
 // Shapes of all developer-console data (docs/design-dev-console.md sections 4 and 5).
 // Mock JSON in mocks/dev/*.json uses exactly these shapes. Change only by adding fields.
 
+import type { AnswerData } from './types'
+
 export type SliceId = 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6'
-export type ModuleId = 'overview' | 'ingest' | 'pipeline' | 'testlab' | 'evaluation' | 'vectors' | 'reports' | 'logs' | 'diagrams'
+export type ModuleId = 'overview' | 'ingest' | 'pipeline' | 'testlab' | 'evaluation' | 'logs' | 'diagrams'
 export type LogArea = 'ingest' | 'retrieval' | 'agent' | 'api' | 'guards'
 export const LOG_AREAS: LogArea[] = ['ingest', 'retrieval', 'agent', 'api', 'guards']
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR'
+/** A module id as a link target. The backend still sends 'reports' (now the Overview tabs) in briefing lines and KPI links. */
+export type LinkModule = ModuleId | 'reports' | 'vectors'
 export type TimeRange = '24h' | '7d' | '30d'
 
 /** Colour slot for charts and tags: series 1-6 or a status colour. Resolved to tokens by the charts kit. */
@@ -14,7 +18,7 @@ export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 'ok' | 'warn' | 'bad' | 'muted'
 // ---------- shared ----------
 
 /** Points to a place in a raw log file; every chart and briefing line carries one. */
-/** Reports > Errors: how often the backup model took over. */
+/** Errors report (shown in Logs): how often the backup model took over. */
 export interface FallbackSummary {
   count: number
   by_use: Array<{ use: string; count: number }>
@@ -35,7 +39,7 @@ export interface LogRef {
 export interface BriefingLine {
   text: string
   /** module (and optional sub path, e.g. "ingest") that fixes it */
-  module?: ModuleId
+  module?: LinkModule
   log?: LogRef
 }
 
@@ -57,7 +61,7 @@ export interface Kpi {
   /** last 14 days, for a sparkline */
   trend?: number[]
   /** where the number comes from (real API only): the module that owns it and the raw log it was counted from */
-  module?: ModuleId
+  module?: LinkModule
   log?: LogRef
   /** the same metric over the previous equal window; the UI shows the change and colours it good or bad */
   compare?: KpiCompare
@@ -85,7 +89,7 @@ export interface AttentionItem {
   id: string
   severity: 'bad' | 'warn' | 'info'
   text: string
-  module: ModuleId
+  module: LinkModule
   log?: LogRef
 }
 
@@ -371,13 +375,15 @@ export interface PlaygroundAnswer {
   profile_id: string
   question: string
   answer: string
+  /** the same answer in the user chat's structured shape; absent = show the plain text */
+  structured?: AnswerData
   trace: DebugTrace
 }
 
 /** mocks/dev/playground.json */
 export interface PlaygroundData {
-  answers: Array<{ keywords: string[]; answer: string; trace: DebugTrace }>
-  fallback: { answer: string; trace: DebugTrace }
+  answers: Array<{ keywords: string[]; answer: string; structured?: AnswerData; trace: DebugTrace }>
+  fallback: { answer: string; structured?: AnswerData; trace: DebugTrace }
 }
 
 // ---------- reports (reports.json: one entry per time range) ----------
@@ -399,13 +405,6 @@ export interface ReportsData {
     totals: { questions: number; tokens_in: number; tokens_out: number; cost: number }
     points: UsagePoint[]
   }
-  quality: {
-    briefing: BriefingLine
-    answers_with_source_pct: number
-    /** share of answers with a source per bucket (0-100) */
-    points: Array<{ t: string; label: string; pct: number }>
-    test_runs: Array<{ run_id: string; ran_at: string; profile_id: string; hit_rate: number }>
-  }
   freshness: {
     briefing: BriefingLine
     sources: Array<{ source_id: string; name: string; age_days: number; stale: boolean }>
@@ -413,7 +412,7 @@ export interface ReportsData {
   errors: {
     briefing: BriefingLine
     by_area: Array<{ area: LogArea; errors: number; warnings: number }>
-    by_code: Array<{ code: string; area: LogArea; level: LogLevel; count: number; last_seen: string; log: LogRef }>
+    by_code: Array<{ code: string; area: LogArea; level: LogLevel; count: number; last_seen: string; log: LogRef; run_id?: string; run_name?: string; source?: string; phase?: string }>
     /** LLM calls that fell back to the backup model; absent on older backends */
     fallbacks?: FallbackSummary
   }

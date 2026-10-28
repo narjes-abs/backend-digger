@@ -7,6 +7,8 @@ import { getRetrievalConfig } from '../../../../api/dev-real'
 import type { ModelPick, RegistryModel } from '../../../../api/dev-real'
 import type { Profile } from '../../../../api/dev-types'
 import { BarChart } from '../../../../components/charts'
+import { Fold } from '../../../../design-system'
+import { QualityTrends } from './QualityTrends'
 import { CheckChip, ConfirmDialog, ScrollList, useShown } from '../../components'
 import { listRealProfiles } from '../pipeline/profile-api'
 import { deleteRun, getRun, getTestset, listRuns, startRun } from './eval-api'
@@ -71,6 +73,7 @@ export function RunsTab() {
 
   const sorted = useMemo(() => [...(runs ?? [])].sort((a, b) => b.started_at.localeCompare(a.started_at)), [runs])
   const page = useShown(sorted.length, 25)
+  const done = useMemo(() => sorted.filter((r) => r.status === 'done'), [sorted])
   // `run=latest` (from the assistant) becomes the id of the newest finished run, in the URL too
   const selected = rawSelected === 'latest' ? (runs ? resolveRunAlias('latest', runs) ?? null : null) : rawSelected
   useEffect(() => {
@@ -154,6 +157,8 @@ export function RunsTab() {
           </ScrollList>
         )}
       </section>
+
+      {done.length > 0 && <Fold title="Quality trends" open strong data-assist-id="eval-quality-trends"><QualityTrends runs={done} /></Fold>}
 
       {selected && <RunDetail key={selected} id={selected} />}
       <ConfirmDialog open={removeId !== null} title="Delete this run?" danger confirmLabel="Delete" onCancel={() => setRemoveId(null)} onConfirm={() => { void remove() }}>

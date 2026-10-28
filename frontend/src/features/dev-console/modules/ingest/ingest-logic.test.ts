@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPercent, docIdsOfSource, filterDocs, isUploadable, mockFolderName, mockSummary, parseSse, pickSupported, statusCounts, summarize, verdict } from './ingest-logic'
+import { clampPercent, docIdsOfSource, filterDocs, isUploadable, mockFolderName, mockSummary, parseSse, pickSupported, sourceAges, statusCounts, summarize, verdict } from './ingest-logic'
 import type { LiveDocument, LiveSource, MockResult } from './ingest-logic'
 
 const doc = (id: string, status: LiveDocument['status'], over: Partial<LiveDocument> = {}): LiveDocument => ({
@@ -84,5 +84,14 @@ describe('feed mock helpers', () => {
     expect(s.text).toContain('3 files generated, 1 skipped as unsupported')
     expect(s.text).toContain('EXPECTED.txt is in the folder')
     expect(mockSummary({ ...r, files: [r.files[1]] }).tone).toBe('bad')
+  })
+})
+
+describe('sourceAges', () => {
+  const now = new Date('2026-10-28T12:00:00Z')
+  const mk = (name: string, last_indexed: string | null, stale = false) => ({ name, last_indexed, stale }) as LiveSource
+  it('lists days since last indexed, oldest first, and skips never-indexed sources', () => {
+    const rows = sourceAges([mk('new', '2026-10-28T00:00:00Z'), mk('old', '2026-10-18T12:00:00Z', true), mk('never', null)], now)
+    expect(rows).toEqual([{ name: 'old', days: 10, stale: true }, { name: 'new', days: 0.5, stale: false }])
   })
 })

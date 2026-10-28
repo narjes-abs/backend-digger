@@ -11,20 +11,24 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 |---|---|---|---|
 | `TileGrid`, `Tile`, `tileAt(start, span, rows?)` | `layout/` | Puzzle grid: stacked < 880 px, 12 columns from 880 px, 3 balanced columns from 1100 px (`balanced`). `mode="spans"` + `tileAt(start, span)` for fixed placement | new (Pipeline, Ingest use it) |
 | `NumberField`, `CompactRow`, `AdvancedFold`, `InfoIcon` | `forms/` | Compact number fields with faint range, two-per-row layout, "Advanced (n)" fold, "i" help | extracted from `SchemaForm` |
+| `Segmented` | `forms/` | Pill choice of one option out of a few (range, mode): `label`, `options`, `value`, `onChange`; always exactly one pressed. Same `dc-seg` look as the Pipeline retrieval mode | new (Playground mode) |
+| `ds-dim` | root (`primitives.css`) | Class for a switched-off section: faded, not clickable. Always set `inert` on the same element so keyboard and screen readers skip it too | new (Playground mode) |
 | `SchemaForm` | `forms/` | Settings form built from a schema | existing |
 | `MetricTile`, `MetricRow` | `data/` | One summary number (label, value, hint, status tone, `children` under the value, `footer` under the hint) in an auto-fitting row | new (Ingest, Vectors, Reports, Overview) |
 | `Fold` | `data/` | Collapsed details: muted title, `strong` inside a card, `boxed` for a stand-alone raised box (passes `data-*` and `onToggle`) | new (Reports, Vectors) |
 | `SwatchList` | `data/` | Selectable rows (swatch, name, one tag, one number) whose swatches are the colour key of a chart; multi-select, hover callback, `inline` chips | new (Sources map) |
+| `DetailPanel` | `data/` | Card for one selected item: `title`, small `kind` line, optional `onClose` button, body `children` (bars, text), `footer` slot for chips | new (Sources map) |
+| `NodeChip` | `data/` | Small pill button: colour dot (`tone` 1..6 / ok / warn / bad / muted), `label`, optional `tag` text, `warn` border, optional `onClick` (inert without) | new (Sources map) |
 | `StatusTag` | `data/` | One word of status as a tag (ok / warn / bad / neutral) | new (Sources map) |
-| `MiniScatter` | `charts/` | Tiny axis-free dot map: a subset in colour among faint context points (small multiples) | new (Sources map) |
+| `RunLabel`, `runTitle` | `data/` | Which run a log line or log-derived row belongs to, as a pill `dev \| Ingest` / `usr \| Search` (who started it, what it was; old lines are named after their area; id when unnamed; dash when none). Optional `onClick` makes it a button. Takes the backend's `run_id`, `run_name`, `source` | new (Logs entries, raw log, top messages, errors by code, Failed files) |
 | `Callout` | `data/` | Attention note with a coloured left bar (warn/ok/bad/info, `compact`) | new (Pipeline) |
-| `ScrollList`, `useShown` | `data/` | The one list component. Data mode: `rows` + `columns` (+ optional `page` = records before "Show N more", `actions` = coloured-text actions column, `tableWidth` / column `width` = static layout). Own-markup mode: wrap a table and pass `moreCount` / `onMore` from `useShown`. Fixed-height box, sticky header and footer | moved, extended |
+| `ScrollList`, `useShown` | `data/` | The one list component. Data mode: `rows` + `columns` (+ optional `page` = records before "Show N more", `actions` = coloured-text actions column, `tableWidth` / column `width` = static layout). Own-markup mode: wrap a table and pass `moreCount` / `onMore` from `useShown`. Fixed-height box, sticky header; the "Show N more" button sits at the end of the scroll, not sticky | moved, extended |
 | `Delta`, `CheckChip` | `data/` | Change arrow, check status chip | moved |
 | `DeleteConfirm` | `actions/` | Trash icon, arm, Confirm, error line (controlled) | new (Evaluation still uses `RunDeleteControl`) |
-| `ActionLink`, `RowActions` | `actions/` | Coloured text row actions (tone accent / bad / ok / warn, no border), the cell that wraps them; also with `DeleteLink` for deletes. Used through `ScrollList actions` or on their own | new (Ingest rows) |
+| `ActionLink`, `RowActions`, `actionLinkClass` | `actions/` | Coloured text row actions (`actionLinkClass()` styles a real `<a>` / router `Link` the same) (tone accent / bad / ok / warn, no border), the cell that wraps them; also with `DeleteLink` for deletes. Used through `ScrollList actions` or on their own | new (Ingest rows) |
 | `DeleteLink` | `actions/` | Red text "Delete" that asks in `ConfirmDialog` (owns its dialog state) | new (Evaluation Compare) |
 | `ConfirmDialog` | `actions/` | Modal confirm | moved |
-| `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card; `Legend` takes a colour tone, count, or a `faint` / `ring` swatch | moved |
+| `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card; `StageStrip` wraps long stage labels onto two lines (full label in the hover card); `Legend` takes a colour tone, count, or a `faint` / `ring` swatch | moved |
 | `ChartLegend` | `charts/` | Legend that is also the show/hide control: checkbox + colour + name per row, "n of N shown", All / None, scrolls in its own box (any number of series) | new (Evaluation) |
 | `Radar`, `zoomRange`, `MIN_RADAR_AXES` | `charts/` | Radar: axis per metric (needs 3; fewer metrics use `MultiLineChart` or a table), polygon per series, winner glow, dashed yellow minimum, best ring, zoomed rings | new (Evaluation Compare: Winner per phase) |
 | `MultiLineChart` (+ `columnAt`, `stepColumn`, `cardLeft`) | `charts/` | Line per series over groups (metrics), zoomed axis, yellow dashed minimum, winner glow, best ring, fading, optional hover card with arrow-key navigation | new (Compare lines, Evaluation "Overall and metrics by run", via `RunLines`) |
@@ -49,5 +53,5 @@ shape `--radius-panel --radius-card`; scales (new) `--space-1..6`, `--fs-xs..xl`
 - Evaluation (Thread 3 owns it): the Compare tab uses `TileGrid`/`Tile`, `Callout`, `DeleteLink`, `ChartLegend`, `HoverCard`. Still on page-local styles: the Runs tab (`eval-bento` -> `TileGrid`, `eval-attn` -> `Callout`), `.eval-tile` is defined twice in `evaluation.css`, metric tile `eval-tile` vs `dc-kpi`.
 - `ItemList` (dot, bold title, muted text): not extracted yet.
 - Colour literals outside tokens: none left outside Evaluation (`evaluation.css` has one; thread 13 owns it). Theme-independent brand colours live in the helper block of `tokens.css`.
-- Not switched, with reasons: Feeds `<details class="feed">` (card with a custom summary row and an overlaid actions menu), Logs, Failed files and Feeds lists (grouped or virtual rows, own-markup `ScrollList`), the Ingest failed-files links (real links, not actions).
+- Not switched, with reasons: Logs and Failed files (grouped or virtual rows, own-markup `ScrollList`), the Ingest failed-files links (real links, not actions).
 - Old paths `src/components/{charts,forms}/` and `dev-console/components/` are re-export shims; delete after Evaluation is switched.

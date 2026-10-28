@@ -1,0 +1,8 @@
+/* NodeChip: small pill with a colour dot. Tokens only. */
+.ds-node-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--surface-glass); color: var(--text); font-size: 12px; cursor: pointer; }
+.ds-node-chip:disabled { cursor: default; }
+.ds-node-chip:hover:not(:disabled) { background: var(--surface-raised); }
+.ds-node-chip--warn { border-color: var(--warn); }
+.ds-node-chip__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.ds-node-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-node-chip__tag { flex: none; white-space: nowrap; color: var(--text-muted); font-weight: 300; }

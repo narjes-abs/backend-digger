@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionLink, AdvancedFold, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, MiniScatter, seriesStyle, InfoIcon, NumberField, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { ActionLink, AdvancedFold, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -8,7 +8,6 @@ const SWATCH_ITEMS = [
   { id: 'b', label: 'checkout-api.json', tone: 2 as const, tag: <StatusTag tone="warn">stale</StatusTag>, meta: '18 chunks' },
   { id: 'c', label: 'errors.txt', tone: 'muted' as const, tag: <StatusTag tone="bad">failed</StatusTag>, meta: '0 chunks' },
 ]
-const SCATTER = Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, x: Math.cos(i * 2.4) * 0.8, y: Math.sin(i * 1.7) * 0.8 }))
 const ROWS = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
 
 const DEMO_AXES = [{ key: 'hit', label: 'Hit', min: 0.6, best: 'run a' }, { key: 'mrr', label: 'MRR', min: 0.6, best: 'run b' }, { key: 'recall', label: 'Recall', min: 0.6, best: 'run a' }]
@@ -23,6 +22,7 @@ const demoSeries = (n: number) => DEMO_SERIES.map((s, i) => ({ ...s, total: i ? 
 /** Live catalogue of the design system (route /dev/design-system). Each block is the shared component, not a copy. */
 export function DesignSystemPage() {
   const [num, setNum] = useState<number>(5)
+  const [segMode, setSegMode] = useState<'profile' | 'custom'>('profile')
   const [swatchOn, setSwatchOn] = useState<ReadonlySet<string>>(new Set(['a']))
   const [armed, setArmed] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
@@ -90,6 +90,20 @@ export function DesignSystemPage() {
             <SwatchList inline label="Demo sources (inline)" items={SWATCH_ITEMS} selected={swatchOn} onToggle={() => undefined} />
           </div>
         </Tile>
+        <Tile title="DetailPanel, NodeChip">
+          <DetailPanel title="refund-policy.md" kind="source" onClose={() => undefined} footer={<><NodeChip tone={1} label="checkout-api.json" tag="0.82" onClick={() => undefined} /><NodeChip tone="warn" warn label="errors.txt" tag="0.31" onClick={() => undefined} /><NodeChip tone="muted" label="inert chip" /></>}>
+            <span>42 chunks, last indexed yesterday.</span>
+          </DetailPanel>
+        </Tile>
+        <Tile title="RunLabel">
+          <div className="dc-row">
+            <RunLabel run_id="r1" run_name="New Run" source="console" />
+            <RunLabel run_id="r2" run_name="Search" source="user" onClick={() => undefined} />
+            <RunLabel run_id="r3" areas={['ingest']} />
+            <RunLabel run_id="r4" />
+            <RunLabel />
+          </div>
+        </Tile>
         <Tile title="ChartLegend (+ seriesStyle)">
           <ChartLegend label="Demo series" items={legend} hidden={hidden} onToggle={toggle} onAll={() => setHidden(new Set())} onNone={() => setHidden(new Set(legend.map((l) => l.id)))} height={220} />
         </Tile>
@@ -106,6 +120,13 @@ export function DesignSystemPage() {
             <label className="dc-field">Extra A<NumberField value={1} onChange={() => {}} min={0} max={9} /></label>
             <label className="dc-field">Extra B<NumberField value={2} onChange={() => {}} min={0} max={9} /></label>
           </AdvancedFold>
+        </Tile>
+        <Tile title="Segmented, ds-dim">
+          <div className="dc-stack">
+            <Segmented label="Demo mode" options={[{ value: 'profile', label: 'Profile' }, { value: 'custom', label: 'Custom' }]} value={segMode} onChange={setSegMode} />
+            <div className={segMode === 'profile' ? '' : 'ds-dim'} inert={segMode !== 'profile'}><label className="dc-field">Profile<select className="dc-input"><option>default</option></select></label></div>
+            <div className={segMode === 'custom' ? '' : 'ds-dim'} inert={segMode !== 'custom'}><label className="dc-field">Hits (k)<select className="dc-input"><option>5</option></select></label></div>
+          </div>
         </Tile>
         <Tile title="DeleteConfirm, DeleteLink, ActionLink">
           <div className="dc-stack">
@@ -134,10 +155,10 @@ export function DesignSystemPage() {
             </>)} />
         </Tile>
         <Tile title="ScrollList: fixed width, no extras">
-          <ScrollList label="Fixed table width 640 px, scrolls sideways" height={140} fit tableWidth={640} rows={ROWS.slice(0, 3)} rowKey={(r) => r.id}
+          <ScrollList label="Fixed table width 640 px, scrolls sideways" height={140} tableWidth={640} rows={ROWS.slice(0, 3)} rowKey={(r) => r.id}
             columns={[{ key: 'id', header: '#', width: 60, cell: (r) => r.id }, { key: 'name', header: 'Name', width: 300, cell: (r) => r.name }, { key: 'note', header: 'Note', cell: () => 'Static widths per use' }]}
             actions={(r) => <ActionLink aria-label={`Open ${r.name}`}>Open</ActionLink>} />
-          <ScrollList label="Plain: all rows" height={140} fit rows={ROWS.slice(0, 3)} rowKey={(r) => r.id}
+          <ScrollList label="Plain: all rows" height={140} rows={ROWS.slice(0, 3)} rowKey={(r) => r.id}
             columns={[{ key: 'id', header: '#', width: 60, cell: (r) => r.id }, { key: 'name', header: 'Name', cell: (r) => r.name }]} />
         </Tile>
       </TileGrid>
@@ -146,11 +167,6 @@ export function DesignSystemPage() {
       <TileGrid>
         <WinnerTile trophy title="run a" meta="model-x · Overall over 3 metrics 82% · $0.01 per question · passes all metrics" note="Winner on 3 metrics: Best: run a · 82%" />
         <WinnerTile tone="warn" title="No run passes all metrics" meta="Best overall: run b (model-y), Overall over 3 metrics 70%" />
-      </TileGrid>
-      <TileGrid>
-        <Tile title="MiniScatter">
-          <div style={{ width: 160 }}><MiniScatter label="Demo mini map" points={SCATTER} highlight={new Set(SCATTER.slice(0, 8).map((p) => p.id))} tone={1} /></div>
-        </Tile>
         <Tile title="HoverCard">
           <div style={{ position: 'relative', height: 120 }}>
             <HoverCard title="MRR" left={8} top={4} width={220} rows={legend.slice(0, 3).map((l, i) => ({ id: l.id, style: l.style, value: l.value, tag: i === 0 ? <span className="dc-tag dc-tag--ok">best</span> : undefined, note: i ? `-${i * 4} pts` : '' }))} footer="minimum 60%" />

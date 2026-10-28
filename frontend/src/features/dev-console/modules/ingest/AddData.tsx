@@ -12,7 +12,7 @@ interface Props {
   onDemo: () => void
   onAddUrl: (input: { kind: 'swagger_url' | 'postman_url'; location: string; name?: string }) => Promise<void>
   /** Real mode: the chosen files are uploaded for real; the demo files and URL sources (mock only) are hidden. */
-  onStartFiles?: (files: File[]) => void
+  onStartFiles?: (files: File[], slow: boolean) => void
 }
 
 type Queued = IngestInput & { file: File }
@@ -21,6 +21,7 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
   const real = !!onStartFiles
   const [queue, setQueue] = useState<Queued[]>([])
   const [over, setOver] = useState(false)
+  const [slow, setSlow] = useState(false) // slow motion: only waiting time between steps; kept in this component only
   const fileRef = useRef<HTMLInputElement>(null)
   const [kind, setKind] = useState<'swagger_url' | 'postman_url'>('swagger_url')
   const [url, setUrl] = useState('')
@@ -99,7 +100,7 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
           </>
         )}
         <div className="dc-row">
-          <button type="button" className="dc-btn dc-btn--primary" disabled={busy || queue.length === 0 || (real && unsupported.length > 0)} onClick={() => { if (onStartFiles) onStartFiles(queue.map((q) => q.file)); else onStart(queue); setQueue([]) }}>Start ingest</button>
+          <button type="button" className="dc-btn dc-btn--primary" disabled={busy || queue.length === 0 || (real && unsupported.length > 0)} onClick={() => { if (onStartFiles) onStartFiles(queue.map((q) => q.file), slow); else onStart(queue); setQueue([]) }}>Start ingest</button>
           {!real && <button type="button" className="dc-btn" disabled={busy} onClick={onDemo}>Run demo files</button>}
           {real && <>
             <button type="button" className="dc-btn ingest-feed" disabled={busy || feeding} onClick={() => void feedMockData()}>{feeding ? 'Generating mock data…' : 'Feed mock'}</button>
@@ -108,6 +109,10 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
             </label>
           </>}
         </div>
+        {real && <div data-assist-id="ingest-slow-motion">
+          <label className="ingest-filter"><input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion (so you can watch the run)</label>
+          <p className="ingest-msg dc-muted">Only adds waiting time between steps, no extra cost.</p>
+        </div>}
         {real && mockMsg && <Callout compact tone={mockMsg.tone} role={mockMsg.tone === 'bad' ? 'alert' : 'status'}>{mockMsg.text}</Callout>}
         {real && feeding && <p className="ingest-msg dc-muted" role="status">Generating mock data…</p>}
       </div>

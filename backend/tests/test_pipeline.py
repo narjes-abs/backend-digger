@@ -323,6 +323,12 @@ def test_injected_chunk_is_not_indexed_but_recorded(env, tmp_path, monkeypatch):
     rows = json.loads((folder / "flagged.json").read_text())["flagged"]
     assert rows[0]["chunk_index"] == flags[0]["chunk_index"] and (folder / "original.md").exists()
     assert str(tmp_path) not in (folder / "flagged.json").read_text()
+    reset_loggers()
+    lines = [ln for ln in (env["logs"] / "guards.log").read_text(encoding="utf-8").splitlines()
+             if "chunk checked" in ln]
+    assert len(lines) == events[-1].data.chunks + 1 and all(f"run_id={run_id}" in ln for ln in lines)
+    assert sum(" WARN " in ln and "result=flagged" in ln for ln in lines) == 1
+    assert sum(" INFO " in ln and "result=pass" in ln for ln in lines) == len(lines) - 1
 
 
 def test_all_chunks_flagged_is_a_failure(env, tmp_path):
@@ -499,3 +505,24 @@ def test_one_bad_file_does_not_stop_parallel_run(env, tmp_path, monkeypatch):
     events = run(env, [d], root=d)
     assert events[-1].data.files == 5 and events[-1].data.failed == 1
     assert [e.data.file for e in events if e.type == "ingest_error"] == ["empty.txt"]
+
+
+def test_step_delay_spaces_every_progress_event(env, docs_dir, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("core.ingest.pipeline.time.sleep", lambda s: sleeps.append(s))
+    events = run(env, docs_dir / "a.md", step_delay_s=0.5)
+    n = len([e for e in events if e.type == "ingest_progress"])
+    assert n > 0 and sleeps == [0.5] * n
+    assert events[-1].type == "ingest_done"
+    done = [e.data.stage for e in events if e.type == "ingest_progress" and e.data.status == "done"]
+    assert done == ["received", "loading", "chunking", "embedding", "writing_vectors", "saving"]
+
+
+def test_step_delay_default_is_off_and_clamped(env, docs_dir, monkeypatch):
+    from core.ingest.pipeline import clamp_step_delay
+
+    sleeps = []
+    monkeypatch.setattr("core.ingest.pipeline.time.sleep", lambda s: sleeps.append(s))
+    run(env, docs_dir / "a.md")
+    assert sleeps == []
+    assert [clamp_step_delay(v) for v in (-1, 0, 1.2, 99, "x", None, float("nan"))] == [0.0, 0.0, 1.2, 5.0, 0.0, 0.0, 0.0]

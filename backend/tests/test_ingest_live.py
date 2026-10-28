@@ -150,3 +150,44 @@ def test_sources_documents_filter_and_stale(client):
     assert src["name"] == "Uploaded files" and src["kind"] == "file_upload" and src["documents"] == 2
     assert src["failed"] == 1 and src["stale_docs"] == 1 and src["status"] == "failed"
     assert src["chunks"] > 0 and src["last_indexed"] == old
+
+
+def _record_jobs(client, monkeypatch):
+    jobs = []
+    sleeps = []
+    original = LiveRuns.submit
+
+    def spy(self, js, *a, **k):
+        jobs.extend(js)
+        return original(self, js, *a, **k)
+
+    monkeypatch.setattr(LiveRuns, "submit", spy)
+    monkeypatch.setattr("core.ingest.pipeline.time.sleep", lambda s: sleeps.append(s))
+    return jobs, sleeps
+
+
+def test_upload_slow_flag_sets_step_delay(client, monkeypatch):
+    jobs, sleeps = _record_jobs(client, monkeypatch)
+    plain = client.post("/ingest/upload", files=[("files", ("a.md", MD, "text/plain"))])
+    assert plain.status_code == 202
+    events_of(client, plain.json()["run_id"])
+    assert jobs[-1].step_delay_s == 0.0 and sleeps == []
+    slow = client.post("/ingest/upload?slow=true", files=[("files", ("b.md", MD + "x", "text/plain"))])
+    assert slow.status_code == 202
+    events_of(client, slow.json()["run_id"])
+    assert jobs[-1].step_delay_s == 1.2 and sleeps and set(sleeps) == {1.2}
+    bad = client.post("/ingest/upload?slow=maybe", files=[("files", ("c.md", MD, "text/plain"))])
+    assert bad.status_code == 422
+
+
+def test_reindex_slow_flag_sets_step_delay(client, monkeypatch):
+    events_of(client, upload(client, [("orders.md", MD)]))
+    jobs, sleeps = _record_jobs(client, monkeypatch)
+    r = client.post("/ingest/reindex", json={"force": True})
+    assert r.status_code == 202
+    events_of(client, r.json()["run_id"])
+    assert jobs[-1].step_delay_s == 0.0 and sleeps == []
+    r = client.post("/ingest/reindex", json={"force": True, "slow": True})
+    assert r.status_code == 202
+    events_of(client, r.json()["run_id"])
+    assert jobs[-1].step_delay_s == 1.2 and set(sleeps) == {1.2}

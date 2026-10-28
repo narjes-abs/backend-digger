@@ -10,11 +10,11 @@ interface AnswerBubbleProps {
   messageId?: string
   /** the rating already given for this message (it cannot be changed) */
   rating?: Rating
-  /** an item with a result id was clicked: select that result like a click on the map */
-  onSelectResult(resultId: string): void
-  /** a clarify choice was clicked: send it as the next question */
-  onChoose(text: string): void
-  onRate(rating: Rating): void
+  /** an item with a result id was clicked: select that result like a click on the map; without it the items are plain text (read-only view) */
+  onSelectResult?(resultId: string): void
+  /** a clarify choice was clicked: send it as the next question; without it the choices are plain chips */
+  onChoose?(text: string): void
+  onRate?(rating: Rating): void
 }
 
 /** One trailing period removed (an ellipsis stays), so joined gaps do not read "a.; b.". */
@@ -50,7 +50,7 @@ export function AnswerBubble({ answer, messageId, rating, onSelectResult, onChoo
           <List className="ans__list">
             {answer.items.map((item, i) => (
               <li key={`${i}-${item.api_key ?? ''}`}>
-                {item.result_id ? (
+                {item.result_id && onSelectResult ? (
                   <button type="button" className="ans__item" onClick={() => onSelectResult(item.result_id as string)}>
                     <ItemBody item={item} />
                   </button>
@@ -70,12 +70,12 @@ export function AnswerBubble({ answer, messageId, rating, onSelectResult, onChoo
         {answer.kind === 'clarify' && answer.choices.length > 0 && (
           <ul className="chips" aria-label="Choices">
             {answer.choices.map((c, i) => (
-              <li key={`${i}-${c}`}><button type="button" className="chip" onClick={() => onChoose(c)}>{c}</button></li>
+              <li key={`${i}-${c}`}>{onChoose ? <button type="button" className="chip" onClick={() => onChoose(c)}>{c}</button> : <span className="chip">{c}</span>}</li>
             ))}
           </ul>
         )}
       </div>
-      {answer.feedback && messageId && (
+      {answer.feedback && messageId && onRate && (
         <div className="ans__thumbs" role="group" aria-label="Rate this answer">
           <button type="button" className="ans__thumb" aria-label="Helpful" aria-pressed={rating === 'up'} disabled={rating !== undefined} onClick={() => onRate('up')}>
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 11v9H4v-9h3zm2 9V11l4-7c1.5 0 2.5 1.2 2.2 2.6L14.8 10H20a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 18.8 20H9z" fill="currentColor" /></svg>
@@ -86,6 +86,24 @@ export function AnswerBubble({ answer, messageId, rating, onSelectResult, onChoo
         </div>
       )}
     </>
+  )
+}
+
+/** Plain progress while an answer loads: the current line, with the lines before it faded. */
+export function ProgressLines({ lines }: { lines: string[] }): ReactNode {
+  if (lines.length === 0) return <span className="dots" role="status" aria-label="Working">...</span>
+  return (
+    <span className="progress" role="status" aria-live="polite">
+      {lines.map((line, i) => {
+        const now = i === lines.length - 1
+        return (
+          <span key={`${i}-${line}`} className={now ? 'progress__line progress__line--now' : 'progress__line'}>
+            <span className="progress__icon" aria-hidden="true">{now ? '' : '✓'}</span>
+            {line}
+          </span>
+        )
+      })}
+    </span>
   )
 }
 
@@ -102,14 +120,15 @@ export interface BubbleMessage {
 export function MessageBubble({
   message,
   loading,
+  progress = [],
   ...handlers
-}: { message: BubbleMessage; loading: boolean } & Omit<AnswerBubbleProps, 'answer' | 'messageId' | 'rating'>): ReactNode {
+}: { message: BubbleMessage; loading: boolean; progress?: string[] } & Omit<AnswerBubbleProps, 'answer' | 'messageId' | 'rating'>): ReactNode {
   if (message.answer && !message.error) {
     return <AnswerBubble answer={message.answer} messageId={message.messageId} rating={message.rating} {...handlers} />
   }
   return (
     <p className={`bubble bubble--${message.role}${message.error ? ' bubble--error' : ''}`}>
-      {message.text || (loading ? <span className="dots" aria-label="Writing">...</span> : '')}
+      {message.text || (loading ? <ProgressLines lines={progress} /> : '')}
     </p>
   )
 }

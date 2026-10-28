@@ -4,3 +4,5 @@ export { applyDefaults, validate, diffValues, isSliceLocked, formatStepValue } f
 export type { SettingValues } from './schema'
 export { InfoIcon, NumberField, CompactRow, AdvancedFold } from './fields'
 export type { NumberFieldProps, AdvancedFoldProps } from './fields'
+export { Segmented } from './Segmented'
+export type { SegmentedOption, SegmentedProps } from './Segmented'

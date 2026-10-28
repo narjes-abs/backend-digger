@@ -9,6 +9,7 @@ from core.retrieval.projection import (
     duplicate_pairs,
     fit_pca,
     get_projector,
+    neighbour_pairs,
 )
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
 
@@ -43,6 +44,39 @@ def test_duplicate_pairs():
     assert duplicate_pairs(v[:1]) == []
 
 
+def test_neighbour_pairs_topk_floor_dedupe():
+    rng = np.random.default_rng(1)
+    v = rng.normal(size=(30, 6))
+    pairs = neighbour_pairs(v, k=2, floor=-1.0)
+    assert all(i < j for i, j, _ in pairs) and len({(i, j) for i, j, _ in pairs}) == len(pairs)
+    assert [c for *_, c in pairs] == sorted((c for *_, c in pairs), reverse=True)
+    u = v / np.linalg.norm(v, axis=1, keepdims=True)
+    s = u @ u.T
+    np.fill_diagonal(s, -2)
+    want = {(min(i, int(j)), max(i, int(j))) for i in range(30) for j in np.argsort(-s[i])[:2]}
+    assert {(i, j) for i, j, _ in pairs} == want
+    for i, j, c in pairs:
+        assert c == pytest.approx(s[i, j])
+    assert max(sum(1 for i, j, _ in pairs if x in (i, j)) for x in range(30)) >= 2
+    hi = neighbour_pairs(v, k=2, floor=0.5)
+    assert hi and all(c >= 0.5 for *_, c in hi) and len(hi) < len(pairs)
+    assert neighbour_pairs(v, k=2, floor=1.1) == []
+
+
+def test_neighbour_pairs_small_inputs():
+    assert neighbour_pairs(np.zeros((0, 3))) == []
+    assert neighbour_pairs(np.array([[1.0, 0, 0]])) == []
+    two = neighbour_pairs(np.array([[1.0, 0], [1.0, 0.1]]), k=4, floor=0.0)
+    assert len(two) == 1 and two[0][:2] == (0, 1)
+
+
+def test_public_includes_neighbours():
+    proj = build_projection([f"c{i}" for i in range(12)], _blobs(), ["t"] * 12, [{}] * 12)
+    pub = proj.public()
+    assert pub["neighbours"] and set(pub["neighbours"][0]) == {"a", "b", "cosine"}
+    assert len(pub["neighbours"]) <= 6 * 12
+
+
 def test_place_query_matches_fitted_point():
     vecs = _blobs()
     proj = build_projection([f"c{i}" for i in range(12)], vecs, ["t"] * 12, [{"source": "s"}] * 12)
@@ -75,7 +109,7 @@ def test_projector_caches_until_the_index_changes(tmp_data_dir):
 def test_empty_store(tmp_data_dir):
     store = ChromaVectorStore(DeterministicFakeEmbedding(size=16), tmp_data_dir / "c", "tmp_vecs")
     pr = get_projector(store)
-    assert pr.get().public() == {"points": [], "duplicates": [], "explained": 0.0}
+    assert pr.get().public() == {"points": [], "duplicates": [], "neighbours": [], "explained": 0.0}
     with pytest.raises(ValueError):
         pr.project_query("x")
 
@@ -103,7 +137,7 @@ def client(tmp_data_dir, monkeypatch):
 
 def test_api_map_query_chunk(client):
     m = client.get("/vectors/map").json()
-    assert len(m["points"]) == 3 and set(m) == {"points", "duplicates", "explained"}
+    assert len(m["points"]) == 3 and set(m) == {"points", "duplicates", "neighbours", "explained"}
     assert {"id", "x", "y", "source", "type", "team", "status", "api_key", "indexed_at", "snippet"} <= set(m["points"][0])
     r = client.post("/vectors/query", json={"query": "POST /v2/checkout", "mode": "semantic", "k": 2})
     assert r.status_code == 200, r.text

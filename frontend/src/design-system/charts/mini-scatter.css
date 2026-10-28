@@ -1,2 +1,0 @@
-.ds-miniscatter { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); }
-.ds-miniscatter__off { fill: var(--text-faint); opacity: 0.35; }

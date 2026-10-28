@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedFile } from '../../../../api/dev-types'
-import { feedActions, feedCounts, fileActions, filterFiles, failedErrorUrl, groupByCategory, nextShown, paginate, rawFileUrl, showCategoryHeadings } from './feeds-logic'
+import { feedActions, feedCounts, fileActions, failedErrorUrl, groupByCategory, rawFileUrl, showCategoryHeadings } from './feeds-logic'
 
 const file = (over: Partial<FeedFile> = {}): FeedFile => ({ name: 'a.json', category: 'file', status: 'indexed', chunks: 3, error: null, raw_path: null, failed_dir: null, log_line: null, ...over })
 
@@ -13,19 +13,6 @@ describe('feeds logic', () => {
     const many = groupByCategory([file(), file({ name: 'x', category: 'web' as never })])
     expect(many.map((g) => g.category)).toEqual(['file', 'web'])
     expect(showCategoryHeadings(many)).toBe(true)
-  })
-  it('paginates', () => {
-    const items = Array.from({ length: 25 }, (_, i) => i)
-    expect(paginate(items, 10)).toMatchObject({ left: 15 })
-    expect(paginate(items, 10).visible).toHaveLength(10)
-    expect(paginate(items, 30).left).toBe(0)
-    expect(nextShown(10, 25, 10)).toBe(20)
-    expect(nextShown(20, 25, 10)).toBe(25)
-  })
-  it('filters by status', () => {
-    const fs = [file(), file({ status: 'failed' }), file({ status: 'flagged' })]
-    expect(filterFiles(fs, 'all')).toHaveLength(3)
-    expect(filterFiles(fs, 'failed')).toHaveLength(1)
   })
   it('shows only the actions that apply', () => {
     expect(fileActions(file())).toEqual([])

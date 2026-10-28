@@ -91,7 +91,17 @@ describe('time formatting', () => {
     expect(formatAgo('2026-10-20T03:00:00Z', now)).toBe('6 h ago')
     expect(formatAgo('2026-10-11T09:00:00Z', now)).toBe('9 d ago')
   })
-  it('formats dates in UTC', () => {
-    expect(formatDateTime('2026-10-20T09:05:00Z')).toBe('20 Oct 09:05')
+  it('formats dates in the viewer\'s local time zone', () => {
+    const tz = process.env.TZ
+    try {
+      process.env.TZ = 'UTC'
+      expect(formatDateTime('2026-10-20T09:05:00Z')).toBe('20 Oct 09:05')
+      process.env.TZ = 'Asia/Tokyo'
+      expect(formatDateTime('2026-10-20T09:05:00Z')).toBe('20 Oct 18:05')
+      process.env.TZ = 'America/Los_Angeles'
+      expect(formatDateTime('2026-10-20T03:05:00Z')).toBe('19 Oct 20:05')
+    } finally {
+      process.env.TZ = tz
+    }
   })
 })

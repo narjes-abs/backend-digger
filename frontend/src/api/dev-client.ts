@@ -338,7 +338,7 @@ export function createMockDevClient(): DevClient {
       const data = playgroundJson as unknown as PlaygroundData
       const q = question.toLowerCase()
       const hit = data.answers.find((a) => a.keywords.every((k) => q.includes(k))) ?? data.fallback
-      return { profile_id: profile.id, question, answer: hit.answer, trace: structuredClone(hit.trace) }
+      return { profile_id: profile.id, question, answer: hit.answer, structured: structuredClone(hit.structured), trace: structuredClone(hit.trace) }
     },
 
     async getReports(range: TimeRange) {

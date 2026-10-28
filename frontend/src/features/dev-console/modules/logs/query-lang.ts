@@ -270,10 +270,10 @@ function timeSpec(v: string): Spec | null {
   const iso = ISO_TIME.exec(v)
   if (!iso) return null
   const [y, mo, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])]
-  const day = new Date(Date.UTC(y, mo - 1, d))
-  if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return null
-  if (iso[4] === undefined) return { kind: 'span', lo: day.getTime(), hi: day.getTime() + UNIT_MS.d }
-  const when = Date.parse(iso[6] ? v : `${v}Z`)
+  const day = new Date(y, mo - 1, d)  // a date without a zone is the viewer's local day
+  if (day.getFullYear() !== y || day.getMonth() !== mo - 1 || day.getDate() !== d) return null
+  if (iso[4] === undefined) return { kind: 'span', lo: day.getTime(), hi: new Date(y, mo - 1, d + 1).getTime() }
+  const when = Date.parse(v)  // no Z or offset: local time
   if (Number.isNaN(when)) return null
   const size = iso[5] === undefined ? UNIT_MS.m : iso[5].includes('.') ? 1 : UNIT_MS.s
   return { kind: 'span', lo: when, hi: when + size }
@@ -288,9 +288,10 @@ function timePredicate(op: Op, v: string, now: number): Predicate {
   } else {
     let lo: number, hi: number
     if (spec.kind === 'day') {
-      const midnight = Math.floor(now / UNIT_MS.d) * UNIT_MS.d
-      lo = spec.which === 'yesterday' ? midnight - UNIT_MS.d : midnight
-      hi = lo + UNIT_MS.d
+      const t0 = new Date(now)
+      const startOf = (back: number) => new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - back).getTime()
+      lo = spec.which === 'yesterday' ? startOf(1) : startOf(0)
+      hi = spec.which === 'yesterday' ? startOf(0) : startOf(-1)
     } else ({ lo, hi } = spec)
     t = { ':': (m: number) => m >= lo && m < hi, '=': (m: number) => m >= lo && m < hi, '!=': (m: number) => !(m >= lo && m < hi), '>': (m: number) => m >= hi, '>=': (m: number) => m >= lo, '<': (m: number) => m < lo, '<=': (m: number) => m < hi }[op]
   }

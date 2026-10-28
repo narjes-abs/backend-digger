@@ -147,7 +147,7 @@ describe('foldEvents', () => {
 describe('suggestions', () => {
   it('prefers follow-ups, else three static per module', () => {
     expect(suggestionsFor('logs', ['x'])).toEqual(['x'])
-    for (const m of ['overview', 'ingest', 'pipeline', 'testlab', 'evaluation', 'vectors', 'reports', 'logs', 'diagrams']) expect(suggestionsFor(m)).toHaveLength(3)
+    for (const m of ['overview', 'ingest', 'pipeline', 'testlab', 'evaluation', 'logs', 'diagrams']) expect(suggestionsFor(m)).toHaveLength(3)
     expect(suggestionsFor('unknown')).toHaveLength(3)
   })
 })
@@ -229,8 +229,17 @@ describe('console map', () => {
   }
   const source = Object.values(files).join('\n')
 
+  it('has one Playground page with a mode choice, no tabs, and routes search targets to the custom mode', () => {
+    const m = CONSOLE_MAP.modules.find((x) => x.module === 'testlab')
+    expect(m?.label).toBe('Playground')
+    expect(m?.tabs).toEqual([])
+    expect(findMapTarget('playground-mode')).toBeDefined()
+    expect(targetRoute('search-modes')).toBe('/dev/testlab?mode=custom')
+    expect(targetRoute('playground-trace')).toBe('/dev/testlab?mode=profile')
+    expect(routeLabel('/dev/testlab?mode=custom')).toBe('Playground')
+  })
   it('lists every console module with a route', () => {
-    expect(CONSOLE_MAP.modules.map((m) => m.module)).toEqual(['overview', 'ingest', 'pipeline', 'testlab', 'evaluation', 'vectors', 'reports', 'logs', 'diagrams'])
+    expect(CONSOLE_MAP.modules.map((m) => m.module)).toEqual(['overview', 'ingest', 'pipeline', 'testlab', 'evaluation', 'logs', 'diagrams'])
     for (const m of CONSOLE_MAP.modules) {
       expect(m.route).toBe(`/dev/${m.module}`)
       for (const t of m.tabs) expect(t.route).toBe(`${m.route}?${t.query}`)

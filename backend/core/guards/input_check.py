@@ -3,14 +3,15 @@
 `validate_question(text, settings=None)` returns the stripped text or raises `GuardError(code, message)`.
 Codes: `empty`, `too_long` (setting MAX_QUESTION_CHARS, default 2000), `injection` (rules from `injection_scan`),
 `unsupported_content` (control characters). The message is friendly and generic; the rule goes only to
-`guards.log`, together with at most 80 characters of the text (never the full text).
+`guards.log`, together with at most 80 characters of the text (never the full text). Every check writes one line: `question blocked ...` (WARN) or `question passed ...` (INFO).
 """
 
+import time
 import unicodedata
 
 from core.config import Settings, get_settings
 from core.guards.injection_scan import scan_text
-from core.logs import get_logger
+from core.logs import get_logger, log_event
 
 _LOG_TEXT_MAX = 80
 _ALLOWED_CONTROL = "\n\r\t"
@@ -37,6 +38,7 @@ def _block(code: str, text: str, rule: str = "") -> GuardError:
 
 
 def validate_question(text: str | None, settings: Settings | None = None) -> str:
+    t0 = time.perf_counter()
     settings = settings or get_settings()
     cleaned = (text or "").strip()
     if not cleaned:
@@ -48,4 +50,6 @@ def validate_question(text: str | None, settings: Settings | None = None) -> str
     findings = scan_text(cleaned)
     if findings:
         raise _block("injection", cleaned, ",".join(sorted({f.rule for f in findings})))
+    log_event(get_logger("guards"), "INFO", "question passed", length=len(cleaned),
+              ms=round((time.perf_counter() - t0) * 1000, 2))
     return cleaned

@@ -93,6 +93,7 @@ TOOL_LABELS = {
     "who_owns": "Finding the owning team",
     "suggest_missing_api": "Checking what is missing",
 }
+TOOL_STEPS = {"search_knowledge_base": "search", "find_api": "lookup", "who_owns": "owner", "suggest_missing_api": "gaps"}
 RETRIEVAL_TOOLS = set(TOOL_LABELS)
 SCHEMA_TOOL = AgentAnswer.__name__  # the structured final answer arrives as a call of this "tool"
 RETRY_SECONDS = 10  # about what one retry takes (measured live: 10-23 s); no retry starts with less than this left
@@ -350,6 +351,13 @@ class _Turn:
     seen_sources: set[str] = field(default_factory=set)
     seen_results: set[str] = field(default_factory=set)
     drop_weak: bool = True  # crag_drop_weak: weak hits stay out of the fallback answer's prompt too
+    steps: list[str] = field(default_factory=list)  # step ids sent as `status` events (one `turn` log line lists them)
+
+    def step(self, stage: str, step: str, label: str) -> Any:
+        """A `status` event for one step of the turn; a step already announced is not repeated back to back."""
+        if not self.steps or self.steps[-1] != step:
+            self.steps.append(step)
+        return self.ev(StatusEvent, StatusData(stage=stage, step=step, label=label))
 
     def ev(self, cls: type, data: Any) -> Any:
         event = cls(session_id=self.session_id, seq=self.seq, data=data)
@@ -411,7 +419,7 @@ def chat(
         crag = {"crag_model": crag_model or "-", "crag_input_tokens": turn.crag_in, "crag_output_tokens": turn.crag_out}
     log_event(get_logger("agent"), "INFO" if status == "ok" else "WARN", "turn", session=session_id,
               tools=",".join(turn.tools) or "-", ms=ms, input_tokens=turn.in_tokens, output_tokens=turn.out_tokens,
-              results=len(turn.results), status=status, model=model or "-", **crag)
+              results=len(turn.results), status=status, model=model or "-", steps=",".join(turn.steps) or "-", **crag)
     if status == "ok" and turn.final is not None:
         _save_answer(turn, message_id)
     yield turn.ev(DoneEvent, DoneData(
@@ -454,10 +462,13 @@ def _run(turn: _Turn, message: str, focus_id: str | None, agent: Any, llm: Any, 
     turn.records = records
     config = {"configurable": {"thread_id": turn.session_id}, "recursion_limit": RECURSION_LIMIT}
 
-    yield turn.ev(StatusEvent, StatusData(stage="retrieving", label="Understanding your question"))
+    yield turn.step("retrieving", "understand", "Understanding your question")
     standalone, searches = question, [question]
     if llm is not None:
-        standalone = rewrite_followup(_history(agent, config), question, llm)
+        history = _history(agent, config)
+        if history:  # a follow-up: the rewrite is a model call
+            yield turn.step("retrieving", "rephrase", "Rephrasing your question")
+        standalone = rewrite_followup(history, question, llm)
         if len(standalone.split()) >= MIN_WORDS_TO_SPLIT:
             searches = split_question(standalone, llm)
         else:
@@ -465,7 +476,7 @@ def _run(turn: _Turn, message: str, focus_id: str | None, agent: Any, llm: Any, 
     focus = _focus_text(turn.session_id, focus_id) if focus_id else None
     content = _compose(question, standalone, searches, focus)
 
-    yield turn.ev(StatusEvent, StatusData(stage="thinking", label="Thinking about your question"))
+    yield turn.step("thinking", "search", "Searching the knowledge base")
     started: dict[str, tuple[float, str, dict]] = {}
     try:
         # "messages" keeps the model streaming (the main's stall timeout is per chunk, not per answer); the free text
@@ -492,11 +503,13 @@ def _run(turn: _Turn, message: str, focus_id: str | None, agent: Any, llm: Any, 
                                 continue
                             started[call["id"]] = (time.perf_counter(), call["name"], call["args"])
                             turn.tools.append(call["name"])
-                            yield turn.ev(StatusEvent, StatusData(stage="calling_tool",
-                                                                  label=TOOL_LABELS.get(call["name"], f"Calling {call['name']}")))
+                            yield turn.step("calling_tool", TOOL_STEPS.get(call["name"], "search"),
+                                            TOOL_LABELS.get(call["name"], f"Calling {call['name']}"))
                             yield turn.ev(ToolCallEvent, ToolCallData(call_id=call["id"], name=call["name"], args=call["args"]))
                     elif node == "tools" and isinstance(msg, ToolMessage):
                         yield from _tool_events(turn, msg, started, keyword)
+                if node == "tools":  # the model now reads what the tools found
+                    yield turn.step("thinking", "compare", "Comparing the results")
     except GraphRecursionError:
         if not turn.tool_results:
             raise
@@ -509,9 +522,11 @@ def _run(turn: _Turn, message: str, focus_id: str | None, agent: Any, llm: Any, 
                       session=turn.session_id)
             _fallback_answer(turn, question, llm)
 
+    if turn.structured is not None and settings.answer_check_enabled:
+        yield turn.step("thinking", "check", "Checking the answer")
     yield from _check_and_retry(turn, standalone, crag_llm, keyword, settings, search)
     yield from _carry_results(turn)
-    yield turn.ev(StatusEvent, StatusData(stage="writing", label="Writing the answer"))
+    yield turn.step("writing", "write", "Writing the answer")
     yield turn.ev(AnswerEvent, turn.final)
     if turn.text:
         yield turn.ev(TokenEvent, TokenData(text=turn.text))
@@ -572,7 +587,7 @@ def _check_and_retry(turn: _Turn, question: str, llm: Any, keyword: Any, setting
     while not result.ok and attempts < settings.answer_max_attempts and \
             time.perf_counter() - turn.t0 < settings.answer_time_budget_s - RETRY_SECONDS:
         attempts += 1
-        yield turn.ev(StatusEvent, StatusData(stage="thinking", label="Double-checking the answer"))
+        yield turn.step("thinking", "recheck", "Double-checking the answer")
         phase = {"research": "retrieval", "rewrite": "generation"}.get(settings.answer_retry_strategy, result.phase)
         try:
             if phase == "retrieval":

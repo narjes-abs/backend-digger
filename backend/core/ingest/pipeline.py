@@ -40,6 +40,7 @@ from core.ingest.metadata import extract_api_metadata, extract_doc_metadata
 from core.ingest.quarantine import relative_to_data, save_failed, save_flagged
 from core.ingest.raw_store import save_raw
 from core.logs import get_logger, log_event
+from core.logs.run_context import submit_in_context
 from core.profiles import ProfileStore, indexing_settings
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
 from core.timeutil import now_ms as _now
@@ -81,7 +82,7 @@ def _run_parallel(files, process, workers: int) -> Iterator[IngestEvent]:
             events.put(event)
 
     pool = ThreadPoolExecutor(max_workers=workers)
-    futures = [pool.submit(work, item) for item in files]
+    futures = [submit_in_context(pool, work, item) for item in files]
     try:
         while True:
             try:
@@ -97,6 +98,18 @@ def _run_parallel(files, process, workers: int) -> Iterator[IngestEvent]:
         pool.shutdown(wait=True, cancel_futures=True)
 
 
+MAX_STEP_DELAY_S = 5.0
+
+
+def clamp_step_delay(value) -> float:
+    """A slow-motion delay in seconds, limited to 0..MAX_STEP_DELAY_S (anything unusable means 0)."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return 0.0 if v != v else min(max(v, 0.0), MAX_STEP_DELAY_S)
+
+
 def run_ingest(
     paths,
     root: str | Path | None = None,
@@ -107,6 +120,7 @@ def run_ingest(
     keyword_store: SQLiteKeywordStore | None = None,
     force: bool = False,
     run_id: str | None = None,
+    step_delay_s: float = 0.0,
 ) -> Iterator[IngestEvent]:
     settings = indexing_settings()  # env settings with the active profile's chunking and batch values
     log = get_logger("ingest")
@@ -122,6 +136,7 @@ def run_ingest(
     files = _collect([Path(p) for p in paths], root_path)
     run_id = run_id or uuid4().hex[:12]  # a caller (the upload API) may choose it to hand it out before the run starts
     run_start = time.perf_counter()
+    delay = clamp_step_delay(step_delay_s)
     record_store.upsert(
         "ingest_runs",
         {"run_id": run_id, "name": name, "started_at": _now(), "finished_at": None,
@@ -135,10 +150,13 @@ def run_ingest(
             {"run_id": run_id, "file": file, "stage": stage, "status": status, "done": done,
              "total": total, "message": message, "updated_at": _now()},
         )
-        return IngestEvent(
+        event = IngestEvent(
             type="ingest_progress",
             data=IngestProgress(file=file, stage=stage, status=status, done=done, total=total, message=message),
         )
+        if delay > 0:  # slow motion: only waiting time between events, so a viewer can follow the run
+            time.sleep(delay)
+        return event
 
     total_chunks = 0
     failed = 0
@@ -194,7 +212,17 @@ def run_ingest(
             for c in chunks:
                 c.metadata.update(run_id=run_id, indexed_at=indexed_at, doc_id=doc_id, source=source)
                 c.metadata.update({**doc_meta, **extract_api_metadata(c)})
-            flagged = [(c, found) for c in chunks if (found := scan_text(c.page_content))]
+            guards_log = get_logger("guards")
+            flagged = []
+            for c in chunks:  # one guards line per chunk checked, passed or flagged
+                t_scan = time.perf_counter()
+                found = scan_text(c.page_content)
+                scan_ms = round((time.perf_counter() - t_scan) * 1000, 2)
+                if found:
+                    flagged.append((c, found))
+                log_event(guards_log, "WARN" if found else "INFO", "chunk checked", run_id=run_id, file=source,
+                          chunk=c.metadata.get("chunk_index"), result="flagged" if found else "pass",
+                          rules=",".join(sorted({f.rule for f in found})) or "-", ms=scan_ms)
             flagged_dir = ""
             if flagged:
                 folder = save_flagged(run_id, path, file_root, flagged)
@@ -232,8 +260,8 @@ def run_ingest(
                           chars=_chars)
 
             with ThreadPoolExecutor(max_workers=1) as runner:
-                future = runner.submit(
-                    embed_in_batches, embeddings, [c.page_content for c in chunks],
+                future = submit_in_context(
+                    runner, embed_in_batches, embeddings, [c.page_content for c in chunks],
                     settings.embed_batch_size, settings.embed_max_workers, on_batch, limiter=limiter,
                 )
                 while True:

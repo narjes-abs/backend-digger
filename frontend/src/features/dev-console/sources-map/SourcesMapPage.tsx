@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { ALL_MODES, getVectorMap, isRealDevApi, searchRetrieval, useBackendStatus } from '../../../api/dev-real'
 import type { RetrievalMode, VectorMap } from '../../../api/dev-real'
-import { Callout, Fold, MiniScatter, StatusTag, SwatchList, Tile, TileGrid, tileAt } from '../../../design-system'
+import { Callout, Fold, StatusTag, SwatchList, Tile, TileGrid, tileAt } from '../../../design-system'
 import type { SwatchItem } from '../../../design-system'
 import { ModulePage } from '../components'
 import { getSources } from '../modules/ingest/ingest-api'
 import type { LiveDocStatus, LiveSource } from '../modules/ingest/ingest-logic'
-import { VectorCanvas } from '../modules/vectors/VectorCanvas'
-import { groupPoints } from '../modules/vectors/vectors-logic'
-import { DEMOS, formatChunks, highlightIds, hitRowsOf, parseDemo, pointIdsOf, rowOfSource, sourceOfPoint, sourceRows, toggleId, unlistedCount } from './sources-map-logic'
+import { VectorCanvas } from '../modules/ingest/map/VectorCanvas'
+import { groupPoints } from '../modules/ingest/map/vectors-logic'
+import { formatChunks, highlightIds, hitRowsOf, rowOfSource, sourceOfPoint, sourceRows, toggleId, unlistedCount } from './sources-map-logic'
 import type { HitRow, SourceRow } from './sources-map-logic'
 import { mockMap, mockSearch, mockSources } from './sources-map-mock'
 import './sources-map.css'
@@ -41,16 +40,9 @@ function useSourcesMapData(): { load: Load; showSample: () => void } {
 }
 
 export default function SourcesMapPage() {
-  const [params, setParams] = useSearchParams()
-  const demo = parseDemo(params.get('demo'))
   const { load, showSample } = useSourcesMapData()
   return (
-    <ModulePage title="Sources map" subtitle="Which source each point on the vector map comes from. Pick a demo, then select sources or ask a question."
-      actions={
-        <div className="dc-seg" role="group" aria-label="Demo">
-          {DEMOS.map((d) => <button key={d.id} type="button" className="dc-seg__btn" title={d.hint} aria-pressed={demo === d.id} onClick={() => setParams({ demo: d.id }, { replace: true })}>{d.label}</button>)}
-        </div>
-      }>
+    <ModulePage title="Sources map" subtitle="Which source each point on the vector map comes from. Select sources or ask a question.">
       {load.state === 'loading' && <p className="dc-empty" role="status">Loading...</p>}
       {load.state === 'error' && <p className="dc-card dc-error" role="alert">Could not load the sources or the map: {load.error}</p>}
       {load.state === 'empty' && (
@@ -58,12 +50,12 @@ export default function SourcesMapPage() {
           The knowledge base has no chunks yet, so there is nothing to map. Add data in Data sources, or look at sample data.
         </Callout>
       )}
-      {load.state === 'ready' && <Demo demo={demo} data={load} />}
+      {load.state === 'ready' && <SourcesMap data={load} />}
     </ModulePage>
   )
 }
 
-function Demo({ demo, data }: { demo: 'a' | 'b' | 'c'; data: Data }) {
+function SourcesMap({ data }: { data: Data }) {
   const { sources, map, origin } = data
   const points = map.points
   const rows = useMemo(() => sourceRows(sources, points), [sources, points])
@@ -77,7 +69,7 @@ function Demo({ demo, data }: { demo: 'a' | 'b' | 'c'; data: Data }) {
   const pickSourceName = (name: string) => { const r = rowOfSource(rows, name); if (r) toggle(r.id) }
 
   const items: SwatchItem[] = rows.map((r) => ({ id: r.id, label: r.name, tone: r.tone, tag: <StatusTag tone={STATUS_TONE[r.status]}>{r.status}</StatusTag>, meta: formatChunks(r.chunks) }))
-  const list = (inline: boolean) => <SwatchList label="Sources" items={items} selected={selected} onToggle={toggle} onHover={setHover} inline={inline} />
+  const list = <SwatchList label="Sources" items={items} selected={selected} onToggle={toggle} onHover={setHover} />
   const details = <Details rows={rows.filter((r) => selected.has(r.id))} />
   const note = origin === 'sample' && <Callout compact tone="info" role="note">Sample data: the backend is offline, so nothing here is real.</Callout>
   const unlistedNote = unlisted > 0 && <Callout compact role="note">{formatChunks(unlisted)} on the map {unlisted === 1 ? 'comes' : 'come'} from a source that is not in the list.</Callout>
@@ -87,28 +79,11 @@ function Demo({ demo, data }: { demo: 'a' | 'b' | 'c'; data: Data }) {
   return (
     <div className="sm-page">
       {note}
-      {rows.length === 0 ? <p className="dc-empty">No sources yet. Add data in Data sources first.</p> : demo === 'a' ? (
+      {rows.length === 0 ? <p className="dc-empty">No sources yet. Add data in Data sources first.</p> : (
         <TileGrid mode="spans">
-          <Tile title="Sources" style={tileAt(1, 4, 2)}>{list(false)}{details}{unlistedNote}</Tile>
+          <Tile title="Sources" style={tileAt(1, 4, 2)}>{list}{details}{unlistedNote}</Tile>
           <Tile title="Map" style={tileAt(5, 8)}>{map_}</Tile>
           <Tile title="Ask a question" style={tileAt(5, 8)}>{ask}</Tile>
-        </TileGrid>
-      ) : demo === 'b' ? (
-        <TileGrid mode="spans">
-          <Tile title="Map" style={tileAt(1, 12)}>{map_}</Tile>
-          <Tile title="Sources" style={tileAt(1, 6)}>{list(true)}{details}{unlistedNote}</Tile>
-          <Tile title="Ask a question" style={tileAt(7, 6)}>{ask}</Tile>
-        </TileGrid>
-      ) : (
-        <TileGrid mode="spans">
-          <Tile title="Ask a question">{ask}</Tile>
-          {rows.map((r, i) => (
-            <Tile key={r.id} title={r.name} actions={<StatusTag tone={STATUS_TONE[r.status]}>{r.status}</StatusTag>} style={tileAt(1 + (i % 3) * 4, 4)} className="sm-card">
-              <MiniScatter label={`Where ${r.name} sits on the map`} points={points} highlight={pointIdsOf(points, new Set([r.name]))} tone={r.tone} />
-              <p className="sm-card__meta">{formatChunks(r.chunks)}{hits.length > 0 && <> · {formatChunks(hits.filter((h) => h.source === r.name).length)} in the answer</>}</p>
-              <Details rows={[r]} />
-            </Tile>
-          ))}
         </TileGrid>
       )}
     </div>
@@ -116,7 +91,7 @@ function Demo({ demo, data }: { demo: 'a' | 'b' | 'c'; data: Data }) {
 }
 
 function MapView({ map, highlight, onPick }: { map: VectorMap; highlight: ReadonlySet<string> | null; onPick: (pointId: string) => void }) {
-  // duplicates are a different question (Vector map page), and `now: 0` keeps stale points in their source colour
+  // duplicates are a different question (see the map on the Data sources Overview), and `now: 0` keeps stale points in their source colour
   const plain = useMemo(() => ({ ...map, duplicates: [] }), [map])
   const grouping = useMemo(() => groupPoints(map.points, 'source'), [map])
   return <VectorCanvas map={plain} toneOf={grouping.toneOf} labelOf={grouping.labelOf} colourLabel="source" selected={null} onSelect={onPick} query={null} focusSeq={0} now={0} highlight={highlight} />

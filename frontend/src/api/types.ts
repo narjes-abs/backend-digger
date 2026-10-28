@@ -83,7 +83,12 @@ export interface ResultData {
 export interface StatusData {
   stage: 'retrieving' | 'thinking' | 'calling_tool' | 'writing'
   label: string
+  /** stable step id; the chat page words it for users (see chat-page/progress-logic.ts) */
+  step?: StatusStep
 }
+
+export type StatusStep =
+  | 'understand' | 'rephrase' | 'search' | 'lookup' | 'owner' | 'gaps' | 'compare' | 'check' | 'recheck' | 'write'
 
 export interface SourceData {
   id: string

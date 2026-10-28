@@ -7,9 +7,12 @@ import { DEV_API_URL, getRetrievalConfig } from '../../../../api/dev-real'
 import { useDevClient } from '../../context'
 import { RawLogLink } from '../../components'
 import { formatMs } from './lab-logic'
+import { FIRST_LINE } from '../../../chat-page/progress-logic'
 import { bestSummary, checkSummary, compareTraces, foldEvents, formatCost, pricingFromConfig, traceFromMock } from './playground-logic'
-import type { PlaygroundTrace, Pricing, TimedEvent } from './playground-logic'
-import { CheckChip, Fold, StageStrip } from '../../../../design-system'
+import type { PlaygroundTrace, Pricing, TimedEvent, TraceResultItem, TraceSourceItem } from './playground-logic'
+import { CheckChip, Fold, ScrollList, StageStrip, Tile, TileGrid, tileAt } from '../../../../design-system'
+import type { ListColumn } from '../../../../design-system'
+import { AnswerBubble, ProgressLines } from '../../../chat-page/AnswerBubble'
 
 interface Side { profileId: string; state: 'running' | 'done' | 'failed'; trace?: PlaygroundTrace; failure?: string; offline?: boolean }
 interface ChatItem { id: number; question: string; a: Side; b?: Side }
@@ -36,7 +39,7 @@ function pricingOf(profileId: string): Promise<Pricing | null> {
 }
 const isNetwork = (e: unknown) => e instanceof TypeError
 
-export function Playground({ profiles, profileId, onProfile }: { profiles: Profile[]; profileId: string; onProfile: (id: string) => void }) {
+export function Playground({ profiles, profileId, onProfile, active }: { profiles: Profile[]; profileId: string; onProfile: (id: string) => void; active: boolean }) {
   const devClient = useDevClient()
   const [items, setItems] = useState<ChatItem[]>([])
   const [text, setText] = useState('')
@@ -67,7 +70,7 @@ export function Playground({ profiles, profileId, onProfile }: { profiles: Profi
       if (events.length === 0 && isNetwork(e)) {
         try {
           const m = await devClient.askPlayground(profiles.find((p) => p.id === pid) ?? profiles[0], question)
-          patch(id, key, { profileId: pid, state: 'done', offline: true, trace: traceFromMock(m.answer, m.trace, pricing) })
+          patch(id, key, { profileId: pid, state: 'done', offline: true, trace: traceFromMock(m.answer, m.trace, pricing, m.structured) })
           return
         } catch { /* fall through to the friendly error */ }
       }
@@ -108,10 +111,10 @@ export function Playground({ profiles, profileId, onProfile }: { profiles: Profi
     no_good_match: s.trace?.noGoodMatch || undefined,
     error: s.trace?.error ?? undefined,
   })
-  usePageContext({
-    tab: 'playground',
-    title: 'Playground',
-    context: { profile: nameOf(profileId), compare_with: compare ? nameOf(otherId) : undefined, questions_asked: items.length, last_question: lastItem?.question, last_a: sideSummary(lastItem?.a), last_b: sideSummary(lastItem?.b) },
+  usePageContext(!active ? null : {
+    tab: '',
+    title: 'Playground (profile)',
+    context: { mode: 'profile', profile: nameOf(profileId), compare_with: compare ? nameOf(otherId) : undefined, questions_asked: items.length, last_question: lastItem?.question, last_a: sideSummary(lastItem?.a), last_b: sideSummary(lastItem?.b) },
   })
 
   function submit(e: FormEvent) { e.preventDefault(); void ask(text) }
@@ -147,12 +150,12 @@ export function Playground({ profiles, profileId, onProfile }: { profiles: Profi
               {i.b ? (
                 <>
                   <div className="testlab-side">
-                    <AnswerCard side={i.a} name={nameOf(i.a.profileId)} open={last} />
-                    <AnswerCard side={i.b} name={nameOf(i.b.profileId)} open={last} />
+                    <AnswerCard side={i.a} name={nameOf(i.a.profileId)} open={last} showName />
+                    <AnswerCard side={i.b} name={nameOf(i.b.profileId)} open={last} showName />
                   </div>
                   {i.a.trace && i.b.trace && i.a.state === 'done' && i.b.state === 'done' && <CompareRow a={i.a} b={i.b} nameA={nameOf(i.a.profileId)} nameB={nameOf(i.b.profileId)} />}
                 </>
-              ) : <AnswerCard side={i.a} name={nameOf(i.a.profileId)} open={last} />}
+              ) : <AnswerCard side={i.a} name={nameOf(i.a.profileId)} open={last} showName={false} />}
             </div>
           )
         })}
@@ -169,82 +172,86 @@ export function Playground({ profiles, profileId, onProfile }: { profiles: Profi
   )
 }
 
-function AnswerCard({ side, name, open }: { side: Side; name: string; open: boolean }) {
+function AnswerCard({ side, name, open, showName }: { side: Side; name: string; open: boolean; showName: boolean }) {
   const t = side.trace
+  const waiting = side.state === 'running' && !t?.answer && !t?.structured
   return (
     <div className="testlab-answer">
-      <p className="testlab-meta">Profile "{name}"{side.offline ? ' - offline sample (backend not reachable)' : ''}</p>
-      {side.state === 'running' && !t?.answer && <p className="testlab-meta" role="status">Thinking...</p>}
-      {t?.answer && <p className="testlab-bubble testlab-bubble--a">{t.answer}</p>}
+      {(showName || side.offline) && <p className="testlab-meta">{showName && <>Profile "{name}"</>}{side.offline ? `${showName ? ' - ' : ''}offline sample (backend not reachable)` : ''}</p>}
+      {waiting && <p className="bubble bubble--assistant"><ProgressLines lines={t?.progress ?? [FIRST_LINE]} /></p>}
+      {t?.structured ? <AnswerBubble answer={t.structured} /> : t?.answer && <p className="testlab-bubble testlab-bubble--a">{t.answer}</p>}
       {(side.failure || t?.error) && <p className="dc-error" role="alert">{side.failure ?? t?.error}</p>}
-      {t && <Summary t={t} running={side.state === 'running'} />}
-      {t && <Trace t={t} open={open && side.state === 'done' && !!t.noGoodMatch} />}
+      {t && <Trace t={t} running={side.state === 'running'} open={open && side.state === 'done' && !!t.noGoodMatch} />}
     </div>
   )
 }
 
-function Summary({ t, running }: { t: PlaygroundTrace; running: boolean }) {
-  return (
-    <p className="testlab-stats" aria-label="Answer summary">
-      <span><b>Time</b> {formatMs(t.totalMs)}{running ? '...' : ''}</span>
-      <span><b>Tools</b> {t.tools.length}</span>
-      <span><b>Sources</b> {t.sources.length}</span>
-      <span><b>Tokens</b> {(t.inputTokens + t.outputTokens).toLocaleString('en-US')}</span>
-      <span><b>Cost</b> {t.cost === null ? 'n/a' : formatCost(t.cost)}{t.model ? ` (${t.model})` : ''}</span>
-      {t.noGoodMatch && <span className="dc-tag dc-tag--warn">No good match</span>}
-    </p>
-  )
-}
+const SOURCE_COLUMNS: ListColumn<TraceSourceItem>[] = [
+  { key: 'score', header: 'Score', width: 56, cell: (s) => s.score.toFixed(2) },
+  { key: 'source', header: 'Source', cell: (s) => s.source },
+  { key: 'location', header: 'Location', cell: (s) => <span className="dc-mono">{s.location}</span> },
+]
+const RESULT_COLUMNS: ListColumn<TraceResultItem & { n: number }>[] = [
+  { key: 'api', header: 'API', cell: (r) => <strong>{r.api_key}</strong> },
+  { key: 'group', header: 'Group', cell: (r) => <span className="dc-faint">{r.group}</span> },
+]
 
-function Trace({ t, open }: { t: PlaygroundTrace; open: boolean }) {
+/** The debug trace as a dense grid: timeline with the answer check in its head, tool calls in one line each, sources and results side by side. Every field stays reachable. */
+function Trace({ t, open, running }: { t: PlaygroundTrace; open: boolean; running: boolean }) {
   const stages = t.stages.map((s, i) => ({ id: `${s.stage}-${i}`, label: s.label, status: 'done' as const, detail: formatMs(s.ms) }))
+  const results = t.results.map((r, n) => ({ ...r, n }))
   return (
-    <Fold boxed data-assist-id="playground-trace" open={open} title={<>Debug trace: {formatMs(t.totalMs)}, {t.inputTokens.toLocaleString('en-US')} in / {t.outputTokens.toLocaleString('en-US')} out tokens, {t.cost === null ? 'cost n/a' : formatCost(t.cost)}</>}>
+    <Fold boxed data-assist-id="playground-trace" open={open} title={<>Debug trace: {formatMs(t.totalMs)}{running ? '...' : ''}, {t.tools.length} {t.tools.length === 1 ? 'tool' : 'tools'}, {t.sources.length} {t.sources.length === 1 ? 'source' : 'sources'}, {t.inputTokens.toLocaleString('en-US')} in / {t.outputTokens.toLocaleString('en-US')} out tokens, {t.cost === null ? 'cost n/a' : formatCost(t.cost)}{t.model ? ` (${t.model})` : ''}{t.noGoodMatch && <> <span className="dc-tag dc-tag--warn">No good match</span></>}</>}>
       <div className="testlab-trace__body">
-        {t.check && (
-          <div>
-            <h4>Answer check</h4>
-            <p className="testlab-meta" style={{ margin: 0 }}><CheckChip status={t.check.status} /> {checkSummary(t.check)}</p>
-          </div>
-        )}
-        {stages.length > 0 && <StageStrip stages={stages} title="Timeline" desc="Time spent in each stage of this answer" />}
-        <div>
-          <h4>Tool calls ({t.tools.length})</h4>
-          {t.tools.length === 0 && <p className="dc-muted" style={{ margin: 0 }}>No tool was called.</p>}
-          {t.tools.map((x) => (
-            <div key={x.call_id} className="testlab-tool">
-              <div className="dc-row">
-                <strong>{x.name}</strong>
-                <span className={`dc-tag ${x.ok === null ? '' : x.ok ? 'dc-tag--ok' : 'dc-tag--bad'}`}>{x.ok === null ? 'running' : x.ok ? 'ok' : 'failed'}</span>
-                {x.ms !== null && <span className="dc-faint">{formatMs(x.ms)}</span>}
-                {x.resultSize !== null && <span className="dc-faint">{x.resultSize.toLocaleString('en-US')} chars</span>}
+        <TileGrid mode="spans">
+          {(stages.length > 0 || t.check) && (
+            <Tile
+              className="testlab-tile"
+              title="Timeline"
+              style={tileAt(1, 12)}
+              actions={t.check && <p className="testlab-meta testlab-check" aria-label="Answer check"><CheckChip status={t.check.status} /> {checkSummary(t.check)}</p>}
+            >
+              {stages.length > 0 && <StageStrip stages={stages} title="Timeline" desc="Time spent in each stage of this answer" />}
+            </Tile>
+          )}
+          <Tile
+            className="testlab-tile"
+            title={`Tool calls (${t.tools.length})`}
+            style={tileAt(1, 12)}
+            actions={t.tools.length > 0 && <span className="testlab-meta"><RawLogLink log={{ area: 'agent' }}>Open agent log</RawLogLink></span>}
+          >
+            {t.tools.length === 0 && <p className="dc-muted testlab-none">No tool was called.</p>}
+            {t.tools.map((x) => (
+              <div key={x.call_id} className="testlab-tool">
+                <div className="dc-row">
+                  <strong>{x.name}</strong>
+                  <span className={`dc-tag ${x.ok === null ? '' : x.ok ? 'dc-tag--ok' : 'dc-tag--bad'}`}>{x.ok === null ? 'running' : x.ok ? 'ok' : 'failed'}</span>
+                  {x.ms !== null && <span className="dc-faint">{formatMs(x.ms)}</span>}
+                  {x.resultSize !== null && <span className="dc-faint">{x.resultSize.toLocaleString('en-US')} chars</span>}
+                </div>
+                <Fold title="Arguments and result">
+                  <pre className="dc-code testlab-code">{JSON.stringify(x.args, null, 2)}</pre>
+                  {x.result && <pre className="dc-code testlab-code">{JSON.stringify(x.result, null, 2)}</pre>}
+                </Fold>
               </div>
-              <Fold title="Arguments and result">
-                <pre className="dc-code testlab-code">{JSON.stringify(x.args, null, 2)}</pre>
-                {x.result && <pre className="dc-code testlab-code">{JSON.stringify(x.result, null, 2)}</pre>}
-              </Fold>
-            </div>
-          ))}
-          {t.tools.length > 0 && <p className="testlab-meta"><RawLogLink log={{ area: 'agent' }}>Open agent log</RawLogLink></p>}
-        </div>
-        <div>
-          <h4>Retrieved sources ({t.sources.length})</h4>
-          {t.sources.length === 0 ? <p className="dc-muted" style={{ margin: 0 }}>No source was retrieved.</p> : (
-            <div className="dc-table-wrap">
-              <table className="dc-table">
-                <thead><tr><th scope="col">Score</th><th scope="col">Source</th><th scope="col">Location</th></tr></thead>
-                <tbody>{t.sources.map((s) => <tr key={s.id}><td>{s.score.toFixed(2)}</td><td>{s.source}</td><td className="dc-mono">{s.location}</td></tr>)}</tbody>
-              </table>
-            </div>
+            ))}
+          </Tile>
+          {t.sources.length > 0 && (
+            <Tile
+              className="testlab-tile"
+              title={`Retrieved sources (${t.sources.length})`}
+              style={tileAt(1, t.results.length > 0 ? 7 : 12)}
+              actions={<span className="testlab-meta"><RawLogLink log={{ area: 'retrieval' }}>Open retrieval log</RawLogLink></span>}
+            >
+              <ScrollList label="Retrieved sources" rows={t.sources} columns={SOURCE_COLUMNS} rowKey={(s) => s.id} page={5} height={168} />
+            </Tile>
           )}
-          <p className="testlab-meta"><RawLogLink log={{ area: 'retrieval' }}>Open retrieval log</RawLogLink></p>
-        </div>
-        <div>
-          <h4>Results ({t.results.length})</h4>
-          {t.results.length === 0 ? <p className="dc-muted" style={{ margin: 0 }}>No API result.</p> : (
-            <ul className="testlab-list">{t.results.map((r, i) => <li key={`${r.api_key}-${i}`}><strong>{r.api_key}</strong> <span className="dc-faint">{r.group}</span></li>)}</ul>
+          {t.results.length > 0 && (
+            <Tile className="testlab-tile" title={`Results (${t.results.length})`} style={tileAt(t.sources.length > 0 ? 8 : 1, t.sources.length > 0 ? 5 : 12)}>
+              <ScrollList label="Results" rows={results} columns={RESULT_COLUMNS} rowKey={(r) => r.n} page={5} height={168} />
+            </Tile>
           )}
-        </div>
+        </TileGrid>
       </div>
     </Fold>
   )

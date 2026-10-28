@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import type { Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // The owner's diagram folder, found relative to this config file (no absolute paths in code or URLs).
 const DIAGRAM_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '../docs/diagrams/views')
@@ -70,4 +71,6 @@ export default defineConfig({
   plugins: [react(), diagramFiles()],
   // the mock scenarios live in ../mocks/conversations
   server: { fs: { allow: ['..'] } },
+  // dates show in the viewer's local zone; tests fix the zone so they pass on any machine
+  test: { env: { TZ: 'UTC' } },
 })

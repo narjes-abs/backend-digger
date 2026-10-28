@@ -29,6 +29,7 @@ from core.ingest.loaders._common import make_doc_id
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 MAX_FILES = 100
+SLOW_STEP_DELAY_S = 1.2
 _CHUNK = 1024 * 1024
 _NAME_BAD = re.compile(r"[\x00-\x1f\x7f]")
 _live_lock = threading.Lock()
@@ -38,6 +39,7 @@ class ReindexRequest(BaseModel):
     doc_ids: list[str] | None = Field(default=None, max_length=5000)
     files: list[str] | None = Field(default=None, max_length=5000)  # document names, as shown in the tables
     force: bool = False
+    slow: bool = False  # slow motion: wait between steps so the run can be watched
 
 
 def _live(request: Request) -> LiveRuns:
@@ -70,7 +72,7 @@ def _inside(root: Path, target: Path) -> bool:
 
 
 @router.post("/upload", status_code=202)
-async def upload(request: Request, files: Annotated[list[UploadFile], File()]):
+async def upload(request: Request, files: Annotated[list[UploadFile], File()], slow: bool = Query(False)):
     settings = get_settings()
     if not files:
         raise HTTPException(422, "No files were sent.")
@@ -103,7 +105,8 @@ async def upload(request: Request, files: Annotated[list[UploadFile], File()]):
                     if size > limit:
                         raise HTTPException(413, f"{name} is too large (the limit is {settings.max_upload_mb} MB).")
                     out.write(chunk)
-        _submit(request, [Job(run_id, DEFAULT_SOURCE, [folder / n for n in names], folder, names, cleanup=folder)])
+        _submit(request, [Job(run_id, DEFAULT_SOURCE, [folder / n for n in names], folder, names, cleanup=folder,
+                          step_delay_s=SLOW_STEP_DELAY_S if slow else 0.0)])
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -202,7 +205,8 @@ def reindex(body: ReindexRequest, request: Request):
                 shutil.copy2(original, target)
                 paths.append(target)
                 sources_.append(d["source"])
-            jobs.append(Job(run_id, name, paths, folder, sources_, force=body.force, cleanup=folder))
+            jobs.append(Job(run_id, name, paths, folder, sources_, force=body.force, cleanup=folder,
+                            step_delay_s=SLOW_STEP_DELAY_S if body.slow else 0.0))
         jobs = [j for j in jobs if j.paths]
         if not jobs:
             raise HTTPException(422, "No original file is kept for the selected documents, so they cannot be re-indexed.")

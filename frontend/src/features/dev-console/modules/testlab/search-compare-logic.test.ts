@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RetrievalHit, SearchReport } from '../../../../api/dev-real'
-import { alsoFoundBy, bestMode, buildRequest, contributionText, initialModes, noGoodMatch, parseHistory, parseModes, pushHistory } from './search-compare-logic'
+import { buildRequest, contributionText, initialMode, initialModes, noGoodMatch, parseHistory, parseModes, pushHistory, shownMode } from './search-compare-logic'
 
 const hit = (id: string, score: number, extra: Partial<RetrievalHit> = {}): RetrievalHit =>
   ({ id, source: `${id}.json`, location: '', snippet: '', metadata: {}, raw_score: score, score, rank: 1, contributions: {}, ...extra })
@@ -9,36 +9,14 @@ const report = (hits: SearchReport['hits'], ms: Record<string, number>, extra: P
   summary: { hits_per_mode: {}, overlap_count: 0, fastest_mode: null, top_source_per_mode: {}, ...extra },
 })
 
-describe('bestMode', () => {
-  it('picks the highest top score', () => {
-    const b = bestMode(report({ semantic: [hit('a', 0.6)], keyword: [hit('b', 0.9)] }, { semantic: 10, keyword: 50 }))
-    expect(b?.mode).toBe('keyword')
-    expect(b?.tie).toBe(false)
-  })
-  it('breaks ties by speed', () => {
-    const b = bestMode(report({ semantic: [hit('a', 1)], keyword: [hit('b', 1)], hybrid: [hit('a', 1)] }, { semantic: 300, keyword: 4, hybrid: 310 }))
-    expect(b?.mode).toBe('keyword')
-    expect(b?.tie).toBe(true)
-  })
-  it('ignores weak hits and uses the next strong hit', () => {
-    const b = bestMode(report({ semantic: [hit('a', 0.99, { weak: true }), hit('c', 0.4)], keyword: [hit('b', 0.5)] }, { semantic: 1, keyword: 2 }))
-    expect(b?.mode).toBe('keyword')
-  })
-  it('is null when every hit is weak or empty', () => {
-    expect(bestMode(report({ semantic: [hit('a', 0.9, { weak: true })], keyword: [] }, { semantic: 1, keyword: 1 }))).toBeNull()
-  })
-})
-
 describe('helpers', () => {
   it('noGoodMatch reads the optional flag', () => {
     expect(noGoodMatch(report({}, {}))).toBe(false)
     expect(noGoodMatch(report({}, {}, { no_good_match: true }))).toBe(true)
   })
-  it('alsoFoundBy lists other plain modes only', () => {
-    const r = report({ semantic: [hit('a', 1)], keyword: [hit('a', 1)], hybrid: [hit('a', 1)] }, {})
-    expect(alsoFoundBy(r, 'semantic', 'a')).toEqual(['keyword'])
-    expect(alsoFoundBy(r, 'hybrid', 'a')).toEqual([])
-    expect(alsoFoundBy(r, 'semantic', 'zzz')).toEqual([])
+  it('shownMode is the mode the report ran in', () => {
+    expect(shownMode(report({ keyword: [hit('a', 1)] }, {}))).toBe('keyword')
+    expect(shownMode(report({}, {}))).toBeNull()
   })
   it('contributionText', () => {
     expect(contributionText(hit('a', 1, { contributions: { semantic: 2, keyword: 1 } }))).toBe('from semantic #2, keyword #1')
@@ -76,5 +54,14 @@ describe('helpers', () => {
     expect(parseHistory(null)).toEqual([])
     expect(parseHistory('{oops')).toEqual([])
     expect(parseHistory('[1,"x",""]')).toEqual(['x'])
+  })
+})
+
+describe('initialMode', () => {
+  const cfg = { modes: ['semantic', 'keyword', 'hybrid'] } as never
+  it('picks exactly one mode: the saved one, else hybrid, else the first allowed', () => {
+    expect(initialMode(undefined)).toBe('hybrid')
+    expect(initialMode(cfg, ['keyword'])).toBe('keyword')
+    expect(initialMode({ modes: ['semantic', 'keyword'] } as never)).toBe('semantic')
   })
 })

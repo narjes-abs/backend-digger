@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as RPointerEvent } from 'react'
-import type { VectorMap, VectorPoint, VectorQueryResult } from '../../../../api/dev-real'
+import type { VectorMap, VectorPoint, VectorQueryResult } from '../../../../../api/dev-real'
 import { IDENTITY, centerOn, duplicateIds, isStale, panBy, pointLabel, toScreen, zoomAt } from './vectors-logic'
 import type { PointTone, View } from './vectors-logic'
-import { ChartTip, toneVar, useElementWidth } from '../../../../design-system'
-import type { TipState } from '../../../../design-system'
+import { ChartTip, toneVar, useElementWidth } from '../../../../../design-system'
+import type { TipState } from '../../../../../design-system'
+import './vectors.css'
 
 const PAD = 28
 const DOT = 5

@@ -1,9 +1,11 @@
 /* ActionLink: coloured text, no border or background. RowActions: the cell that holds them. */
 .ds-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
-.ds-action { padding: 4px 6px; border: 0; background: none; font: inherit; font-size: 13px; cursor: pointer; color: var(--accent-strong); }
+.ds-action { padding: 4px 6px; border: 0; background: none; font: inherit; font-size: 13px; cursor: pointer; color: var(--accent-strong); white-space: nowrap; }
 .ds-action--bad { color: var(--bad-text); }
 .ds-action--ok { color: var(--ok-text); }
 .ds-action--warn { color: var(--warn-text); }
 .ds-action:hover:not(:disabled) { text-decoration: underline; }
 .ds-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 .ds-action:disabled { opacity: 0.5; cursor: not-allowed; }
+a.ds-action { text-decoration: none; font-weight: 400; }
+a.ds-action:hover { text-decoration: underline; }

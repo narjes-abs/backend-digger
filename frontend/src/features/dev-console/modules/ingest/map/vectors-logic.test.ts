@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { VectorMap, VectorPoint } from '../../../../api/dev-real'
+import type { VectorMap, VectorPoint } from '../../../../../api/dev-real'
 import {
   MAX_ZOOM, baseXY, centerOn, clampZoom, duplicateIds, explainedNote, focusId, groupPoints, isStale, panBy, summarize, toScreen, zoomAt,
 } from './vectors-logic'

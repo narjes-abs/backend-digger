@@ -386,3 +386,21 @@ def test_optional_metric_is_null_for_a_question_without_a_reference(stores, sett
     by = {r["question_id"]: r["metrics"]["semantic_similarity"] for r in run["rows"]}
     assert by == {"q1": 0.8, "q3": None} and calls == [("semantic_similarity", items[0].question)]
     assert run["summary"]["ragas"]["semantic_similarity"] == 0.8  # mean over the questions that had a reference
+
+
+def test_lines_written_while_a_run_answers_carry_the_run(stores, settings, tmp_data_dir, monkeypatch):
+    from core.logs import reset_loggers
+    from core.logs.reader import read_entries
+    from core.logs.run_context import run_context
+
+    monkeypatch.setenv("LOGS_DIR", str(tmp_data_dir / "logs"))
+    reset_loggers()
+    store = EvalRunStore(tmp_data_dir / "eval.sqlite", tmp_data_dir / "runs")
+    try:
+        with run_context("run-e", "New Run", "console"):
+            run_eval({"modes": ["hybrid"], "k": 3}, "base", stores=stores, testset=ITEMS, store=store, settings=settings,
+                     chat_llm=_chat(), scorer=fake_scorer, workers=2)
+        entries = read_entries("retrieval", logs_dir=tmp_data_dir / "logs")["entries"]
+    finally:
+        reset_loggers()
+    assert entries and all(e["fields"].get("run_id") == "run-e" for e in entries)

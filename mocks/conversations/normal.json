@@ -9,7 +9,8 @@
       "type": "status",
       "data": {
         "stage": "retrieving",
-        "label": "Searching API descriptions, repos and docs"
+        "label": "Understanding your question",
+        "step": "understand"
       }
     },
     {
@@ -18,14 +19,26 @@
       "seq": 2,
       "type": "status",
       "data": {
-        "stage": "thinking",
-        "label": "Comparing 9 candidate matches"
+        "stage": "retrieving",
+        "label": "Searching API descriptions, repos and docs",
+        "step": "search"
       }
     },
     {
       "v": 1,
       "session_id": "demo-session",
       "seq": 3,
+      "type": "status",
+      "data": {
+        "stage": "thinking",
+        "label": "Comparing 9 candidate matches",
+        "step": "compare"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 4,
       "type": "result",
       "data": {
         "id": "r1",
@@ -138,7 +151,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 4,
+      "seq": 5,
       "type": "result",
       "data": {
         "id": "r2",
@@ -217,7 +230,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 5,
+      "seq": 6,
       "type": "result",
       "data": {
         "id": "r3",
@@ -288,7 +301,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 6,
+      "seq": 7,
       "type": "result",
       "data": {
         "id": "r4",
@@ -355,17 +368,18 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 7,
+      "seq": 8,
       "type": "status",
       "data": {
         "stage": "writing",
-        "label": "Writing the answer"
+        "label": "Writing the answer",
+        "step": "write"
       }
     },
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 8,
+      "seq": 9,
       "type": "answer",
       "data": {
         "kind": "search",
@@ -422,7 +436,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 9,
+      "seq": 10,
       "type": "token",
       "data": {
         "text": "Checkout with a "
@@ -431,7 +445,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 10,
+      "seq": 11,
       "type": "token",
       "data": {
         "text": "saved card uses "
@@ -440,7 +454,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 11,
+      "seq": 12,
       "type": "token",
       "data": {
         "text": "four APIs. It "
@@ -449,7 +463,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 12,
+      "seq": 13,
       "type": "token",
       "data": {
         "text": "lists the stored "
@@ -458,7 +472,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 13,
+      "seq": 14,
       "type": "token",
       "data": {
         "text": "cards with GET "
@@ -467,7 +481,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 14,
+      "seq": 15,
       "type": "token",
       "data": {
         "text": "/customers/{id}/payment-methods, creates a "
@@ -476,7 +490,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 15,
+      "seq": 16,
       "type": "token",
       "data": {
         "text": "session with POST "
@@ -485,7 +499,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 16,
+      "seq": 17,
       "type": "token",
       "data": {
         "text": "/checkout/sessions, and charges "
@@ -494,7 +508,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 17,
+      "seq": 18,
       "type": "token",
       "data": {
         "text": "the chosen card "
@@ -503,7 +517,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 18,
+      "seq": 19,
       "type": "token",
       "data": {
         "text": "through POST /payments/charge. "
@@ -512,7 +526,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 19,
+      "seq": 20,
       "type": "token",
       "data": {
         "text": "The order status "
@@ -521,7 +535,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 20,
+      "seq": 21,
       "type": "token",
       "data": {
         "text": "is then read "
@@ -530,7 +544,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 21,
+      "seq": 22,
       "type": "token",
       "data": {
         "text": "with GET /orders/{id} "
@@ -539,7 +553,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 22,
+      "seq": 23,
       "type": "token",
       "data": {
         "text": "to show the "
@@ -548,7 +562,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 23,
+      "seq": 24,
       "type": "token",
       "data": {
         "text": "confirmation page."
@@ -557,7 +571,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 24,
+      "seq": 25,
       "type": "done",
       "data": {
         "message_id": "m1",
@@ -595,7 +609,8 @@
       "type": "status",
       "data": {
         "stage": "writing",
-        "label": "Writing the answer"
+        "label": "Writing the answer",
+        "step": "write"
       }
     },
     {

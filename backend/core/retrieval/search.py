@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from core.config import Settings
 from core.logs import get_logger
+from core.logs.run_context import submit_in_context
 from core.profiles import resolve_settings
 from core.retrieval.fusion import reciprocal_rank_fusion
 from core.retrieval.keyword import keyword_search
@@ -156,7 +157,7 @@ def search(
 
     t_start = time.perf_counter()
     with ThreadPoolExecutor(max_workers=len(need) or 1) as pool:
-        futures = {m: pool.submit(timed, m) for m in sorted(need)}
+        futures = {m: submit_in_context(pool, timed, m) for m in sorted(need)}
         results = {m: f.result() for m, f in futures.items()}
     wall_ms = (time.perf_counter() - t_start) * 1000
     raw: dict[str, list[RawHit]] = {}

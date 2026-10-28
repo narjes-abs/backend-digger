@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchReport, VectorPoint } from '../../../api/dev-real'
-import { hitRowsOf, highlightIds, parseDemo, pointIdsOf, rowOfSource, sourceOfPoint, sourceRows, toggleId, unlistedCount } from './sources-map-logic'
+import { hitRowsOf, highlightIds, pointIdsOf, rowOfSource, sourceOfPoint, sourceRows, toggleId, unlistedCount } from './sources-map-logic'
 import { mockMap, mockSearch, mockSources } from './sources-map-mock'
 
 const pt = (id: string, source: string | null): VectorPoint => ({ id, x: 0, y: 0, source, type: null, team: null, status: null, api_key: null, indexed_at: null, snippet: '' })
@@ -49,11 +49,6 @@ describe('sources map logic', () => {
     expect(hitRowsOf(report, 'hybrid')).toEqual([{ id: '3', rank: 1, score: 0.8, source: 'b.md' }, { id: '9', rank: 2, score: 0.5, source: '9' }])
     expect(hitRowsOf(report, 'keyword')).toEqual([])
     expect(rowOfSource(rows, 'b.md')?.id).toBe(rows[1].id)
-  })
-  it('parses the demo id from the URL and defaults to A', () => {
-    expect(parseDemo('c')).toBe('c')
-    expect(parseDemo('zzz')).toBe('a')
-    expect(parseDemo(null)).toBe('a')
   })
   it('mock data: every point belongs to a listed source; the fake search needs no model and ranks by source name', () => {
     const map = mockMap()

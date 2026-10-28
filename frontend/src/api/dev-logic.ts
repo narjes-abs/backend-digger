@@ -33,12 +33,12 @@ export function formatAgo(iso: string, now: Date = mockNow()): string {
   return `${Math.round(s / 86400)} d ago`
 }
 
-/** "20 Oct 09:00" in UTC, so the same everywhere. */
+/** "20 Oct 09:00" in the viewer's own time zone (stored times are UTC; only the display converts). */
 export function formatDateTime(iso: string): string {
   const d = new Date(iso)
-  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getUTCDate()} ${mon} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`
+  return `${d.getDate()} ${mon} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 // ---------- test runs ----------
@@ -137,7 +137,7 @@ export function perHour(entries: LogEntry[], now: string): LogAreaInfo['per_hour
   const end = Math.floor(Date.parse(now) / HOUR) * HOUR + HOUR
   const buckets = Array.from({ length: 24 }, (_, i) => {
     const start = end - (24 - i) * HOUR
-    return { t: new Date(start).toISOString(), label: `${String(new Date(start).getUTCHours()).padStart(2, '0')}:00`, info: 0, warn: 0, error: 0 }
+    return { t: new Date(start).toISOString(), label: `${String(new Date(start).getHours()).padStart(2, '0')}:00`, info: 0, warn: 0, error: 0 }
   })
   for (const e of entries) {
     const idx = Math.floor((Date.parse(e.time) - (end - 24 * HOUR)) / HOUR)

@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from core.logs.redact import redact
+from core.logs.run_context import context_fields, phase_for
 
 _LEVELS = {"WARNING": "WARN", "CRITICAL": "ERROR"}
 _NEEDS_QUOTES = re.compile(r'[\s"\\=]|^$')
@@ -55,7 +56,13 @@ class AreaFormatter(logging.Formatter):
         stamp = moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
         level = _LEVELS.get(record.levelname, record.levelname)[:5]
         line = f"{stamp} {level:<5} [{self.area}] {_escape_ctrl(record.getMessage())}"
-        fields = getattr(record, "fields", None) or {}
+        fields = dict(getattr(record, "fields", None) or {})
+        for key, val in context_fields().items():  # the run this line belongs to; an explicit field wins
+            fields.setdefault(key, val)
+        if "run_id" in fields and "phase" not in fields:  # the pipeline step next to the run
+            phase = phase_for(self.area, record.getMessage(), fields)
+            if phase:
+                fields["phase"] = phase
         pairs = " ".join(f"{key}={format_value(val)}" for key, val in fields.items())
         if pairs:
             line = f"{line} {pairs}"

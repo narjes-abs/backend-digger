@@ -8,10 +8,8 @@ export interface ScrollListProps {
   moreCount?: number
   onMore?: () => void
   busy?: boolean
-  /** box height in px; the box scrolls inside it so the page never jumps */
+  /** box height in px, always fixed (1 row or many): the box scrolls inside it so the page never jumps */
   height?: number
-  /** treat height as a maximum, so a short list stays short */
-  fit?: boolean
   /** change this to scroll the box back to the top (new filter, new search) */
   resetKey?: unknown
   /** your own table or list markup (use this OR `rows`) */
@@ -42,8 +40,6 @@ export interface ScrollListTableProps<T> extends Omit<ScrollListProps, 'children
   tableWidth?: number
   /** table caption shown above the header */
   caption?: ReactNode
-  /** with `page`: a list that fits on one page is a plain table, no scroll box */
-  plainWhenShort?: boolean
 }
 
 function isTable<T>(p: ScrollListProps | ScrollListTableProps<T>): p is ScrollListTableProps<T> {
@@ -58,11 +54,11 @@ export function ScrollList<T>(props: ScrollListProps | ScrollListTableProps<T>) 
   return <Box {...props}>{props.children}</Box>
 }
 
-function Box({ label, moreCount = 0, onMore, busy, height = 420, fit, resetKey, children }: ScrollListProps) {
+function Box({ label, moreCount = 0, onMore, busy, height = 420, resetKey, children }: ScrollListProps) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.scrollTo({ top: 0 }) }, [resetKey])
   return (
-    <div className="dc-scrollbox" ref={ref} style={fit ? { maxHeight: height } : { height }} aria-busy={!!busy} tabIndex={0} role="region" aria-label={label}>
+    <div className="dc-scrollbox" ref={ref} style={{ height }} aria-busy={!!busy} tabIndex={0} role="region" aria-label={label}>
       {children}
       {moreCount > 0 && onMore && (
         <div className="dc-scrollbox__more"><button type="button" className="dc-btn dc-btn--sm" disabled={busy} onClick={onMore}>Show {moreCount} more</button></div>
@@ -71,7 +67,7 @@ function Box({ label, moreCount = 0, onMore, busy, height = 420, fit, resetKey, 
   )
 }
 
-function TableList<T>({ rows, columns, rowKey, actions, actionsHeader = 'Actions', page, tableWidth, caption, plainWhenShort, resetKey, ...box }: ScrollListTableProps<T>) {
+function TableList<T>({ rows, columns, rowKey, actions, actionsHeader = 'Actions', page, tableWidth, caption, resetKey, ...box }: ScrollListTableProps<T>) {
   const { shown, moreCount, more } = useShown(rows.length, page ?? Math.max(rows.length, 1), resetKey)
   const visible = page ? rows.slice(0, shown) : rows
   const table = (
@@ -95,7 +91,6 @@ function TableList<T>({ rows, columns, rowKey, actions, actionsHeader = 'Actions
         </tbody>
       </table>
   )
-  if (plainWhenShort && page && rows.length <= page) return <div className="dc-table-wrap">{table}</div>
   return <Box {...box} resetKey={resetKey} moreCount={page ? moreCount : 0} onMore={more}>{table}</Box>
 }
 

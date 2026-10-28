@@ -36,3 +36,14 @@ export function rowFor(rows: TestRow[], questionId: string): TestRow | undefined
 export function disagreements(a: TestRow[], b: TestRow[]): string[] {
   return a.filter((r) => { const o = rowFor(b, r.question_id); return o !== undefined && o.hit !== r.hit }).map((r) => r.question_id)
 }
+
+/** The two ways to use the page: a saved profile (full agent answer and trace) or a custom search (modes, hits, filters). */
+export type LabMode = 'profile' | 'custom'
+export const MODE_OPTIONS: Array<{ value: LabMode; label: string }> = [{ value: 'profile', label: 'Profile' }, { value: 'custom', label: 'Custom' }]
+
+/** The mode in the address: `?mode=custom`; the old `?tab=search` link means custom, anything else is profile. */
+export function modeFromParams(params: URLSearchParams): LabMode {
+  const mode = params.get('mode')
+  if (mode === 'custom' || mode === 'profile') return mode
+  return params.get('tab') === 'search' ? 'custom' : 'profile'
+}

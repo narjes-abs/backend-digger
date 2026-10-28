@@ -102,7 +102,8 @@ def test_overview_row(logs):
 def test_raw_lines_window_keeps_odd_lines(logs):
     r = raw_lines("agent", 4, 6, logs_dir=logs)
     assert r["total"] == 8 and [x["n"] for x in r["lines"]] == [4, 5, 6]
-    assert r["lines"][1] == {"n": 5, "text": "Traceback (most recent call last):", "level": None}
+    assert r["lines"][1] == {"n": 5, "text": "Traceback (most recent call last):", "level": None,
+                           "run_id": "", "run_name": "", "source": "", "phase": ""}
     assert raw_lines("agent", 50, 60, logs_dir=logs)["lines"] == []
 
 

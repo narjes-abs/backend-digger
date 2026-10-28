@@ -1,5 +1,5 @@
 """2D map of all chunk vectors: PCA in numpy, a cache keyed by (vector count, last indexed time), query placement
-on the same axes, and near-duplicate pairs (cosine >= DUP_THRESHOLD).
+on the same axes, near-duplicate pairs (cosine >= DUP_THRESHOLD) and nearest-neighbour links.
 
 Distances on the map are only a rough picture: two axes keep `explained` of the variance, the rest is dropped."""
 
@@ -13,6 +13,8 @@ import numpy as np
 from core.storage import ChromaVectorStore
 
 DUP_THRESHOLD = 0.97
+NEIGHBOUR_K = 4
+NEIGHBOUR_FLOOR = 0.55  # measured on the real stores: top-4 cosines have median ~0.6; 0.55 gives 4.5-5 links per node
 SNIPPET_CHARS = 160
 META_FIELDS = ("source", "type", "team", "status", "api_key", "indexed_at")
 _BLOCK = 1024
@@ -41,6 +43,31 @@ def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD) -> li
     return out
 
 
+def neighbour_pairs(vectors: np.ndarray, k: int = NEIGHBOUR_K, floor: float = NEIGHBOUR_FLOOR) -> list[tuple[int, int, float]]:
+    """Index pairs (i < j): each row's top-k most similar other rows by cosine, kept when cosine >= floor.
+    A pair found from either side counts once. Highest first. Works in row blocks (no n x n matrix)."""
+    n = len(vectors)
+    k = min(k, n - 1)
+    if n < 2 or k < 1:
+        return []
+    u = _unit(np.asarray(vectors, dtype=np.float64))
+    found: dict[tuple[int, int], float] = {}
+    for start in range(0, n, _BLOCK):
+        sims = u[start : start + _BLOCK] @ u.T
+        rows = np.arange(len(sims))
+        sims[rows, start + rows] = -np.inf  # a row is not its own neighbour
+        top = np.argpartition(-sims, k - 1, axis=1)[:, :k] if k < n else np.argsort(-sims, axis=1)[:, :k]
+        for r in range(len(sims)):
+            i = start + r
+            for c in top[r].tolist():
+                cos = float(sims[r, c])
+                if cos >= floor:
+                    found[(min(i, c), max(i, c))] = cos
+    out = [(i, j, c) for (i, j), c in found.items()]
+    out.sort(key=lambda t: (-t[2], t[0], t[1]))
+    return out
+
+
 def fit_pca(vectors: np.ndarray) -> dict[str, Any]:
     """PCA on unit vectors. Returns mean, 2 components (2 x d), scale (max |coordinate|, so the map fits -1..1),
     the 2D coordinates and the share of variance the two axes explain (0-1)."""
@@ -66,6 +93,7 @@ class Projection:
     ids: list[str]
     points: list[dict[str, Any]]
     duplicates: list[dict[str, Any]]
+    neighbours: list[dict[str, Any]]
     explained: float
     mean: np.ndarray
     comps: np.ndarray
@@ -77,7 +105,8 @@ class Projection:
         return float(x), float(y)
 
     def public(self) -> dict[str, Any]:
-        return {"points": self.points, "duplicates": self.duplicates, "explained": round(self.explained, 4)}
+        return {"points": self.points, "duplicates": self.duplicates, "neighbours": self.neighbours,
+                "explained": round(self.explained, 4)}
 
 
 def _snippet(text: str) -> str:
@@ -87,7 +116,7 @@ def _snippet(text: str) -> str:
 
 def build_projection(ids: list[str], vectors: np.ndarray, documents: list[str], metadatas: list[dict[str, Any]]) -> Projection:
     if len(ids) == 0:
-        return Projection([], [], [], 0.0, np.zeros(0), np.zeros((2, 0)), 1.0)
+        return Projection([], [], [], [], 0.0, np.zeros(0), np.zeros((2, 0)), 1.0)
     fit = fit_pca(vectors)
     points = []
     for i, id_ in enumerate(ids):
@@ -98,7 +127,8 @@ def build_projection(ids: list[str], vectors: np.ndarray, documents: list[str], 
             "snippet": _snippet(documents[i]),
         })
     dups = [{"a": ids[i], "b": ids[j], "cosine": round(c, 4)} for i, j, c in duplicate_pairs(vectors)]
-    return Projection(list(ids), points, dups, fit["explained"], fit["mean"], fit["comps"], fit["scale"])
+    nbrs = [{"a": ids[i], "b": ids[j], "cosine": round(c, 4)} for i, j, c in neighbour_pairs(vectors)[: 6 * len(ids)]]
+    return Projection(list(ids), points, dups, nbrs, fit["explained"], fit["mean"], fit["comps"], fit["scale"])
 
 
 @dataclass

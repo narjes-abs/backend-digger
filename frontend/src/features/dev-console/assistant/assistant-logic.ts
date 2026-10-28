@@ -267,13 +267,11 @@ export function foldEvents(events: AssistantEvent[]): Turn {
 const GENERIC = ['What can I do on this page?', 'What looks wrong or worth checking here?', 'Where is this explained in the docs?']
 
 const SUGGESTIONS: Record<ModuleId, string[]> = {
-  overview: ['What needs my attention today?', 'Why did errors go up in the last 7 days?', 'What do these key numbers mean?'],
-  ingest: ['Why did some files fail to ingest?', 'How do I add a new data source?', 'What happens in an index run?'],
+  overview: ['What needs my attention today?', 'Which questions are not answered well?', 'What do these key numbers mean?'],
+  ingest: ['Why did some files fail to ingest?', 'What do clusters on the map mean?', 'Why are some chunks near duplicates?'],
   pipeline: ['What does the active profile change compared with default?', 'Which setting affects retrieval quality most?', 'What happens to my unsaved changes?'],
   testlab: ['Why did the last question get a weak answer?', 'What does the trace summary tell me?', 'How do search modes differ?'],
   evaluation: ['Which run is better and by how much?', 'What do these metrics mean?', 'How do I start a new evaluation run?'],
-  vectors: ['What do clusters on this map mean?', 'Why are some chunks near duplicates?', 'How do I find the chunk behind an answer?'],
-  reports: ['What is the main finding in this report?', 'Which questions are not answered well?', 'How fresh is the knowledge base?'],
   logs: ['What are the most frequent errors here?', 'Which area has the highest error share?', 'Where is the raw log file written?'],
   diagrams: ['What does this diagram show?', 'How are the diagrams rebuilt?', 'Which docs changes are still pending in the diagrams?'],
 }

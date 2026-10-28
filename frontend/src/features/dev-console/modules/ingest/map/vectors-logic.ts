@@ -1,7 +1,6 @@
-import type { VectorMap, VectorPoint } from '../../../../api/dev-real'
+import type { VectorMap, VectorPoint } from '../../../../../api/dev-real'
 
 export type ColourBy = 'source' | 'team' | 'type' | 'status'
-export const COLOUR_KEYS: ColourBy[] = ['source', 'team', 'type', 'status']
 export const STALE_DAYS = 7
 export const MAX_TONES = 6
 export const NONE_LABEL = '(none)'

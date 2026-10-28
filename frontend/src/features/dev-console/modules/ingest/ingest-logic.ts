@@ -37,6 +37,13 @@ export interface ReindexResult { run_id: string; run_ids: string[]; files: strin
 export interface Summary { documents: number; chunks: number; sources: number; stale: number; failing: number; indexing: number }
 export interface Verdict { tone: 'ok' | 'warn' | 'bad'; text: string }
 
+/** Days since each indexed source was last indexed (one decimal), oldest first; sources never indexed are left out. */
+export function sourceAges(sources: LiveSource[], now: Date): Array<{ name: string; days: number; stale: boolean }> {
+  return sources
+    .flatMap((x) => (x.last_indexed ? [{ name: x.name, days: Math.max(0, Math.round(((now.getTime() - new Date(x.last_indexed).getTime()) / 86_400_000) * 10) / 10), stale: x.stale }] : []))
+    .sort((a, b) => b.days - a.days)
+}
+
 export function summarize(sources: LiveSource[], docs: LiveDocument[]): Summary {
   const count = (s: LiveDocStatus) => docs.filter((d) => d.status === s).length
   return {

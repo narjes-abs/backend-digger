@@ -6,9 +6,12 @@ export interface ActionLinkProps extends ButtonHTMLAttributes<HTMLButtonElement>
   tone?: 'accent' | 'bad' | 'ok' | 'warn'
 }
 
+/** Class for an action that must be a real link (`<a>`, router `Link`): same look as `ActionLink`. */
+export const actionLinkClass = (tone: ActionLinkProps['tone'] = 'accent') => `ds-action ds-action--${tone}`
+
 /** Coloured text action for a list row: no border or background (same look as DeleteLink). Always give it an aria-label that names the row. */
 export function ActionLink({ tone = 'accent', className = '', type = 'button', ...rest }: ActionLinkProps) {
-  return <button type={type} className={`ds-action ds-action--${tone} ${className}`.trim()} {...rest} />
+  return <button type={type} className={`${actionLinkClass(tone)} ${className}`.trim()} {...rest} />
 }
 
 /** Wrapped row of `ActionLink`s (and `DeleteLink`) for the last cell of a list row. */

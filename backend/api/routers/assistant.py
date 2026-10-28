@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from core.assistant import assistant as A
 from core.assistant.project_index import default_manifest_path, index_status
 from core.logs import get_logger, log_event
+from core.logs.run_context import bind_iter
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -30,7 +31,8 @@ def _sse(body: A.AssistantRequest, kwargs: dict[str, Any]):
 @router.post("/chat")
 def assistant_chat(body: A.AssistantRequest, request: Request):
     kwargs = dict(getattr(request.app.state, "assistant_kwargs", {}))
-    return StreamingResponse(_sse(body, kwargs), media_type="text/event-stream",
+    events = bind_iter(_sse(body, kwargs), body.session_id, "Assistant", "console")
+    return StreamingResponse(events, media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"})
 
 

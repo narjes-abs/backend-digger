@@ -68,6 +68,30 @@
             "ms": 1480
           }
         ]
+      },
+      "structured": {
+        "kind": "no_answer",
+        "headline": "There is no documented API that refunds to a saved card.",
+        "confidence": "strong",
+        "numbered": false,
+        "items": [
+          {
+            "label": "Refund a payment",
+            "api_key": "POST /payments/{id}/refunds",
+            "detail": "Refunds to the original payment method only.",
+            "missing": false
+          }
+        ],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [
+          "Refund to a saved card. A new endpoint could accept a card id from POST /customers/{id}/cards."
+        ],
+        "choices": [],
+        "sources": [
+          "docs"
+        ],
+        "feedback": false
       }
     },
     {
@@ -111,6 +135,28 @@
             "ms": 1210
           }
         ]
+      },
+      "structured": {
+        "kind": "how_to",
+        "headline": "To create an order, send one request.",
+        "confidence": "strong",
+        "numbered": true,
+        "items": [
+          {
+            "label": "Create order",
+            "api_key": "POST /orders",
+            "detail": "Send Authorization and Idempotency-Key headers and a body with customer_id and items. Returns 201 with the order id and status \"pending\".",
+            "missing": false
+          }
+        ],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [],
+        "choices": [],
+        "sources": [
+          "docs"
+        ],
+        "feedback": false
       }
     },
     {
@@ -160,6 +206,28 @@
             "ms": 980
           }
         ]
+      },
+      "structured": {
+        "kind": "question",
+        "headline": "POST /payments needs three headers.",
+        "confidence": "strong",
+        "numbered": false,
+        "items": [
+          {
+            "label": "Required headers",
+            "api_key": "POST /payments",
+            "detail": "Authorization, Content-Type and Idempotency-Key. Amounts are in minor units.",
+            "missing": false
+          }
+        ],
+        "more_count": 0,
+        "warnings": [],
+        "not_covered": [],
+        "choices": [],
+        "sources": [
+          "docs"
+        ],
+        "feedback": false
       }
     }
   ],
@@ -193,6 +261,21 @@
           "ms": 520
         }
       ]
+    },
+    "structured": {
+      "kind": "no_answer",
+      "headline": "I could not find this in the indexed documentation.",
+      "confidence": "strong",
+      "numbered": false,
+      "items": [],
+      "more_count": 0,
+      "warnings": [],
+      "not_covered": [
+        "Try naming the endpoint or the service."
+      ],
+      "choices": [],
+      "sources": [],
+      "feedback": false
     }
   }
 }

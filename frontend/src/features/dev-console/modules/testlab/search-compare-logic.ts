@@ -12,9 +12,6 @@ export const MODE_LABEL: Record<RetrievalMode, string> = { semantic: 'Semantic',
 /** Colour tone per mode (chart token numbers). */
 export const MODE_TONE: Record<RetrievalMode, 1 | 2 | 3> = { semantic: 1, keyword: 2, hybrid: 3 }
 
-export const BEST_RULE =
-  'Rule: the mode whose top hit has the highest score among hits not marked weak wins. Ties go to the fastest mode. Modes with no strong hit cannot win.'
-
 const isMode = (m: string): m is RetrievalMode => (ALL_MODES as string[]).includes(m)
 
 /** Modes on at start: the owner's last selection (kept to the enabled modes), else every mode the backend config enables. */
@@ -23,6 +20,12 @@ export function initialModes(cfg: RetrievalConfig | undefined, saved: RetrievalM
   if (enabled.length === 0) return [...ALL_MODES]
   const keep = enabled.filter((m) => saved.includes(m))
   return keep.length > 0 ? keep : enabled
+}
+
+/** The one mode that is on at the start: the saved one when it is still allowed, else hybrid, else the first allowed. */
+export function initialMode(cfg: RetrievalConfig | undefined, saved: RetrievalMode[] = []): RetrievalMode {
+  const list = initialModes(cfg, saved)
+  return (saved.length === 0 && list.includes('hybrid') ? 'hybrid' : list[0]) ?? 'hybrid'
 }
 
 export function parseModes(raw: string | null): RetrievalMode[] {
@@ -53,47 +56,12 @@ export function buildRequest(question: string, modes: RetrievalMode[], k: number
 export const reportModes = (r: SearchReport): RetrievalMode[] => r.modes.filter(isMode)
 export const hitsOf = (r: SearchReport, m: RetrievalMode): RetrievalHit[] => r.hits[m] ?? []
 
-export interface ModeSummary { mode: RetrievalMode; hits: number; topScore: number | null; topSource: string | null; ms: number | null }
-
-export function modeSummaries(r: SearchReport): ModeSummary[] {
-  return reportModes(r).map((mode) => {
-    const hits = hitsOf(r, mode)
-    return { mode, hits: hits.length, topScore: hits[0]?.score ?? null, topSource: hits[0]?.source ?? null, ms: r.ms[mode] ?? null }
-  })
-}
-
-export interface BestMode { mode: RetrievalMode; metric: string; topScore: number; ms: number | null; tie: boolean }
-
-/** Best mode: highest top-hit score among non-weak hits; tie (within 1e-9) goes to the fastest. Null when nothing qualifies. */
-export function bestMode(r: SearchReport): BestMode | null {
-  const cands = reportModes(r)
-    .map((mode) => {
-      const top = hitsOf(r, mode).find((h) => !h.weak)
-      return top ? { mode, score: top.score, ms: r.ms[mode] ?? Number.POSITIVE_INFINITY } : null
-    })
-    .filter((c): c is { mode: RetrievalMode; score: number; ms: number } => c !== null)
-  if (cands.length === 0) return null
-  const max = Math.max(...cands.map((c) => c.score))
-  const tied = cands.filter((c) => Math.abs(c.score - max) < 1e-9)
-  const win = tied.reduce((a, b) => (b.ms < a.ms ? b : a))
-  return {
-    mode: win.mode,
-    metric: 'highest top-hit score (strong hits only)',
-    topScore: win.score,
-    ms: Number.isFinite(win.ms) ? win.ms : null,
-    tie: tied.length > 1,
-  }
-}
+/** The mode a report was run in (searches run one mode at a time); null for an empty report. */
+export const shownMode = (r: SearchReport): RetrievalMode | null => reportModes(r)[0] ?? null
 
 export function noGoodMatch(r: SearchReport): boolean {
   if (r.summary.no_good_match !== undefined) return r.summary.no_good_match
   return false
-}
-
-/** Other plain modes (not hybrid) that also returned this hit; empty for the hybrid column (it shows contributions instead). */
-export function alsoFoundBy(r: SearchReport, mode: RetrievalMode, id: string): RetrievalMode[] {
-  if (mode === 'hybrid') return []
-  return reportModes(r).filter((m) => m !== mode && m !== 'hybrid' && hitsOf(r, m).some((h) => h.id === id))
 }
 
 export function contributionText(h: RetrievalHit): string {

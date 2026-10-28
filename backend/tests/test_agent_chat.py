@@ -28,7 +28,8 @@ def test_normal_question_with_tool_call(tmp_data_dir):
     t = types(ev)
     # order: status, status, calling_tool, tool_call, tool_result, sources, results, writing, tokens, done
     assert t[:5] == ["status", "status", "status", "tool_call", "tool_result"]
-    assert [e.data.stage for e in ev if e.type == "status"] == ["retrieving", "thinking", "calling_tool", "writing"]
+    assert [e.data.stage for e in ev if e.type == "status"] == ["retrieving", "thinking", "calling_tool", "thinking", "writing"]
+    assert [e.data.step for e in ev if e.type == "status"] == ["understand", "search", "search", "compare", "write"]
     assert t[5:8] == ["source"] * 3 and set(t[8:11]) == {"result"} and t[11] == "status"
     assert t.index("tool_call") < t.index("tool_result") < t.index("result") < t.index("token")
     call = next(e for e in ev if e.type == "tool_call")

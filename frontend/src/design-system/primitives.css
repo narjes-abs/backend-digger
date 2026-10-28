@@ -12,6 +12,9 @@
 .dc-seg__btn:disabled { color: var(--text-faint); }
 .dc-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
+/* a section that is switched off until its mode is chosen: still readable, cannot be used (put `inert` on the same element) */
+.ds-dim { opacity: 0.45; filter: saturate(0.6); pointer-events: none; user-select: none; }
+
 /* ---- cards, grid, kpi ---- */
 .dc-card { background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-panel); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); padding: 16px; min-width: 0; }
 .dc-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }

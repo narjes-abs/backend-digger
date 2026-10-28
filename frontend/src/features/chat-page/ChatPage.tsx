@@ -8,6 +8,7 @@ import { GraphCanvas } from './graph/GraphCanvas'
 import { MessageBubble } from './AnswerBubble'
 import type { Rating } from './AnswerBubble'
 import { submitRating } from './feedback'
+import { FIRST_LINE, pushProgress } from './progress-logic'
 import type { BrainState } from './graph/GraphCanvas'
 import { buildLeaves, groupInfo, meterSegments } from './graph/leaves'
 import { readTheme, saveTheme, THEMES } from '../../styles/themes'
@@ -94,7 +95,7 @@ export function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([])
   const [results, setResults] = useState<ResultData[]>([])
   const [brainState, setBrainState] = useState<BrainState>('idle')
-  const [statusLine, setStatusLine] = useState('')
+  const [progress, setProgress] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [followUps, setFollowUps] = useState<string[]>([])
   const [selectedLeafId, setSelectedLeafId] = useState<string | null>(null)
@@ -197,7 +198,7 @@ export function ChatPage() {
       const answerId = `a-${newId()}`
       setDraft('')
       setLoading(true)
-      setStatusLine('Sending your question')
+      setProgress([FIRST_LINE])
       setMessages((m) => [...m, { id: `u-${newId()}`, role: 'user', text }, { id: answerId, role: 'assistant', text: '' }])
       if (!focusId) {
         setResults([])
@@ -209,7 +210,7 @@ export function ChatPage() {
       const apply = (event: ChatEvent) => {
         switch (event.type) {
           case 'status':
-            setStatusLine(event.data.label)
+            setProgress((lines) => pushProgress(lines, event))
             break
           case 'result':
             found += 1
@@ -246,7 +247,7 @@ export function ChatPage() {
       } finally {
         if (run === runId.current) {
           setLoading(false)
-          setStatusLine('')
+          setProgress([])
         }
       }
     },
@@ -272,7 +273,7 @@ export function ChatPage() {
     setResults([])
     setFollowUps([])
     setBrainState('idle')
-    setStatusLine('')
+    setProgress([])
     setLoading(false)
     clearSelection()
   }
@@ -345,7 +346,7 @@ export function ChatPage() {
             />
           </div>
           <p className="status-line" role="status" aria-live="polite">
-            {loading ? statusLine : hasAnswer ? '' : 'Ask about a feature to see which APIs it uses or needs.'}
+            {loading ? '' : hasAnswer ? '' : 'Ask about a feature to see which APIs it uses or needs.'}
           </p>
         </section>
 
@@ -396,6 +397,7 @@ export function ChatPage() {
                   key={m.id}
                   message={m}
                   loading={loading}
+                  progress={progress}
                   onSelectResult={handleSelectResult}
                   onChoose={(text) => void send(text)}
                   onRate={(r) => rate(m.id, r)}

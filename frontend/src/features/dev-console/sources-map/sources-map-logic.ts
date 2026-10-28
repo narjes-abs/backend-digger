@@ -2,18 +2,8 @@
 import type { VectorPoint } from '../../../api/dev-real'
 import type { SearchReport } from '../../../api/dev-real'
 import type { LiveSource } from '../modules/ingest/ingest-logic'
-import { groupPoints } from '../modules/vectors/vectors-logic'
-import type { PointTone } from '../modules/vectors/vectors-logic'
-
-export type DemoId = 'a' | 'b' | 'c'
-export const DEMOS: Array<{ id: DemoId; label: string; hint: string }> = [
-  { id: 'a', label: 'A · Side by side', hint: 'Source list next to the map' },
-  { id: 'b', label: 'B · Map first', hint: 'Big map, sources as chips below' },
-  { id: 'c', label: 'C · One map per source', hint: 'Small maps, one card per source' },
-]
-export function parseDemo(raw: string | null): DemoId {
-  return raw === 'b' || raw === 'c' ? raw : 'a'
-}
+import { groupPoints } from '../modules/ingest/map/vectors-logic'
+import type { PointTone } from '../modules/ingest/map/vectors-logic'
 
 export interface SourceRow {
   id: string

@@ -12,7 +12,7 @@ from core.analytics._common import (
     window,
 )
 from core.logs.area_logger import AREAS
-from core.logs.reader import parse_time
+from core.logs.reader import parse_time, run_fields
 from core.timeutil import iso_ms as iso
 
 
@@ -39,19 +39,20 @@ def errors_report(entries_by_area: dict[str, list[dict[str, Any]]], ingest_error
     points = [{"t": iso(s), "label": bucket_label(s, w["hourly"]), "errors": 0, "warnings": 0} for s in bucket_starts(w)]
     logged_ingest = set()
 
-    def add(area: str, level: str, code: str, moment: datetime, line: int | None) -> None:
+    def add(area: str, level: str, code: str, moment: datetime, line: int | None, run: dict[str, str] | None = None) -> None:
         if level not in ("ERROR", "WARN"):
             return
         key = "errors" if level == "ERROR" else "warnings"
         by_area.setdefault(area, {"area": area, "errors": 0, "warnings": 0})[key] += 1
         c = codes.setdefault((area, code), {"code": code, "area": area, "level": "WARN", "count": 0, "errors": 0,
-                                            "last_seen": iso(moment), "line": line, "_m": moment})
+                                            "last_seen": iso(moment), "line": line, "_m": moment, **run_fields({})})
         c["count"] += 1
         c["errors"] += level == "ERROR"
         if level == "ERROR":
             c["level"] = "ERROR"
         if moment >= c["_m"]:
             c["_m"], c["last_seen"], c["line"] = moment, iso(moment), line
+            c.update(run or run_fields({}))  # the run of the last occurrence
         i = bucket_index(moment, w)
         if i is not None:
             points[i][key] += 1
@@ -62,12 +63,12 @@ def errors_report(entries_by_area: dict[str, list[dict[str, Any]]], ingest_error
                 continue
             if area == "ingest":
                 logged_ingest.add((e["fields"].get("run_id"), e["fields"].get("file"), e["fields"].get("code")))
-            add(area, e["level"], error_code(e), e["moment"], e["line"])
+            add(area, e["level"], error_code(e), e["moment"], e["line"], run_fields(e["fields"]))
     for r in ingest_errors:  # records the log never saw (older runs, other log folder); logged ones are not counted twice
         at = parse_time(r.get("at") or "")
         if at is None or not (w["start"] <= at < w["end"]) or (r.get("run_id"), r.get("file"), r.get("code")) in logged_ingest:
             continue
-        add("ingest", "ERROR", r.get("code") or "error", at, None)
+        add("ingest", "ERROR", r.get("code") or "error", at, None, {**run_fields({}), "run_id": r.get("run_id") or ""})
 
     areas = sorted(by_area.values(), key=lambda a: (-a["errors"], -a["warnings"], a["area"]))
     rows = sorted(codes.values(), key=lambda c: (-c["errors"], -c["count"], c["area"], c["code"]))

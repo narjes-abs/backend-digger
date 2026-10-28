@@ -52,6 +52,7 @@
 .dc-rawlog__line { display: flex; min-width: max-content; border-left: 3px solid transparent; }
 .dc-rawlog__line code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; padding: 1px 12px 1px 0; }
 .dc-rawlog__no { flex: none; width: 56px; padding-right: 12px; text-align: right; color: var(--text-faint); text-decoration: none; user-select: none; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dc-rawlog__run { flex: none; width: 190px; padding-right: 12px; overflow: hidden; }
 .dc-rawlog__line.is-range { border-left-color: var(--edge-strong); }
 .dc-rawlog__line.is-warn code { color: var(--warn-text); }
 .dc-rawlog__line.is-error code { color: var(--bad-text); }

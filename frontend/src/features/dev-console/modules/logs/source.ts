@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import {
-  getLogEntriesPage, getLogFields, getLogRawPage, getLogSearch, getLogStats, logFileUrl, logPlainUrl, REAL_LOG_AREAS, useBackendStatus,
-  type BackendStatus, type LogEntriesPage, type LogEntryRow, type LogFields, type LogRange, type LogRawPage, type LogStats, type RealLogArea,
+  getLogEntriesPage, getLogFields, getLogRuns, getLogRawPage, getLogSearch, getLogStats, logFileUrl, logPlainUrl, REAL_LOG_AREAS, useBackendStatus,
+  type BackendStatus, type LogEntriesPage, type LogEntryRow, type LogFields, type LogRange, type LogRawPage, type LogRun, type LogStats, type RealLogArea,
 } from '../../../../api/dev-real'
 import type { DevClient, LogLevel } from '../../../../api/dev-types'
 import { LOG_AREAS } from '../../../../api/dev-types'
@@ -27,6 +27,8 @@ export interface LogsSource {
   /** field names with counts and top values, for the search suggestions */
   fields(area: RealLogArea, range: LogRange | 'all'): Promise<LogFields>
   raw(area: RealLogArea, q: RawQuery): Promise<LogRawPage>
+  /** parent level: the runs (ingest, evaluation, chat requests) that wrote log lines in the range */
+  runs(range: LogRange): Promise<LogRun[]>
   /** real API only: server URLs for the plain file and the download */
   urls?: { plain(area: RealLogArea, from: number): string; download(area: RealLogArea): string }
 }
@@ -40,6 +42,7 @@ export const realSource: LogsSource = {
   search: getLogSearch,
   fields: getLogFields,
   raw: getLogRawPage,
+  runs: getLogRuns,
   urls: { plain: logPlainUrl, download: logFileUrl },
 }
 
@@ -127,6 +130,7 @@ export function mockSource(c: DevClient): LogsSource {
       })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       return { area, range: 'all', total: rows.length, fields }
     },
+    async runs() { return [] }, // the demo files carry no runs
     async raw(area, q) {
       const text = await mockText(c, area)
       const lines = text ? text.replace(/\n$/, '').split('\n') : []

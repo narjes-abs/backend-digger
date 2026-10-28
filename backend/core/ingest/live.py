@@ -14,6 +14,7 @@ from langchain_core.embeddings import Embeddings
 
 from core.ingest.pipeline import STAGES, run_ingest
 from core.logs import get_logger, log_event
+from core.logs.run_context import run_context
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
 from core.timeutil import now_ms as _now
 
@@ -28,6 +29,7 @@ class Job:
     root: Path
     files: list[str]
     force: bool = False
+    step_delay_s: float = 0.0  # slow motion: seconds to wait between progress events
     cleanup: Path | None = None  # staging folder, removed when the job ends
 
 
@@ -100,11 +102,16 @@ class LiveRuns:
                     run.finished = True
 
     def _run_one(self, job: Job, run: LiveRun, embeddings, vector, keyword, records) -> None:
+        with run_context(job.run_id, "Ingest", "console"):
+            self._run_one_logged(job, run, embeddings, vector, keyword, records)
+
+    def _run_one_logged(self, job: Job, run: LiveRun, embeddings, vector, keyword, records) -> None:
         got_done = False
         try:
             for event in run_ingest(
                 job.paths, root=job.root, name=job.name, embeddings=embeddings, vector_store=vector,
                 record_store=records, keyword_store=keyword, force=job.force, run_id=job.run_id,
+                step_delay_s=job.step_delay_s,
             ):
                 got_done = got_done or event.type == "ingest_done"
                 self._push(run, event.type, event.data.model_dump())

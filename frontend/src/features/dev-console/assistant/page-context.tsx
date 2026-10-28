@@ -96,17 +96,18 @@ export function usePageContextValue(): PageContextValue {
 }
 
 /**
- * A module tells the assistant what is on screen. Call it once per visible page/tab; the last mounted caller wins and
+ * A module tells the assistant what is on screen. Call it once per visible page/tab (pass null while this part is not the active one); the last mounted caller wins and
  * the registration is removed on unmount. Objects may be rebuilt on every render: only a changed value re-registers.
  */
-export function usePageContext(input: PageInput): void {
+export function usePageContext(input: PageInput | null): void {
   const owner = useId()
   const v = useContext(Ctx)
   const register = v?.register
   const release = v?.release
   const json = JSON.stringify(input)
   useEffect(() => {
+    if (json === 'null') return release?.(owner)
     register?.(owner, JSON.parse(json) as PageInput)
-  }, [register, owner, json])
+  }, [register, release, owner, json])
   useEffect(() => () => release?.(owner), [release, owner])
 }

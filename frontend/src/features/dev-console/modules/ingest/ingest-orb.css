@@ -86,3 +86,4 @@
   .io-out, .io-out-link, .io-stage[data-boot='true'] .io-orb, .io-seg[data-state='active'], .io-pill[data-state='active'], .io-ping, .io-halo { animation: none !important; }
   .io-ping { display: none; }
 }
+.io-hint { margin: 6px 0 0; font-size: 12px; }

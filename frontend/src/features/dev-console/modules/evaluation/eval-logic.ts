@@ -226,7 +226,7 @@ export function formatFlipped(f: CompareFlip, questions?: Record<string, string>
   }
 }
 
-// ---------- trends (Reports → Quality) ----------
+// ---------- trends (Runs → Quality trends) ----------
 
 export const TREND_METRICS = ['hit_at_k', 'faithfulness', 'answer_relevancy', 'context_precision', 'context_recall'] as const
 
@@ -241,14 +241,6 @@ export function bestIndex(points: TrendPoint[]): number {
   let best = -1
   points.forEach((p, i) => { if (p.value !== null && (best === -1 || p.value >= (points[best].value as number))) best = i })
   return best
-}
-export function trendBriefing(runs: EvalRun[]): string {
-  const done = runs.filter((r) => r.status === 'done')
-  if (done.length === 0) return 'No finished evaluation runs yet.'
-  const pts = trendPoints(done, 'faithfulness')
-  const bi = bestIndex(pts)
-  const f = bi >= 0 ? `Best faithfulness ${formatMetric(pts[bi].value)} in "${pts[bi].label}".` : 'Faithfulness has not been measured yet.'
-  return `${done.length} finished run${done.length === 1 ? '' : 's'}. ${f}`
 }
 
 // ---------- runs list ----------

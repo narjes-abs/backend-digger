@@ -1,7 +1,7 @@
 # Evaluation module: build spec
 
-Status: backend built (2026-10-22), UI built; agent answerer and `tools` group added 2026-10-25. Owner decisions: "try it" (Test lab: Playground, Search compare) is separate from
-"measure it" (new **Evaluation** module: Test set, Runs, Compare A/B); Reports → Quality shows trends. Comparing is a
+Status: backend built (2026-10-22), UI built; agent answerer and `tools` group added 2026-10-25. Owner decisions: "try it" (Playground: Profile and Custom modes) is separate from
+"measure it" (new **Evaluation** module: Test set, Runs, Compare A/B); Evaluation → Runs → Quality trends shows trends. Comparing is a
 must; analytics principle in `design-dev-console.md` (summary first, best by metric named, details folded).
 
 ## Metric groups (course levels)

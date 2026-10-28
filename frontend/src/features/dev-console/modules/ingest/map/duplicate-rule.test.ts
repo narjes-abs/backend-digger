@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import type { VectorPoint } from '../../../../../api/dev-real'
+import { duplicateDocs } from './duplicate-rule'
+
+const pt = (id: string, source: string | null): VectorPoint => ({
+  id, x: 0, y: 0, source, type: null, team: null, status: null, api_key: null, indexed_at: null, snippet: '',
+})
+const docs = [{ id: 'd1', name: 'a.md' }, { id: 'd2', name: 'b.md' }, { id: 'd3', name: 'c.md' }]
+
+describe('duplicateDocs', () => {
+  it('offers a document when at least 80% of its chunks duplicate one other document', () => {
+    const points = [...[1, 2, 3, 4, 5].map((i) => pt(`b${i}`, 'b.md')), ...[1, 2, 3, 4, 5, 6].map((i) => pt(`a${i}`, 'a.md'))]
+    const dups = [1, 2, 3, 4].map((i) => ({ a: `b${i}`, b: `a${i}` })) // 4 of 5 chunks of b.md
+    expect(duplicateDocs(points, dups, docs)).toEqual([{ docId: 'd2', docName: 'b.md', dupShare: 0.8, of: 'a.md', chunks: 5 }])
+  })
+  it('stays silent below the share', () => {
+    const points = [pt('a1', 'a.md'), pt('a2', 'a.md'), pt('b1', 'b.md'), pt('b2', 'b.md')]
+    expect(duplicateDocs(points, [{ a: 'a1', b: 'b1' }], docs)).toEqual([])
+  })
+  it('does not add shares across different other documents', () => {
+    const points = [pt('a1', 'a.md'), pt('a2', 'a.md'), pt('b1', 'b.md'), pt('c1', 'c.md')]
+    const dups = [{ a: 'a1', b: 'b1' }, { a: 'a2', b: 'c1' }]
+    expect(duplicateDocs(points, dups, docs).map((d) => d.docName)).toEqual(['b.md', 'c.md'])
+  })
+  it('counts a chunk once and ignores pairs inside one document', () => {
+    const points = [pt('a1', 'a.md'), pt('a2', 'a.md'), pt('b1', 'b.md'), pt('b2', 'b.md')]
+    const dups = [{ a: 'a1', b: 'b1' }, { a: 'a1', b: 'b2' }, { a: 'a1', b: 'a2' }]
+    const out = duplicateDocs(points, dups, docs)
+    expect(out.find((d) => d.docName === 'a.md')).toBeUndefined() // a.md: only a1 of 2
+  })
+  it('skips chunks without a known document and ambiguous names', () => {
+    const points = [pt('x1', null), pt('a1', 'a.md'), pt('z1', 'unknown.md')]
+    expect(duplicateDocs(points, [{ a: 'x1', b: 'a1' }, { a: 'z1', b: 'a1' }], docs)).toEqual([])
+    const twin = [{ id: 'd1', name: 'a.md' }, { id: 'd9', name: 'a.md' }, { id: 'd2', name: 'b.md' }]
+    expect(duplicateDocs([pt('a1', 'a.md'), pt('b1', 'b.md')], [{ a: 'a1', b: 'b1' }], twin).map((d) => d.docName)).toEqual([]) // a.md is ambiguous, so nothing is offered
+  })
+})

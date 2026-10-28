@@ -33,6 +33,7 @@ from core.eval.tool_metrics import ROW_METRICS, score_tools, tools_summary
 from core.llm.fallback import use_recorder
 from core.llm.registry import BY_ID, JEV, other_than, price
 from core.logs import get_logger
+from core.logs.run_context import run_context, submit_in_context
 from core.profiles import ProfileNotFound, resolve_settings
 from core.profiles.schema import overlay
 from core.profiles.store import ProfileStore
@@ -462,7 +463,7 @@ def run_eval(
         return row
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        rows = list(pool.map(answer_one, items))
+        rows = [f.result() for f in [submit_in_context(pool, answer_one, it) for it in items]]
 
     if use_ragas:
         todo = [(i, r) for i, r in enumerate(rows) if not r["error"] and not state["stop"]]
@@ -519,9 +520,11 @@ def start_run(config: EvalConfig, label: str, *, stores: Stores, store: EvalRunS
 
     def work() -> None:
         try:
-            run_eval(config, label, stores=stores, store=store, run_id=run_id, settings=settings, **kw)
+            with run_context(run_id, "New Run", "console"):
+                run_eval(config, label, stores=stores, store=store, run_id=run_id, settings=settings, **kw)
         except Exception as exc:  # noqa: BLE001
-            get_logger("eval").exception("run %s crashed", run_id)
+            with run_context(run_id, "New Run", "console"):
+                get_logger("eval").exception("run %s crashed", run_id)
             store.finish({"run_id": run_id, "status": "failed", "finished_at": _now(), "rows": [], "summary": None,
                           "error": f"{type(exc).__name__}: {str(exc)[:200]}",
                           "config": {**config.model_dump(), "answer_format": answer_format_of(config.answerer),

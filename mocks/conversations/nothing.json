@@ -9,7 +9,8 @@
       "type": "status",
       "data": {
         "stage": "retrieving",
-        "label": "Searching API descriptions, repos and docs"
+        "label": "Understanding your question",
+        "step": "understand"
       }
     },
     {
@@ -18,8 +19,9 @@
       "seq": 2,
       "type": "status",
       "data": {
-        "stage": "thinking",
-        "label": "Nothing relevant so far"
+        "stage": "retrieving",
+        "label": "Searching API descriptions, repos and docs",
+        "step": "search"
       }
     },
     {
@@ -28,14 +30,26 @@
       "seq": 3,
       "type": "status",
       "data": {
-        "stage": "writing",
-        "label": "Writing the answer"
+        "stage": "thinking",
+        "label": "Nothing relevant so far",
+        "step": "compare"
       }
     },
     {
       "v": 1,
       "session_id": "demo-session",
       "seq": 4,
+      "type": "status",
+      "data": {
+        "stage": "writing",
+        "label": "Writing the answer",
+        "step": "write"
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 5,
       "type": "answer",
       "data": {
         "kind": "no_answer",
@@ -56,7 +70,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 5,
+      "seq": 6,
       "type": "token",
       "data": {
         "text": "I could not "
@@ -65,7 +79,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 6,
+      "seq": 7,
       "type": "token",
       "data": {
         "text": "find any API "
@@ -74,7 +88,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 7,
+      "seq": 8,
       "type": "token",
       "data": {
         "text": "about gift cards "
@@ -83,7 +97,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 8,
+      "seq": 9,
       "type": "token",
       "data": {
         "text": "in the indexed "
@@ -92,7 +106,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 9,
+      "seq": 10,
       "type": "token",
       "data": {
         "text": "sources. There is "
@@ -101,7 +115,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 10,
+      "seq": 11,
       "type": "token",
       "data": {
         "text": "no gift card "
@@ -110,7 +124,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 11,
+      "seq": 12,
       "type": "token",
       "data": {
         "text": "feature in the "
@@ -119,7 +133,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 12,
+      "seq": 13,
       "type": "token",
       "data": {
         "text": "Swagger files, the "
@@ -128,7 +142,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 13,
+      "seq": 14,
       "type": "token",
       "data": {
         "text": "repositories or the "
@@ -137,7 +151,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 14,
+      "seq": 15,
       "type": "token",
       "data": {
         "text": "uploaded docs. If "
@@ -146,7 +160,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 15,
+      "seq": 16,
       "type": "token",
       "data": {
         "text": "the feature exists, "
@@ -155,7 +169,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 16,
+      "seq": 17,
       "type": "token",
       "data": {
         "text": "its source may "
@@ -164,7 +178,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 17,
+      "seq": 18,
       "type": "token",
       "data": {
         "text": "not be indexed "
@@ -173,7 +187,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 18,
+      "seq": 19,
       "type": "token",
       "data": {
         "text": "yet, so ask "
@@ -182,7 +196,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 19,
+      "seq": 20,
       "type": "token",
       "data": {
         "text": "the owning team "
@@ -191,7 +205,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 20,
+      "seq": 21,
       "type": "token",
       "data": {
         "text": "to add it."
@@ -200,7 +214,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 21,
+      "seq": 22,
       "type": "done",
       "data": {
         "message_id": "m1",
@@ -238,7 +252,8 @@
       "type": "status",
       "data": {
         "stage": "writing",
-        "label": "Writing the answer"
+        "label": "Writing the answer",
+        "step": "write"
       }
     },
     {

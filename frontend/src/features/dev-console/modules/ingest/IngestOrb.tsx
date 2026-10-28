@@ -227,6 +227,7 @@ export function IngestOrb({ run, running }: { run: IngestRunRecord | null; runni
           )}
         </div>
       </div>
+      {done && <p className="dc-muted io-hint">Numbers are for this run only.</p>}
     </div>
   )
 }

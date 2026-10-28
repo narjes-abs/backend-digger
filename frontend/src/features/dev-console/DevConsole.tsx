@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { createDevClient } from '../../api/dev-client'
 import { isRealDevApi, useBackendStatus } from '../../api/dev-real'
 import { Assistant } from './assistant'
@@ -11,11 +11,24 @@ import { Icon } from './icons'
 import { DesignSystemPage } from './DesignSystemPage'
 import SourcesMapPage from './sources-map/SourcesMapPage'
 import { RawLogViewer } from './RawLogViewer'
+import { legacyReportsTarget, legacyVectorsTarget } from './legacy-routes'
 import { DEV_MODULES } from './registry'
 import { readTheme, saveTheme, THEMES } from './theme'
 import type { ThemeId } from './theme'
 import '../../design-system/primitives.css'
 import './dev-console.css'
+
+/** Old Reports links (bookmarks, assistant answers) land on the tab that took over. */
+function ReportsRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={legacyReportsTarget(search)} replace />
+}
+
+/** Old Vector map links keep their ?focus= on the Data sources Overview (the map is part of it). */
+function VectorsRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={legacyVectorsTarget(search)} replace />
+}
 
 function Rail({ onNavigate }: { onNavigate: () => void }) {
   const schema = useAsync((c) => c.getPipelineSchema())
@@ -111,6 +124,8 @@ export default function DevConsole() {
             <Routes key={resetKey}>
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="logs/raw/:area" element={<RawLogViewer />} />
+              <Route path="reports/*" element={<ReportsRedirect />} />
+              <Route path="vectors/*" element={<VectorsRedirect />} />
               <Route path="design-system" element={<DesignSystemPage />} />
               <Route path="sources-map" element={<SourcesMapPage />} />
               {DEV_MODULES.map((m) => {

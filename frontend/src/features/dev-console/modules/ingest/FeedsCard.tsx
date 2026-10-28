@@ -1,26 +1,30 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Feed, FeedFile, FeedFileStatus } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
 import { RawLogLink } from '../../components'
 import { useDevClient } from '../../context'
 import { DEV_API_URL, isRealDevApi } from '../../../../api/dev-real'
-import { ActionsMenu, MenuLink } from './ActionsMenu'
-import type { MenuItem } from './ActionsMenu'
-import { CATEGORY_LABEL, FEED_FILE_STATUSES, FEEDS_PAGE, FILES_PAGE, failedErrorUrl, feedActions, feedCounts, fileActions, filterFiles, groupByCategory, nextShown, paginate, rawFileUrl, showCategoryHeadings } from './feeds-logic'
-import type { FeedStatusFilter } from './feeds-logic'
+import { CATEGORY_LABEL, FEEDS_PAGE, FILES_PAGE, failedErrorUrl, feedActions, feedCounts, fileActions, groupByCategory, rawFileUrl, showCategoryHeadings } from './feeds-logic'
 import { batchLog, errorLineLog } from './logrefs'
-import { ScrollList } from '../../../../design-system'
+import { emptyText, feedsInRange } from './ingest-range'
+import type { TimeRange } from './ingest-range'
+import { ActionLink, actionLinkClass, Fold, RowActions, ScrollList, StatusTag } from '../../../../design-system'
+import type { ListColumn } from '../../../../design-system'
 
-const FILE_TONE: Record<FeedFileStatus, string> = { indexed: 'dc-tag--ok', failed: 'dc-tag--bad', flagged: 'dc-tag--warn' }
-const FEED_TONE = (s: string) => (s === 'failed' ? 'dc-tag--bad' : s === 'completed' ? 'dc-tag--ok' : '')
+const FILE_TONE: Record<FeedFileStatus, 'ok' | 'bad' | 'warn'> = { indexed: 'ok', failed: 'bad', flagged: 'warn' }
+const REVEAL_MAX_FEEDS = 100
+const FEED_TONE = (s: string) => (s === 'failed' ? 'bad' : s === 'completed' ? 'ok' : undefined)
 
 /** Documents, grouped by feed (one ingest run), then by category. */
-export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest-h-docs' }: { fetchFeeds?: (limit: number, offset: number) => Promise<Feed[]>; title?: string; headingId?: string }) {
+export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest-h-docs', range = 'all', reveal, onRevealed }: {
+  fetchFeeds?: (limit: number, offset: number) => Promise<Feed[]>; title?: string; headingId?: string
+  /** page-level time range: only feeds that started inside it are listed */
+  range?: TimeRange
+  /** run id to scroll to and open; more pages are loaded until it is found (up to REVEAL_MAX_FEEDS) */
+  reveal?: string
+  onRevealed?: () => void
+}) {
   const client = useDevClient()
-  const [params, setParams] = useSearchParams()
-  const raw = params.get('status')
-  const status: FeedStatusFilter = (FEED_FILE_STATUSES as string[]).includes(raw ?? '') ? (raw as FeedStatusFilter) : 'all'
   const [feeds, setFeeds] = useState<Feed[]>([])
   const [more, setMore] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -41,29 +45,32 @@ export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest
     }
   }, [client, fetchFeeds])
   useEffect(() => { void load(0) }, [load])
+  const shown = useMemo(() => feedsInRange(feeds, range, Date.now()), [feeds, range])
 
-  function setStatus(v: string) {
-    const next = new URLSearchParams(params)
-    if (v === 'all') next.delete('status'); else next.set('status', v)
-    setParams(next, { replace: true })
-  }
+  useEffect(() => {
+    if (!reveal || loading || error) return
+    if (feeds.some((f) => f.run_id === reveal)) {
+      const el = document.getElementById(`feed-${reveal}`)
+      const box = el?.closest('details')
+      if (box) box.open = true
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      setNotice(undefined)
+      onRevealed?.()
+    } else if (more && feeds.length < REVEAL_MAX_FEEDS) void load(feeds.length)
+    else { setNotice('That run is older than the loaded feeds.'); onRevealed?.() }
+  }, [reveal, feeds, more, loading, error, load, onRevealed])
 
   return (
     <div className="dc-card">
       <div className="dc-card__head">
         <h2 className="dc-card__title" id={headingId}>{title}</h2>
-        <label className="ingest-filter">Status
-          <select className="dc-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            {FEED_FILE_STATUSES.map((s) => <option key={s} value={s}>{s === 'all' ? 'All' : s}</option>)}
-          </select>
-        </label>
       </div>
       {error && <p className="dc-error" role="alert">{error} <button type="button" className="dc-btn dc-btn--sm" onClick={() => void load(feeds.length)}>Retry</button></p>}
       {notice && <p className="dc-muted" role="status" style={{ fontSize: 13 }}>{notice}</p>}
       {!error && loading && feeds.length === 0 && <p className="dc-empty" role="status">Loading...</p>}
-      {!loading && !error && feeds.length === 0 && <p className="dc-empty">No feeds yet. Add data above.</p>}
+      {!loading && !error && shown.length === 0 && (feeds.length === 0 ? <p className="dc-empty">{emptyText(range, 'No feeds yet. Add data above.')}</p> : <p className="dc-empty">Nothing in this range.</p>)}
       <div className="feed-list">
-        {feeds.map((f) => <FeedBlock key={f.run_id} feed={f} status={status} onPath={(label, p) => setNotice(`${label}: ${p}`)} />)}
+        {shown.map((f) => <FeedBlock key={f.run_id} feed={f} onPath={(label, p) => setNotice(`${label}: ${p}`)} />)}
       </div>
       {more && feeds.length > 0 && (
         <p><button type="button" className="dc-btn dc-btn--sm" disabled={loading} onClick={() => void load(feeds.length)}>{loading ? 'Loading…' : 'Load more feeds'}</button></p>
@@ -72,66 +79,78 @@ export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest
   )
 }
 
-function FeedBlock({ feed, status, onPath }: { feed: Feed; status: FeedStatusFilter; onPath: (label: string, path: string) => void }) {
-  const files = filterFiles(feed.files, status)
-  const groups = groupByCategory(files)
+function FeedBlock({ feed, onPath }: { feed: Feed; onPath: (label: string, path: string) => void }) {
+  const groups = groupByCategory(feed.files)
   const headings = showCategoryHeadings(groups)
-  const [shown, setShown] = useState<Record<string, number>>({})
-  const menu: MenuItem[] = feedActions(feed).map((a) => ({
-    key: a.id,
-    node: (p) => <RawLogLink log={batchLog(feed)} className={p.className}>{a.label}</RawLogLink>,
-  }))
-  // a feed with no file matching the filter is hidden, unless no filter is on
-  if (status !== 'all' && files.length === 0) return null
-  const hid = `feed-${feed.run_id}`
+  const ago = formatAgo(feed.started_at)
+  const title = (
+    <span className="feed__sum" id={`feed-${feed.run_id}`}>
+      <span className="feed__title">{ago}</span>
+      <span className="feed__counts">{feedCounts(feed)}</span>
+      <StatusTag tone={FEED_TONE(feed.status)}>{feed.status}</StatusTag>
+    </span>
+  )
   return (
-    <details className="feed" open>
-      <summary className="feed__sum" id={hid}>
-        <span className="feed__title">{formatAgo(feed.started_at)}</span>
-        <span className="feed__counts">{feedCounts(feed)}</span>
-        <span className={`dc-tag ${FEED_TONE(feed.status)}`}>{feed.status}</span>
-      </summary>
-      <div className="feed__bar"><ActionsMenu label={`Actions for the feed from ${formatAgo(feed.started_at)}`} items={menu} /></div>
-      {groups.map((g) => {
-        const shownN = shown[g.category] ?? FILES_PAGE
-        const { visible, left } = paginate(g.files, shownN)
-        return (
-          <section key={g.category} aria-label={headings ? CATEGORY_LABEL[g.category] : undefined}>
-            {headings && <h3 className="feed__cat">{CATEGORY_LABEL[g.category]}</h3>}
-            <ScrollList label={headings ? `${CATEGORY_LABEL[g.category]} files` : 'Files'} fit height={260} moreCount={Math.min(FILES_PAGE, left)} onMore={() => setShown((s) => ({ ...s, [g.category]: nextShown(shownN, g.files.length, FILES_PAGE) }))}>
-              <ul className="feed__files">
-                {visible.map((file) => <FileRow key={file.name} file={file} onPath={onPath} />)}
-              </ul>
-            </ScrollList>
-          </section>
-        )
-      })}
-    </details>
+    <Fold title={title} open boxed strong>
+      <div className="feed__body">
+      <RowActions>
+        {feedActions(feed).map((a) => (
+          <RawLogLink key={a.id} log={batchLog(feed)} className={actionLinkClass()}>{a.label}</RawLogLink>
+        ))}
+      </RowActions>
+      {groups.map((g) => (
+        <section key={g.category} aria-label={headings ? CATEGORY_LABEL[g.category] : undefined}>
+          {headings && <h3 className="feed__cat">{CATEGORY_LABEL[g.category]}</h3>}
+          <FileTable label={headings ? `${CATEGORY_LABEL[g.category]} files` : 'Files'} files={g.files} onPath={onPath} />
+        </section>
+      ))}
+      </div>
+    </Fold>
   )
 }
 
-function FileRow({ file, onPath }: { file: FeedFile; onPath: (label: string, path: string) => void }) {
-  const items: MenuItem[] = fileActions(file).map((a) => ({
-    key: a.id,
-    node: (p) => {
-      if (a.id === 'error-line') return <RawLogLink log={errorLineLog(file)} className={p.className}>{a.label}</RawLogLink>
-      const path = (a.id === 'original' ? file.raw_path : file.failed_dir) ?? ''
-      if (isRealDevApi()) {
-        const href = a.id === 'original' ? rawFileUrl(DEV_API_URL, path) : failedErrorUrl(DEV_API_URL, path)
-        return <MenuLink href={href} className={p.className} tabIndex={p.tabIndex} onClick={p.onClick}>{a.label}</MenuLink>
-      }
-      return <button type="button" className={p.className} role={p.role} tabIndex={p.tabIndex} onClick={() => { p.onClick(); onPath(`${a.id === 'original' ? 'Original' : 'Failed copy'} of ${file.name}`, path) }}>{a.label}</button>
-    },
-  }))
+const COLUMNS: ListColumn<FeedFile>[] = [
+  {
+    key: 'name',
+    header: 'File',
+    cell: (f) => (
+      <>
+        <span className="ingest-name">{f.name}</span>
+        {f.error && <p className="feed__err">{f.error.stage} · {f.error.code} · {f.error.message}</p>}
+      </>
+    ),
+  },
+  { key: 'status', header: 'Status', width: 88, cell: (f) => <StatusTag tone={FILE_TONE[f.status]}>{f.status}</StatusTag> },
+  { key: 'chunks', header: 'Chunks', width: 84, cell: (f) => <span className="dc-muted">{f.chunks} chunks</span> },
+]
+
+function FileTable({ label, files, onPath }: { label: string; files: FeedFile[]; onPath: (label: string, path: string) => void }) {
   return (
-    <li className="feed__file">
-      <div className="feed__row">
-        <span className="ingest-name">{file.name}</span>
-        <span className={`dc-tag ${FILE_TONE[file.status]}`}>{file.status}</span>
-        <span className="dc-muted feed__chunks">{file.chunks} chunks</span>
-        <ActionsMenu label={`Actions for ${file.name}`} items={items} />
-      </div>
-      {file.error && <p className="feed__err">{file.error.stage} · {file.error.code} · {file.error.message}</p>}
-    </li>
+    <ScrollList
+      label={label}
+      height={260}
+      page={FILES_PAGE}
+      rows={files}
+      rowKey={(f) => f.name}
+      columns={COLUMNS}
+      actions={(f) => <FileActions file={f} onPath={onPath} />}
+    />
+  )
+}
+
+function FileActions({ file, onPath }: { file: FeedFile; onPath: (label: string, path: string) => void }) {
+  return (
+    <>
+      {fileActions(file).map((a) => {
+        if (a.id === 'error-line') return <RawLogLink key={a.id} log={errorLineLog(file)} className={actionLinkClass()}>{a.label}</RawLogLink>
+        const original = a.id === 'original'
+        const path = (original ? file.raw_path : file.failed_dir) ?? ''
+        if (isRealDevApi()) {
+          const href = original ? rawFileUrl(DEV_API_URL, path) : failedErrorUrl(DEV_API_URL, path)
+          return <a key={a.id} href={href} target="_blank" rel="noopener noreferrer" className={actionLinkClass()}>{a.label}</a>
+        }
+        return <ActionLink key={a.id} aria-label={`${a.label}: ${file.name}`} onClick={() => onPath(`${original ? 'Original' : 'Failed copy'} of ${file.name}`, path)}>{a.label}</ActionLink>
+      })}
+    </>
   )
 }

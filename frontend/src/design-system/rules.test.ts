@@ -19,8 +19,8 @@ describe('design system rules', () => {
     expect(hits).toEqual([])
   })
 
-  it('collapsed details use Fold, except the Feeds card and the assistant chat trace', () => {
-    const allowed = /^design-system\/(data\/Fold|forms\/fields)\.tsx$|ingest\/FeedsCard\.tsx$|assistant\/AssistantPanel\.tsx$/
+  it('collapsed details use Fold, except the assistant chat trace', () => {
+    const allowed = /^design-system\/(data\/Fold|forms\/fields)\.tsx$|assistant\/AssistantPanel\.tsx$/
     const hits = offenders((f) => f.path.endsWith('.tsx') && !allowed.test(f.path) && !EVALUATION.test(f.path), /<details\b/)
     expect(hits).toEqual([])
   })

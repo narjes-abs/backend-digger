@@ -1,22 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { LogStats } from '../../../../api/dev-real'
-import { bestAreas, defaultArea, formatShare, rawWindowStart, sinceIso, tailStart } from './logic'
+import { defaultArea, runTitle, formatShare, rawWindowStart, sinceIso, tailStart } from './logic'
 
 const st = (area: LogStats['area'], error: number, total: number): LogStats => ({
   area, range: '24h', unit: 'hour', since: '', until: '', lines: total, total, counts: { DEBUG: 0, INFO: total - error, WARN: 0, ERROR: error },
   error_share: total ? Math.round((error / total) * 1000) / 10 : 0, problem_share: 0, buckets: [], busiest: null, top_messages: [],
   first_time: null, last_time: null, first_error_line: null, verdict: '',
-})
-
-describe('bestAreas', () => {
-  it('names the leader per metric', () => {
-    const b = bestAreas([st('agent', 2, 10), st('api', 1, 100), st('ingest', 0, 5)])
-    expect(b).toEqual({ mostErrors: 'agent', highestShare: 'agent', busiest: 'api' })
-  })
-  it('has no leader when all zero or tied', () => {
-    expect(bestAreas([st('agent', 0, 5), st('api', 0, 5)])).toEqual({ mostErrors: undefined, highestShare: undefined, busiest: undefined })
-    expect(bestAreas([st('agent', 2, 10), st('api', 2, 10)]).mostErrors).toBeUndefined()
-  })
 })
 
 describe('defaultArea', () => {
@@ -51,5 +40,24 @@ describe('formatShare', () => {
   it('drops a useless decimal', () => {
     expect(formatShare(20)).toBe('20%')
     expect(formatShare(12.5)).toBe('12.5%')
+  })
+})
+
+describe('runTitle', () => {
+  it('puts who started the run before its name', () => {
+    expect(runTitle({ run_id: 'a', run_name: 'New Run', source: 'console' })).toBe('dev | New Run')
+    expect(runTitle({ run_id: 'a', run_name: 'Search', source: 'user' })).toBe('usr | Search')
+    expect(runTitle({ run_id: 'a' })).toBe('a')
+    expect(runTitle({ run_id: 'a' }, ['ingest'])).toBe('dev | Ingest')
+    expect(runTitle({ run_id: 'a', run_name: 'Ingest', source: 'console', phase: 'Embedding' })).toBe('dev | Ingest | Embedding')
+    expect(runTitle({ run_id: 'a', run_name: 'Ingest', source: 'console', phase: '' })).toBe('dev | Ingest')
+    expect(runTitle({ phase: 'Embedding' })).toBe('')
+  })
+  it('names the originating run on lines of every area, and shows nothing outside a run', () => {
+    for (const area of ['retrieval', 'agent', 'api', 'guards']) {
+      expect(runTitle({ run_id: 'e1', run_name: 'New Run', source: 'console', phase: 'Retrieval' }, [area])).toBe('dev | New Run | Retrieval')
+      expect(runTitle({ run_id: 's1', run_name: 'Search', source: 'user' }, [area])).toBe('usr | Search')
+      expect(runTitle({}, [area])).toBe('')
+    }
   })
 })

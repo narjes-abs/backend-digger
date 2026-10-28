@@ -31,6 +31,8 @@ from core.ingest.feeds import list_feeds
 from core.ingest.quarantine import safe_name
 from core.llm.registry import models_payload, price
 from core.logs import get_logger, log_event
+from core.logs.reader import run_index
+from core.logs.run_context import bind_iter
 from core.profiles import ProfileNotFound, resolve_settings
 from core.retrieval import SearchMode, SearchReport, Stores, search
 from core.retrieval.modes import default_mode, enabled_modes
@@ -143,8 +145,9 @@ def create_app() -> FastAPI:
     def chat_stream(body: ChatRequest, request: Request):
         """Server-Sent Events: one contract event as JSON per `data:` line, ending with `done`."""
         kwargs = dict(request.app.state.chat_kwargs)
+        events = bind_iter(_sse(body, kwargs), body.session_id, "Search", "user")  # log lines carry the run
         return StreamingResponse(
-            _sse(body, kwargs), media_type="text/event-stream",
+            events, media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"})
 
     @app.get("/ingest/runs")
@@ -171,8 +174,10 @@ def create_app() -> FastAPI:
             f["failed_dir"] = rel if (settings.failed_dir / f["run_id"] / safe_name(f["file"])).is_dir() else None
         for e in errors:
             e["failed_dir"] = e.get("failed_dir") or None
+        names = run_index()
         for item in (*errors, *flags):
             item["files"] = _files_in(settings.data_dir, settings.failed_dir, item["failed_dir"])
+            item.update(names.get(item["run_id"], {"run_name": "", "source": ""}))  # the run's label, from the logs
         return {"errors": errors, "flags": flags}
 
     @app.get("/ingest/failed/file")

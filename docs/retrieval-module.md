@@ -36,7 +36,7 @@ backend/tests/
 
 ## Console
 
-Test lab tab **Search compare**: question box, mode toggles (hybrid on by default), summary row (hits per mode,
+Playground mode **Custom** (formerly Test lab > Search compare): question box, mode toggles (hybrid on by default), summary row (hits per mode,
 overlap, fastest, which mode found the expected API first when known), 3 columns with score bars, details folded.
 Data sources: list of failed and flagged files with "Open" (original + error.json).
 

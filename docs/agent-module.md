@@ -205,5 +205,5 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
 - **Feedback store.** `data/db/feedback.sqlite` (`core/storage/feedback_store.py`): `answers` (one row per turn,
   keyed by the `done.message_id`: question, answer JSON and text, result ids, check status, attempts, reasons, ms)
   and `feedback` (`POST /feedback`: rating up | down, optional comment; stored even when the message id is unknown).
-  Read by the developer console: `GET /feedback?rating=&limit=`, the Reports tab "answers" and the Overview's
+  Read by the developer console: `GET /feedback?rating=&limit=`, the Overview tab "answers" and the Overview's
   answer KPIs (`core/analytics/answers.py`, see `design-dev-console.md`).

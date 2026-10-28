@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { failedFileUrl, getIngestFailed, useBackendStatus } from '../../../../api/dev-real'
 import type { IngestFailed } from '../../../../api/dev-real'
 import { formatDateTime } from '../../../../api/dev-logic'
-import { BarChart, MetricRow, MetricTile, ScrollList, useShown } from '../../../../design-system'
+import { BarChart, MetricRow, MetricTile, RunLabel, ScrollList, useShown } from '../../../../design-system'
 import { BackendOffline } from '../../components'
+import { emptyText, failedInRange } from './ingest-range'
+import type { TimeRange } from './ingest-range'
 import { countByCode, failedRows, failureTotals, groupByFile } from './failed-logic'
 import type { FailedFileGroup, FailedRow } from './failed-logic'
 
 /** "Failed and flagged files": summary, then a table; the original and the JSON reports open from the real API. */
-export function FailedFilesCard() {
+export function FailedFilesCard({ range = 'all' }: { range?: TimeRange }) {
   const { status, recheck } = useBackendStatus()
   const [data, setData] = useState<IngestFailed>()
   const [error, setError] = useState('')
@@ -25,16 +27,17 @@ export function FailedFilesCard() {
       {status === 'offline' ? <BackendOffline onRetry={recheck} />
         : error ? <p className="dc-error" role="alert">Could not load: {error} <button type="button" className="dc-btn dc-btn--sm" onClick={() => { setError(''); load() }}>Retry</button></p>
         : !data ? <p className="dc-empty" role="status">Loading...</p>
-        : <Body data={data} details={details} onDetails={() => setDetails((v) => !v)} />}
+        : <Body data={data} range={range} details={details} onDetails={() => setDetails((v) => !v)} />}
     </div>
   )
 }
 
-function Body({ data, details, onDetails }: { data: IngestFailed; details: boolean; onDetails: () => void }) {
+function Body({ data: all, range, details, onDetails }: { data: IngestFailed; range: TimeRange; details: boolean; onDetails: () => void }) {
+  const data = useMemo(() => failedInRange(all, range, Date.now()), [all, range])
   const rows = failedRows(data)
   const groups = groupByFile(rows)
   const { shown, moreCount, more } = useShown(groups.length, 20, groups.length)
-  if (rows.length === 0) return <p className="dc-empty">Nothing failed or flagged. Every file in the last runs went through.</p>
+  if (rows.length === 0) return <p className="dc-empty">{emptyText(range, 'Nothing failed or flagged. Every file in the last runs went through.')}</p>
   const codes = countByCode(rows)
   const totals = failureTotals(data)
   return (
@@ -79,7 +82,7 @@ function Row({ row, note, toggle, earlier }: { row: FailedRow; note?: string; ea
     <tr className={earlier ? 'ingest-failed-earlier' : undefined}>
       <td><span className="ingest-name">{row.file}</span><span className="ingest-sub">{note ?? 'earlier run'}{!note && ` (${row.kind === 'flag' ? 'flagged chunk' : 'failed file'})`}</span>
         {toggle && <button type="button" className="dc-btn dc-btn--ghost dc-btn--sm" aria-expanded={toggle.open} onClick={toggle.onClick}>{toggle.open ? 'Hide earlier runs' : `Show earlier runs (${toggle.count})`}</button>}</td>
-      <td className="dc-mono">{row.run}</td>
+      <td><RunLabel run_id={row.run} run_name={row.run_name} source={row.source} areas={['ingest']} /></td>
       <td>{row.stage === '-' ? '\u2013' : row.stage}</td>
       <td><span className={`dc-tag ${row.kind === 'flag' ? 'dc-tag--warn' : 'dc-tag--bad'}`}>{row.code}</span></td>
       <td className="ingest-failed-msg">{row.message}</td>

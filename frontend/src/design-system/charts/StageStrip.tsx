@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChartTip } from './ChartTip'
 import { toneVar, useElementWidth } from './chart-utils'
+import { fitLabel } from './stage-label'
 import type { TipState, Tone } from './chart-utils'
 import './charts.css'
 
@@ -45,11 +46,16 @@ export function StageStrip({ stages, title, desc }: StageStripProps) {
           const last = col === perRow - 1 || i === stages.length - 1
           const pts = `${x0},${y0} ${x0 + w - (last ? 0 : tip_)},${y0} ${x0 + w},${y0 + rowH / 2} ${x0 + w - (last ? 0 : tip_)},${y0 + rowH} ${x0},${y0 + rowH}`
           const cx = x0 + (w - (last ? 0 : tip_)) / 2
+          const lines = fitLabel(s.label, w - tip_ - 10)
+          const detail = w >= 96 ? s.detail : undefined
+          const base = detail ? (lines.length > 1 ? 17 : 22) : lines.length > 1 ? 25 : 31
           return (
             <g key={s.id} onPointerEnter={() => setTip({ x: cx, y: y0 - 2, title: s.label, rows: [{ label: STATUS_WORD[s.status], value: s.detail ?? '', tone: STATUS_TONE[s.status] }] })} onPointerLeave={() => setTip(null)}>
               <polygon points={last ? `${x0},${y0} ${x0 + w},${y0} ${x0 + w},${y0 + rowH} ${x0},${y0 + rowH}` : pts} fill={tone} fillOpacity={s.status === 'waiting' ? 0.12 : 0.2} stroke={tone} strokeWidth={1.2} />
-              <text className="chart__stage-label" x={cx} y={y0 + (s.detail ? 22 : 31)} textAnchor="middle">{w < 96 && s.label.length > 9 ? `${s.label.slice(0, 8)}…` : s.label}</text>
-              {s.detail && w >= 96 && <text className="chart__axis" x={cx} y={y0 + 39} textAnchor="middle">{s.detail.length > w / 6.2 ? `${s.detail.slice(0, Math.floor(w / 6.2) - 1)}…` : s.detail}</text>}
+              <text className="chart__stage-label" x={cx} textAnchor="middle">
+                {lines.map((l, k) => <tspan key={k} x={cx} y={y0 + base + k * 13}>{l}</tspan>)}
+              </text>
+              {detail && <text className="chart__axis" x={cx} y={y0 + (lines.length > 1 ? 47 : 39)} textAnchor="middle">{detail.length > w / 6.2 ? `${detail.slice(0, Math.floor(w / 6.2) - 1)}…` : detail}</text>}
             </g>
           )
         })}

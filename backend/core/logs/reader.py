@@ -276,6 +276,7 @@ def area_stats(area: str, range: str = "24h", now: datetime | None = None, logs_
         row = top.setdefault((e["level"], e["text"]), {"text": e["text"], "level": e["level"], "count": 0, "last_time": e["time"], "line": e["line"]})
         row["count"] += 1
         row["last_time"], row["line"] = e["time"], e["line"]
+        row.update(run_fields(e["fields"]))  # the run of the last occurrence
     top_messages = sorted(top.values(), key=lambda r: (-r["count"], r["text"]))[:8]
     label = _RANGE_LABEL[range]
     return {
@@ -308,6 +309,11 @@ def area_overview(area: str, now: datetime | None = None, logs_dir: Path | None 
     }
 
 
+def run_fields(fields: dict[str, str]) -> dict[str, str]:
+    """The run a line belongs to as {run_id, run_name, source} (empty strings for a line without a run)."""
+    return {"run_id": fields.get("run_id", ""), "run_name": fields.get("run_name", ""), "source": fields.get("source", ""), "phase": fields.get("phase", "")}
+
+
 def raw_lines(area: str, from_line: int = 1, to_line: int | None = None, logs_dir: Path | None = None) -> dict[str, Any]:
     """Lines from_line..to_line (1-based, inclusive) as {total, from, to, lines: [{n, text, level}]}."""
     lines = _all_lines(area, logs_dir)
@@ -317,7 +323,7 @@ def raw_lines(area: str, from_line: int = 1, to_line: int | None = None, logs_di
     out = []
     for n in range(lo, hi + 1):
         parsed = parse_line(lines[n - 1])
-        out.append({"n": n, "text": lines[n - 1], "level": parsed["level"] if parsed else None})
+        out.append({"n": n, "text": lines[n - 1], "level": parsed["level"] if parsed else None, **run_fields(parsed["fields"] if parsed else {})})
     return {"total": total, "from": lo, "to": hi if out else lo - 1, "lines": out}
 
 
@@ -333,3 +339,54 @@ def line_at_time(area: str, moment: datetime | str, last: bool = False, logs_dir
 def log_files(area: str, logs_dir: Path | None = None) -> list[Path]:
     """Files of an area, oldest first (for the download)."""
     return _files(area, logs_dir)
+
+
+RUNS_MAX = 200
+
+
+def list_runs(range: str = "24h", now: datetime | None = None, logs_dir: Path | None = None) -> dict[str, Any]:
+    """Runs seen in the logs over the range: lines grouped by their run_id field, newest activity first (max 200).
+
+    Lines without a run_id (older files, background work) are not listed. name and source come from the first
+    line of the run that carries them.
+    """
+    if range not in RANGES:
+        raise ValueError(f"unknown range {range!r}; expected one of {', '.join(RANGES)}")
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    start = now - RANGES[range]
+    runs: dict[str, dict[str, Any]] = {}
+    for area in READ_AREAS:
+        for e in _parsed(area, logs_dir):
+            run_id = e["fields"].get("run_id")
+            if not run_id or not start <= e["moment"] <= now:
+                continue
+            run = runs.setdefault(run_id, {"run_id": run_id, "run_name": "", "source": "", "phase": "", "areas": set(), "first_time": e["time"], "last_time": e["time"], "total": 0, "errors": 0, "warnings": 0, "_phase_at": ""})
+            if e["time"] < run["first_time"] or (e["time"] == run["first_time"] and not run["run_name"]):
+                run["first_time"] = e["time"]
+            run["last_time"] = max(run["last_time"], e["time"])
+            run["run_name"] = run["run_name"] or e["fields"].get("run_name", "")
+            run["source"] = run["source"] or e["fields"].get("source", "")
+            if e["fields"].get("phase") and e["time"] >= run["_phase_at"]:  # the latest step seen
+                run["phase"], run["_phase_at"] = e["fields"]["phase"], e["time"]
+            run["areas"].add(area)
+            run["total"] += 1
+            run["errors"] += e["level"] == "ERROR"
+            run["warnings"] += e["level"] == "WARN"
+    rows = sorted(runs.values(), key=lambda r: r["last_time"], reverse=True)[:RUNS_MAX]
+    for r in rows:
+        r.pop("_phase_at")
+        r["areas"] = [a for a in READ_AREAS if a in r["areas"]]
+    return {"runs": rows}
+
+
+def run_index(logs_dir: Path | None = None) -> dict[str, dict[str, str]]:
+    """{run_id: {run_name, source}} from every log line that carries them (any age), for rows that only know a run id."""
+    found: dict[str, dict[str, str]] = {}
+    for area in READ_AREAS:
+        for e in _parsed(area, logs_dir):
+            run_id = e["fields"].get("run_id")
+            if run_id:
+                row = found.setdefault(run_id, {"run_name": "", "source": ""})
+                row["run_name"] = row["run_name"] or e["fields"].get("run_name", "")
+                row["source"] = row["source"] or e["fields"].get("source", "")
+    return found

@@ -1,13 +1,10 @@
-import type { Feed, FeedCategory, FeedFile, FeedFileStatus } from '../../../../api/dev-types'
+import type { Feed, FeedCategory, FeedFile } from '../../../../api/dev-types'
 
 export const FEEDS_PAGE = 5
 export const FILES_PAGE = 10
 
 /** Label per category: adding a category later is one entry here (plus the FeedCategory type). */
 export const CATEGORY_LABEL: Record<FeedCategory, string> = { file: 'Files' }
-
-export type FeedStatusFilter = FeedFileStatus | 'all'
-export const FEED_FILE_STATUSES: FeedStatusFilter[] = ['all', 'indexed', 'failed', 'flagged']
 
 export interface CategoryGroup { category: FeedCategory; files: FeedFile[] }
 
@@ -24,21 +21,6 @@ export function groupByCategory(files: FeedFile[]): CategoryGroup[] {
 
 export function showCategoryHeadings(groups: CategoryGroup[]): boolean {
   return groups.length > 1
-}
-
-export function filterFiles(files: FeedFile[], status: FeedStatusFilter): FeedFile[] {
-  return status === 'all' ? files : files.filter((f) => f.status === status)
-}
-
-/** First `shown` items and how many are left. */
-export function paginate<T>(items: T[], shown: number): { visible: T[]; left: number } {
-  const n = Math.max(0, shown)
-  return { visible: items.slice(0, n), left: Math.max(0, items.length - n) }
-}
-
-/** Next page size to show, never above the total, and "left" count for the button label. */
-export function nextShown(shown: number, total: number, page: number): number {
-  return Math.min(total, shown + page)
 }
 
 export type FileActionId = 'error-line' | 'original' | 'failed-copy'

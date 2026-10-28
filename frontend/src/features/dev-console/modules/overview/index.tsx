@@ -1,162 +1,107 @@
 import './overview.css'
 import { usePageContext } from '../../assistant/page-context'
-import { Link } from 'react-router-dom'
-import type { AttentionItem, OverviewData } from '../../../../api/dev-types'
-import { formatAgo } from '../../../../api/dev-logic'
-import { getAnalyticsOverview } from '../../../../api/dev-real'
-import { Delta, LineChart, MetricRow, MetricTile, Sparkline, StackedBar, StageStrip } from '../../../../design-system'
-import { AsyncView, Briefing, ModulePage, RawLogLink } from '../../components'
-import { withAnswerKpis } from '../../../../api/answers-mock'
+import { useSearchParams } from 'react-router-dom'
+import { getAnalyticsOverview, getAnalyticsReport, LOG_RANGE_LABEL, type LogRange } from '../../../../api/dev-real'
+import type { AnswersSlice } from '../../../../api/analytics-types'
+import { withAnswerKpis, mockAnswersReport } from '../../../../api/answers-mock'
+import { AsyncView, Briefing, ModulePage, ReportSlice } from '../../components'
 import { useLiveAnalytics } from '../../analytics-source'
 import { useAsync } from '../../hooks'
-import { worstArea } from './logic'
-import { DEV_MODULES, modulePath } from '../../registry'
+import { Answers } from './Answers'
+import { Gaps } from './Gaps'
+import { Now } from './Now'
+import { Usage } from './Usage'
 
-const SEVERITY: Record<AttentionItem['severity'], { label: string; cls: string }> = {
-  bad: { label: 'Problem', cls: 'dc-tag dc-tag--bad' },
-  warn: { label: 'Check', cls: 'dc-tag dc-tag--warn' },
-  info: { label: 'Idea', cls: 'dc-tag' },
-}
+const TABS = [
+  { id: 'now', label: 'Now' },
+  { id: 'usage', label: 'Usage' },
+  { id: 'answers', label: 'Answers' },
+  { id: 'gaps', label: 'API gaps' },
+] as const
+type TabId = (typeof TABS)[number]['id']
+const RANGES: LogRange[] = ['24h', '7d', '30d']
+const RANGE_BUTTON: Record<LogRange, string> = { '24h': '24 h', '7d': '7 d', '30d': '30 d' }
 
-const ANSWER_KPIS = new Set<string>(['first_try_pass', 'retried', 'partial', 'thumbs_up'])
-
-function moduleLabel(id: AttentionItem['module']): string {
-  return DEV_MODULES.find((m) => m.id === id)?.label ?? id
-}
-
-function Content({ o, live }: { o: OverviewData; live?: boolean }) {
-  const now = live ? new Date() : undefined // real data is read against the real clock, the mock against the mock clock
-  usePageContext({
-    tab: '',
-    title: 'Overview',
-    context: {
-      live: !!live,
-      kpis: o.kpis.map((k) => ({ id: k.id, label: k.label, value: k.value })),
-      needs_attention: o.attention.slice(0, 5).map((a) => ({ severity: a.severity, text: a.text, module: a.module })),
-      last_run: { files: o.last_run.files, failed: o.last_run.failed },
-      errors_by_area: o.errors_by_area.slice(0, 8),
-    },
-  })
-  const days = o.questions_per_day
-  const total14 = days.reduce((s, d) => s + d.count, 0)
+function NowTab() {
+  const live = useLiveAnalytics(getAnalyticsOverview, [])
+  const mock = useAsync((c) => c.getOverview())
+  if (!live.settled) return <div className="dc-card dc-empty" role="status">Loading...</div>
+  if (live.data) return <Now o={live.data} live />
   return (
-    <div className="dc-stack">
-      <section className="dc-card" data-assist-id="overview-briefing" aria-labelledby="overview-briefing">
-        <div className="dc-card__head">
-          <h2 className="dc-card__title" id="overview-briefing">Briefing</h2>
-          <span className="dc-faint">Updated {formatAgo(o.briefing.generated_at, now)}</span>
-        </div>
-        <Briefing lines={o.briefing.lines} />
-      </section>
-
-      <MetricRow role="list" aria-label="Key numbers">
-        {o.kpis.map((k) => (
-          <MetricTile key={k.id} role="listitem" data-assist-id={`kpi-${k.id.replace(/_/g, '-')}`} label={k.label}
-            value={<div className="overview-kpi__row"><span>{k.value}</span>{k.trend && <div style={{ width: 70 }}><Sparkline values={k.trend} ariaLabel={`${k.label}, last 14 days`} /></div>}</div>}
-            hint={k.hint}
-            footer={(k.module || k.log) && (
-              <div className="overview-links">
-                {k.module && <Link to={ANSWER_KPIS.has(k.id) ? `${modulePath(k.module)}?tab=answers` : modulePath(k.module)} className="dc-link">Open {moduleLabel(k.module)}</Link>}
-                {k.log && <RawLogLink log={k.log} />}
-              </div>
-            )}>
-            {k.compare && <div className="overview-kpi__delta"><Delta current={k.raw} compare={k.compare} /> <span className="dc-kpi__hint">vs previous period</span></div>}
-          </MetricTile>
-        ))}
-      </MetricRow>
-
-      <div className="dc-grid" style={{ ['--dc-min' as string]: '340px' }}>
-        <section className="dc-card" data-assist-id="overview-questions-chart" aria-labelledby="overview-q">
-          <div className="dc-card__head">
-            <h2 className="dc-card__title" id="overview-q">Questions per day</h2>
-            <span className="dc-faint">{total14} in 14 days</span>
-          </div>
-          <LineChart
-            title="Questions per day, last 14 days"
-            desc="Number of questions asked in the chat each day over the last 14 days."
-            labels={days.map((d) => d.date.slice(5))}
-            series={[{ id: 'q', label: 'Questions', values: days.map((d) => d.count) }]}
-            area
-          />
-          <RawLogLink log={{ area: 'api' }} />
-        </section>
-
-        <section className="dc-card" data-assist-id="overview-last-run" aria-labelledby="overview-run">
-          <div className="dc-card__head">
-            <h2 className="dc-card__title" id="overview-run">Last index run</h2>
-            <span className="dc-faint">{o.last_run.started_at ? formatAgo(o.last_run.started_at, now) : ''}</span>
-          </div>
-          {o.last_run.stages.length === 0 ? (
-            <p className="dc-empty">No index run yet.</p>
-          ) : (
-            <>
-              <StageStrip title="Last index run by stage" desc={`${o.last_run.files} files, ${o.last_run.failed} failed`} stages={o.last_run.stages} />
-              <p className="overview-note">{o.last_run.files} files, {o.last_run.failed} failed.</p>
-            </>
-          )}
-          <div className="overview-links">
-            <Link to={modulePath('ingest')} className="dc-link">Open Data sources</Link>
-            <RawLogLink log={o.last_run.log} />
-          </div>
-        </section>
-
-        <section className="dc-card" data-assist-id="overview-errors-chart" aria-labelledby="overview-err">
-          <div className="dc-card__head"><h2 className="dc-card__title" id="overview-err">Errors by area, 7 days</h2></div>
-          <StackedBar
-            title="Errors and warnings by area, last 7 days"
-            orientation="horizontal"
-            labels={o.errors_by_area.map((e) => e.area)}
-            series={[
-              { id: 'errors', label: 'Errors', tone: 'bad', values: o.errors_by_area.map((e) => e.errors) },
-              { id: 'warnings', label: 'Warnings', tone: 'warn', values: o.errors_by_area.map((e) => e.warnings) },
-            ]}
-          />
-          {worstArea(o.errors_by_area) && <p className="overview-note">{worstArea(o.errors_by_area)}</p>}
-          <div className="overview-links">
-            <RawLogLink log={o.errors_log} />
-            <Link to={modulePath('logs')} className="dc-link">Open Logs</Link>
-          </div>
-        </section>
-      </div>
-
-      <section className="dc-card" data-assist-id="overview-attention" aria-labelledby="overview-att">
-        <div className="dc-card__head"><h2 className="dc-card__title" id="overview-att">Needs attention</h2></div>
-        {o.attention.length === 0 ? (
-          <p className="dc-empty">Nothing needs attention.</p>
-        ) : (
-          <ul className="overview-attention">
-            {o.attention.map((a) => (
-              <li key={a.id}>
-                <span className={SEVERITY[a.severity].cls}>{SEVERITY[a.severity].label}</span>
-                <span className="overview-attention__text">{a.text}</span>
-                <span className="overview-attention__links">
-                  <Link to={modulePath(a.module)} className="dc-link">Open {moduleLabel(a.module)}</Link>
-                  {a.log && <RawLogLink log={a.log} />}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+    <>
+      <p className="dc-card dc-empty" role="status">Showing demo data. {live.reason}</p>
+      <AsyncView state={mock}>{(o) => <Now o={{ ...o, kpis: withAnswerKpis(o.kpis) }} />}</AsyncView>
+    </>
   )
 }
 
-export default function Module() {
-  const live = useLiveAnalytics(getAnalyticsOverview, [])
-  const mock = useAsync((c) => c.getOverview())
+function AnswersTab({ range }: { range: LogRange }) {
+  const live = useLiveAnalytics<AnswersSlice>(() => getAnalyticsReport('answers', range), [range])
+  if (!live.settled) return <div className="dc-card dc-empty" role="status">Loading...</div>
+  const label = LOG_RANGE_LABEL[range].toLowerCase()
   return (
-    <ModulePage title="Overview" subtitle="How the knowledge base is doing right now.">
-      {!live.settled ? (
-        <div className="dc-card dc-empty" role="status">Loading...</div>
-      ) : live.data ? (
-        <Content o={live.data} live />
-      ) : (
-        <>
-          <p className="dc-card dc-empty" role="status">Showing demo data. {live.reason}</p>
-          <AsyncView state={mock}>{(o) => <Content o={{ ...o, kpis: withAnswerKpis(o.kpis) }} />}</AsyncView>
-        </>
+    <>
+      {!live.data && <p className="dc-card dc-empty overview-demo" role="status">Showing demo data. {live.reason}</p>}
+      <Answers a={live.data ?? mockAnswersReport(range)} range={label} now={live.data ? new Date() : undefined} />
+    </>
+  )
+}
+
+function TabBriefing({ line }: { line: Parameters<typeof Briefing>[0]['lines'][number] }) {
+  return <div className="overview-brief dc-card" data-assist-id="overview-tab-briefing"><Briefing lines={[line]} /></div>
+}
+
+export default function Module() {
+  const [params, setParams] = useSearchParams()
+  const rawTab = params.get('tab')
+  const rawRange = params.get('range')
+  const tab: TabId = TABS.some((t) => t.id === rawTab) ? (rawTab as TabId) : 'now'
+  const range: LogRange = RANGES.find((r) => r === rawRange) ?? '7d'
+  const set = (k: string, v: string) => {
+    const next = new URLSearchParams(params)
+    next.set(k, v)
+    setParams(next, { replace: true })
+  }
+  const go = (id: TabId) => { set('tab', id) }
+  const label = LOG_RANGE_LABEL[range].toLowerCase()
+  usePageContext({ tab, title: `Overview: ${TABS.find((t) => t.id === tab)?.label ?? tab}`, context: tab === 'now' ? {} : { range: label } })
+  return (
+    <ModulePage
+      title="Overview"
+      subtitle="How the knowledge base is doing now, and how it changed over time."
+      actions={tab === 'now' ? undefined : (
+        <div className="dc-seg" data-assist-id="overview-range" role="group" aria-label="Time range">
+          {RANGES.map((r) => <button key={r} type="button" className="dc-seg__btn" aria-pressed={r === range} onClick={() => set('range', r)}>{RANGE_BUTTON[r]}</button>)}
+        </div>
       )}
+    >
+      <div className="dc-tabs" role="tablist" aria-label="Overview sections">
+        {TABS.map((t, i) => (
+          <button key={t.id} type="button" role="tab" id={`overview-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="overview-panel" tabIndex={tab === t.id ? 0 : -1} className="dc-tab" data-assist-id={`overview-tab-${t.id}`} onClick={() => go(t.id)}
+            onKeyDown={(e) => {
+              const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+              if (!d) return
+              e.preventDefault()
+              const next = TABS[(i + d + TABS.length) % TABS.length].id
+              go(next)
+              requestAnimationFrame(() => document.getElementById(`overview-tab-${next}`)?.focus())
+            }}>{t.label}</button>
+        ))}
+      </div>
+      <div role="tabpanel" data-assist-id="overview-panel" id="overview-panel" aria-labelledby={`overview-tab-${tab}`}>
+        {tab === 'now' && <NowTab />}
+        {tab === 'answers' && <AnswersTab range={range} />}
+        {tab === 'usage' && (
+          <ReportSlice tab="usage" range={range}>
+            {(u) => <><TabBriefing line={u.briefing} /><Usage u={u} range={label} /></>}
+          </ReportSlice>
+        )}
+        {tab === 'gaps' && (
+          <ReportSlice tab="gaps" range={range}>
+            {(g, live) => <><TabBriefing line={g.briefing} /><Gaps g={g} now={live ? new Date() : undefined} /></>}
+          </ReportSlice>
+        )}
+      </div>
     </ModulePage>
   )
 }

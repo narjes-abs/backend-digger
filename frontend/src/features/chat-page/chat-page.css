@@ -124,6 +124,16 @@
 .bubble--assistant { align-self: flex-start; background: var(--surface-raised); }
 .bubble--error { border: 1px solid var(--bad); color: var(--bad); }
 
+/* progress lines while an answer loads: older lines fade, the current one is full strength */
+.progress { display: flex; flex-direction: column; gap: 2px; }
+.progress__line { display: flex; align-items: center; gap: 8px; color: var(--text-muted); opacity: 0.6; }
+.progress__icon { flex: none; width: 14px; height: 14px; font-size: 12px; line-height: 14px; text-align: center; }
+.progress__line--now .progress__icon { border: 2px solid var(--edge); border-top-color: var(--accent); border-radius: 50%; animation: progress-spin 0.8s linear infinite; }
+@keyframes progress-spin { to { transform: rotate(360deg); } }
+.progress__line--now { color: inherit; opacity: 1; animation: progress-in 200ms ease-out; }
+@keyframes progress-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .progress__line--now, .progress__line--now .progress__icon { animation: none; } }
+
 /* ---- cards ---- */
 .card {
   display: flex;

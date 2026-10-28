@@ -37,6 +37,12 @@ def areas():
     return [reader.area_overview(a) for a in reader.READ_AREAS]
 
 
+@router.get("/runs")
+def runs(range: str = Query("24h", pattern="^(24h|7d|30d)$")):
+    """Runs (ingest, evaluation, chat) found in the logs: id, name, source, areas, first/last time, line/error/warning counts."""
+    return reader.list_runs(range)
+
+
 @router.get("/search")
 def search(
     q: str = Query("", max_length=500, description="Filter language, see docs/design-dev-console.md section 4.6; area: filters the areas"),

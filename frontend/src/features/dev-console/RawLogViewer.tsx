@@ -2,6 +2,7 @@ import './modules/logs/rawlog.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { isRealLogArea, type LogRawLine, type RealLogArea } from '../../api/dev-real'
+import { RunLabel } from '../../design-system'
 import { BackendOffline } from './components/BackendOffline'
 import { ModulePage } from './components/ModulePage'
 import { RAW_PAGE, rawWindowStart, tailStart } from './modules/logs/logic'
@@ -143,6 +144,7 @@ export function RawLogViewer() {
                 className={`dc-rawlog__line${l.n === target ? ' is-target' : ''}${inRange.has(l.n) ? ' is-range' : ''}${l.level === 'ERROR' ? ' is-error' : l.level === 'WARN' ? ' is-warn' : ''}`}
               >
                 <a className="dc-rawlog__no" href={`#L${l.n}`} aria-label={`Line ${l.n}`}>{l.n}</a>
+                <span className="dc-rawlog__run"><RunLabel run_id={l.run_id} run_name={l.run_name} source={l.source} phase={l.phase} areas={l.run_id ? [area] : []} /></span>
                 <code>{l.text}</code>
               </div>
             ))}

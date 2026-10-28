@@ -7,14 +7,14 @@ import type { LiveDocument, LiveSource, MockResult, ReindexResult } from './inge
 const json = { 'Content-Type': 'application/json' }
 const enc = encodeURIComponent
 
-export function uploadFiles(files: File[]): Promise<{ run_id: string; files: string[] }> {
+export function uploadFiles(files: File[], slow = false): Promise<{ run_id: string; files: string[] }> {
   const form = new FormData()
   for (const f of files) form.append('files', f, f.name)
-  return request('/ingest/upload', { method: 'POST', body: form })
+  return request(`/ingest/upload${slow ? '?slow=true' : ''}`, { method: 'POST', body: form })
 }
 export const getSources = () => request<LiveSource[]>('/ingest/sources')
 export const getDocuments = (status?: string) => request<LiveDocument[]>(`/ingest/documents${status ? `?status=${enc(status)}` : ''}`)
-export const reindex = (body: { doc_ids?: string[]; files?: string[]; force?: boolean }) =>
+export const reindex = (body: { doc_ids?: string[]; files?: string[]; force?: boolean; slow?: boolean }) =>
   request<ReindexResult>('/ingest/reindex', { method: 'POST', headers: json, body: JSON.stringify(body) })
 export const removeDocument = (id: string) => request<{ deleted: string; chunks: number }>(`/ingest/documents/${enc(id)}`, { method: 'DELETE' })
 export const getFeeds = (limit: number, offset: number) => request<Feed[]>(`/ingest/feeds?limit=${limit}&offset=${offset}`)

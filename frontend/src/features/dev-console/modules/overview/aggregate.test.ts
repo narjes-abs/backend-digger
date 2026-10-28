@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busiestPoint, costPerQuestion, formatAge, formatMoney, formatMs, formatPct, isRange, sortByAge, sortGaps } from './aggregate'
+import { busiestPoint, costPerQuestion, formatMoney, formatMs, formatPct, sortGaps } from './aggregate'
 
 describe('aggregate', () => {
   it('costPerQuestion handles zero', () => {
@@ -20,16 +20,6 @@ describe('aggregate', () => {
     ]
     expect(sortGaps(rows).map((r) => r.api)).toEqual(['c', 'b', 'a'])
     expect(rows[0].api).toBe('a')
-  })
-  it('sortByAge oldest first', () => expect(sortByAge([{ age_days: 1 }, { age_days: 9 }]).map((r) => r.age_days)).toEqual([9, 1]))
-  it('formatAge', () => {
-    expect(formatAge(0.8)).toBe('today')
-    expect(formatAge(1.4)).toBe('1 day')
-    expect(formatAge(9.1)).toBe('9 days')
-  })
-  it('isRange', () => {
-    expect(isRange('7d')).toBe(true)
-    expect(isRange('1y')).toBe(false)
   })
 })
 

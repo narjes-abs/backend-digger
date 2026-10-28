@@ -4,6 +4,9 @@ import { ActionLink, RowActions } from '../actions/ActionLink'
 import { Fold } from './Fold'
 import { MetricRow, MetricTile } from './MetricTile'
 import { ScrollList } from './ScrollList'
+import { RunLabel } from './RunLabel'
+import { DetailPanel } from './DetailPanel'
+import { NodeChip } from './NodeChip'
 
 type Row = { id: number; name: string }
 const rows: Row[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
@@ -66,14 +69,53 @@ describe('ScrollList data mode', () => {
     expect(h).toContain('width:640px')
     expect(h).toContain('width:300px')
   })
-  it('is a plain table without a scroll box when it fits on one page and plainWhenShort is set', () => {
-    const h = renderToStaticMarkup(<ScrollList label="L" rows={rows} rowKey={(r: Row) => r.id} columns={columns} page={20} plainWhenShort />)
-    expect(h).toContain('dc-table-wrap')
-    expect(h).not.toContain('dc-scrollbox')
+  it('keeps its fixed height however few rows there are', () => {
+    const h = renderToStaticMarkup(<ScrollList label="L" rows={rows.slice(0, 1)} rowKey={(r: Row) => r.id} columns={columns} page={20} height={300} />)
+    expect(h).toContain('dc-scrollbox')
+    expect(h).toContain('height:300px')
+    expect(h).not.toContain('max-height')
   })
   it('still wraps your own markup', () => {
     const h = renderToStaticMarkup(<ScrollList label="Own"><p>mine</p></ScrollList>)
     expect(h).toContain('dc-scrollbox')
     expect(h).toContain('mine')
+  })
+})
+
+describe('RunLabel', () => {
+  it('shows who, run and phase; a button only with onClick; a dash without a run', () => {
+    const tag = renderToStaticMarkup(<RunLabel run_id="r1" run_name="Ingest" source="console" phase="Embedding" />)
+    expect(tag).toContain('dev | Ingest | Embedding')
+    expect(tag).not.toContain('<button')
+    expect(renderToStaticMarkup(<RunLabel run_id="r1" run_name="Search" source="user" onClick={() => undefined} />)).toContain('<button')
+    expect(renderToStaticMarkup(<RunLabel />)).toContain('>-<')
+  })
+})
+
+describe('DetailPanel', () => {
+  it('renders title, kind, close button and footer; no close button without onClose', () => {
+    const h = renderToStaticMarkup(<DetailPanel title="T1" kind="source" onClose={() => undefined} footer={<i>FOOT</i>} data-assist-id="dp"><b>BODY</b></DetailPanel>)
+    expect(h).toContain('dc-card ds-detail')
+    expect(h).toContain('data-assist-id="dp"')
+    expect(h).toContain('source')
+    expect(h).toContain('aria-label="Close"')
+    expect(h.indexOf('BODY')).toBeLessThan(h.indexOf('FOOT'))
+    expect(renderToStaticMarkup(<DetailPanel title="T" />)).not.toContain('ds-detail__close')
+  })
+})
+
+describe('NodeChip', () => {
+  it('shows dot colour from the tone, label, tag and warn border', () => {
+    const h = renderToStaticMarkup(<NodeChip tone={2} label="doc" tag="0.8" warn onClick={() => undefined} />)
+    expect(h).toContain('var(--chart-2)')
+    expect(h).toContain('ds-node-chip--warn')
+    expect(h).toContain('0.8')
+    expect(h).toContain('type="button"')
+    expect(h).not.toContain('disabled')
+  })
+  it('is inert without onClick and defaults to the muted tone', () => {
+    const h = renderToStaticMarkup(<NodeChip label="x" />)
+    expect(h).toContain('disabled')
+    expect(h).toContain('var(--text-faint)')
   })
 })

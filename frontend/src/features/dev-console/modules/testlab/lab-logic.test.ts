@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TestRow } from '../../../../api/dev-types'
-import { disagreements, formatDelta, formatMs, formatPct, summaryDelta } from './lab-logic'
+import { disagreements, formatDelta, formatMs, formatPct, modeFromParams, summaryDelta } from './lab-logic'
 
 const row = (id: string, hit: boolean): TestRow => ({ question_id: id, hit, score: 0.5, ms: 100, answer: '', retrieved: [] })
 
@@ -22,5 +22,16 @@ describe('lab-logic', () => {
   })
   it('disagreements', () => {
     expect(disagreements([row('a', true), row('b', false), row('c', true)], [row('a', true), row('b', true)])).toEqual(['b'])
+  })
+})
+
+describe('modeFromParams', () => {
+  it('reads ?mode and keeps the old ?tab=search link working', () => {
+    expect(modeFromParams(new URLSearchParams(''))).toBe('profile')
+    expect(modeFromParams(new URLSearchParams('mode=custom'))).toBe('custom')
+    expect(modeFromParams(new URLSearchParams('tab=search'))).toBe('custom')
+    expect(modeFromParams(new URLSearchParams('tab=playground'))).toBe('profile')
+    expect(modeFromParams(new URLSearchParams('mode=profile&tab=search'))).toBe('profile')
+    expect(modeFromParams(new URLSearchParams('mode=nope'))).toBe('profile')
   })
 })

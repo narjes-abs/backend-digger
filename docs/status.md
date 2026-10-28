@@ -9,7 +9,7 @@ which APIs a new feature needs. Also the Sprint 2 Part 5 course project (LangCha
 - Pipeline "LLM" step: model + backup + reasoning effort per use (user chat, corrective RAG, evaluation answer,
   evaluation judge, assistant) from a 5-model registry with built-in prices; backup on provider errors, 60 s sticky
   cooldown. `JUDGE_MODEL` and price env vars are no longer used.
-- Developer console: answer-check KPIs (Overview), Reports → Answer check + feedback list, fallbacks in Errors,
+- Developer console: answer-check KPIs (Overview), Overview → Answers + feedback list, fallbacks in Logs (Errors fold),
   Evaluation Compare "Find the winner" over 2-20 runs (`evaluation-module.md`, `design-dev-console.md`).
 - Open: guardrails upgrade (next topic), user/developer access split, 8 pending diagram items.
 The sections below are the older history.
@@ -21,7 +21,7 @@ logs in `data/logs/<area>.log` (same format as the console mocks). Retrieval bui
 thin FastAPI in `backend/api/app.py` (`uv run --directory backend uvicorn api.app:app --port 8000`); console Test lab
 "Search compare" and Data sources "Failed and flagged files" use it. Course mapping in `project-plan.md`. Evaluation module built
 (`docs/evaluation-module.md`): test set in `data/eval/testset.json`, retrieval metrics + RAGAs (0.4.3) + simple RAG
-chain, runs and A/B compare in the console (Evaluation), trends in Reports → Quality. Agent built (`docs/agent-module.md`):
+chain, runs and A/B compare in the console (Evaluation), trends in Evaluation → Quality trends. Agent built (`docs/agent-module.md`):
 input guards, query translation, 4 tools, create_agent + SQLite checkpointer + tool budget (4), `POST /chat` SSE; chat
 page runs on real data with `VITE_API_MODE=real` (preview config `chat-page-real` + `backend-api`). Next: tool-call
 evaluation (expected-tool test set) in the Evaluation module, then A/B simple RAG vs agent.

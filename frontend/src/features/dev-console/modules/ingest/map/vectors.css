@@ -1,0 +1,15 @@
+.vm-canvas { position: relative; }
+.vm-svg { display: block; touch-action: none; cursor: grab; border-radius: var(--radius-card); user-select: none; }
+.vm-svg:active { cursor: grabbing; }
+.vm-bg { fill: var(--surface); stroke: var(--rule); }
+.vm-dot { stroke: var(--ground); stroke-width: 1; cursor: pointer; }
+.vm-dot:focus-visible { outline: none; stroke: var(--text); stroke-width: 2; }
+.vm-dot--stale { fill: var(--text-faint); opacity: 0.45; }
+.vm-dot--dim { opacity: 0.3; }
+.vm-dup { fill: none; stroke: var(--warn); stroke-width: 1.5; pointer-events: none; }
+.vm-dup-line { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; pointer-events: none; }
+.vm-sel { fill: none; stroke: var(--accent-strong); stroke-width: 2; pointer-events: none; }
+.vm-star { fill: var(--accent-strong); stroke: var(--text); stroke-width: 1.2; pointer-events: none; }
+.vm-link line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
+.vm-score { fill: var(--text); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--ground); stroke-width: 3px; pointer-events: none; }
+.vm-zoom { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }

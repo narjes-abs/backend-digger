@@ -77,7 +77,7 @@ export function flowSteps(v: Values): FlowStep[] {
     { id: 'load', label: 'Load', value: 'sources', href: '/dev/ingest' },
     { id: 'chunking', label: 'Chunk', value: `${num(v.chunk_size)}/${num(v.chunk_overlap)}`, card: 'chunking' },
     { id: 'embedding', label: 'Embed', value: shortModel(v.embedding_model), card: 'embedding' },
-    { id: 'store', label: 'Store', value: 'vectors + BM25', href: '/dev/vectors' },
+    { id: 'store', label: 'Store', value: 'vectors + BM25', href: '/dev/ingest' },
     { id: 'retrieval', label: 'Retrieve', value: `${str(v.retrieval_default_mode)} · k ${num(v.retrieval_k)}`, card: 'retrieval' },
     { id: 'generation', label: 'Generate', value: `${shortModel(v.chat_model)}${effort}`, card: 'generation' },
     { id: 'agent', label: 'Agent', value: `${num(v.agent_max_tool_calls)} calls max`, card: 'agent' },

@@ -2,19 +2,21 @@ import './logs.css'
 import { usePageContext } from '../../assistant/page-context'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { isRealLogArea, LOG_RANGE_LABEL, type LogEntryRow, type LogRange, type LogStats, type LogSummary, type RealLogArea } from '../../../../api/dev-real'
-import type { BriefingLine, LogArea, LogLevel } from '../../../../api/dev-types'
+import { isRealLogArea, LOG_RANGE_LABEL, type LogEntryRow, type LogRun, type LogRange, type LogStats, type LogSummary, type RealLogArea } from '../../../../api/dev-real'
+import type { LogArea, LogLevel } from '../../../../api/dev-types'
 import { formatDateTime } from '../../../../api/dev-logic'
-import { AsyncView, BackendOffline, Briefing, ModulePage, RawLogLink } from '../../components'
+import { AsyncView, BackendOffline, ModulePage, RawLogLink } from '../../components'
 import { useAsync } from '../../hooks'
-import { bestAreas, defaultArea, formatShare, type BestAreas } from './logic'
+import { defaultArea, formatShare } from './logic'
 import { tryParse } from './query-lang'
 import { filterTerm, loadRecent, pushRecent, SAVED_QUERIES, saveRecent, summaryLine, toggleTerm, type FieldInfo, type SuggestContext } from './query-ui'
 import { SearchBox } from './search-box'
+import { ErrorsFold } from './ErrorsFold'
 import { useLogsSource, type EntriesQuery, type LogsSource } from './source'
-import { Fold, LineChart, ScrollList, StackedBar } from '../../../../design-system'
+import { Fold, RunLabel, ScrollList, Sparkline, StatusTag } from '../../../../design-system'
 
 const PAGE = 40
+const RUN_FIELDS = new Set(['run_id', 'run_name', 'source']) // shown in the Run column, not as pills
 const LEVEL_TAG: Record<LogLevel, string> = { DEBUG: 'dc-tag', INFO: 'dc-tag', WARN: 'dc-tag dc-tag--warn', ERROR: 'dc-tag dc-tag--bad' }
 const RANGES: LogRange[] = ['24h', '7d', '30d']
 type SetParam = (k: string, v: string) => void
@@ -30,40 +32,21 @@ function useDebounced<T>(value: T, ms = 300): T {
   return v
 }
 
-function briefingLines(all: LogStats[], best: BestAreas, range: LogRange): BriefingLine[] {
-  const by = (a?: RealLogArea) => all.find((s) => s.area === a)
-  const lines: BriefingLine[] = []
-  const worst = by(best.mostErrors)
-  if (worst) lines.push({ text: `Most errors: ${worst.area} with ${worst.counts.ERROR} (${LOG_RANGE_LABEL[range].toLowerCase()}).`, log: worst.first_error_line ? rawRef(worst.area, worst.first_error_line) : undefined })
-  const share = by(best.highestShare)
-  if (share && share.area !== worst?.area) lines.push({ text: `Highest error share: ${share.area} at ${formatShare(share.error_share)} of its events.` })
-  const busy = by(best.busiest)
-  if (busy) lines.push({ text: `Busiest: ${busy.area} with ${busy.total} events.` })
-  if (!worst) lines.unshift({ text: `No errors in any area in the ${LOG_RANGE_LABEL[range].toLowerCase()}.` })
-  return lines
-}
-
-function SummaryCards({ all, best, area, range, pick }: { all: LogStats[]; best: BestAreas; area: RealLogArea; range: LogRange; pick: (a: RealLogArea) => void }) {
+function SummaryCards({ all, area, pick, runs }: { all: LogStats[]; area: RealLogArea; pick: (a: RealLogArea) => void; runs: LogRun[] }) {
   const unit = all[0]?.unit === 'day' ? 'day' : 'hour'
+  const phase = runs[0]?.phase || '-' // runs come newest first: the step of the most recent run across the areas
   return (
-    <section className="dc-card" data-assist-id="logs-summary" aria-labelledby="logs-summary">
-      <div className="dc-card__head"><h2 className="dc-card__title" id="logs-summary">Summary, {LOG_RANGE_LABEL[range].toLowerCase()}</h2></div>
-      <Briefing lines={briefingLines(all, best, range)} />
-      <div className="dc-grid logs-cards" style={{ ['--dc-min' as string]: '230px' }}>
+    <section className="dc-card" data-assist-id="logs-summary" aria-label="Areas">
+      <div className="logs-phase" data-assist-id="logs-phase"><span className="dc-faint">Phase</span> <strong>{phase}</strong></div>
+      <div className="dc-grid logs-cards" style={{ ['--dc-min' as string]: '200px' }}>
         {all.map((s) => (
           <button key={s.area} type="button" data-assist-id={`logs-area-${s.area}`} className={`logs-card${s.area === area ? ' is-active' : ''}`} aria-pressed={s.area === area} onClick={() => pick(s.area)}>
             <span className="logs-card__head">
               <strong>{s.area}</strong>
-              {best.mostErrors === s.area && <span className="dc-tag dc-tag--bad">most errors</span>}
-              {best.highestShare === s.area && best.highestShare !== best.mostErrors && <span className="dc-tag dc-tag--warn">highest share</span>}
+              <StatusTag tone={s.counts.ERROR > 0 ? 'bad' : undefined}>{s.counts.ERROR} {s.counts.ERROR === 1 ? 'error' : 'errors'}</StatusTag>
             </span>
-            <span className="logs-card__verdict">{s.verdict}</span>
-            <dl className="logs-card__facts">
-              <div><dt>Lines</dt><dd>{s.lines}</dd></div>
-              <div><dt>Errors</dt><dd className={s.counts.ERROR ? 'logs-bad' : undefined}>{s.counts.ERROR}</dd></div>
-              <div><dt>Error share</dt><dd>{formatShare(s.error_share)}</dd></div>
-              <div><dt>Busiest {unit}</dt><dd>{s.busiest ? `${s.busiest.label} (${s.busiest.events})` : '-'}</dd></div>
-            </dl>
+            <Sparkline values={s.buckets.map((b) => b.info + b.warn + b.error)} ariaLabel={`${s.area}: events per ${unit}`} tone={s.counts.ERROR > 0 ? 'bad' : 1} />
+            <span className="logs-card__nums"><span><b>{s.total}</b> events</span><span><b>{formatShare(s.problem_share)}</b> warn/err</span>{s.busiest && <span>busiest {unit} <b>{s.busiest.label}</b></span>}</span>
           </button>
         ))}
       </div>
@@ -78,6 +61,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
   const all = params.get('all') === '1'
   const [draft, setDraft] = useState(q)
   const debounced = useDebounced(draft)
+  useEffect(() => { setDraft(q) }, [q]) // a run picked above fills the search box
   const [rows, setRows] = useState<LogEntryRow[]>([])
   const [total, setTotal] = useState(0)
   const [summary, setSummary] = useState<LogSummary>()
@@ -141,11 +125,11 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
       </div>
       <ScrollList label="Log entries" busy={busy} resetKey={`${area}|${q}|${all}|${tick}`} moreCount={error ? 0 : Math.max(0, Math.min(PAGE, total - rows.length))} onMore={more}>
         <table className="dc-table logs-table" data-assist-id="logs-table">
-          <thead><tr><th scope="col">Time (UTC)</th>{all && <th scope="col">Area</th>}<th scope="col">Level</th><th scope="col">Message</th><th scope="col">Raw</th></tr></thead>
+          <thead><tr><th scope="col">Time (UTC)</th>{all && <th scope="col">Area</th>}<th scope="col">Level</th><th scope="col">Run</th><th scope="col">Message</th><th scope="col">Raw</th></tr></thead>
           <tbody>
             {loading ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
               <tr key={i} className="logs-skel-row" aria-hidden="true">
-                <td><span className="logs-skel" style={{ width: 120 }} /></td>{all && <td><span className="logs-skel" style={{ width: 56 }} /></td>}<td><span className="logs-skel" style={{ width: 44 }} /></td>
+                <td><span className="logs-skel" style={{ width: 120 }} /></td>{all && <td><span className="logs-skel" style={{ width: 56 }} /></td>}<td><span className="logs-skel" style={{ width: 44 }} /></td><td><span className="logs-skel" style={{ width: 90 }} /></td>
                 <td><span className="logs-skel" style={{ width: `${60 + ((i * 17) % 35)}%` }} /></td><td><span className="logs-skel" style={{ width: 40 }} /></td>
               </tr>
             )) : error ? null : rows.map((e) => (
@@ -153,11 +137,14 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
                 <td className="logs-time">{formatDateTime(e.time)}</td>
                 {all && <td><button type="button" className="logs-pill" title={`Filter by area ${e.area}`} onClick={(ev) => add('area', e.area, ev.shiftKey)}>{e.area}</button></td>}
                 <td><button type="button" className={`${LEVEL_TAG[e.level]} logs-tagbtn`} title={`Filter by level ${e.level} (Shift: leave out)`} onClick={(ev) => add('level', e.level.toLowerCase(), ev.shiftKey)}>{e.level}</button></td>
+                <td className="logs-run-cell">
+                  <RunLabel {...e.fields} areas={[e.area]} onClick={e.fields.run_id ? () => add('run_id', e.fields.run_id) : undefined} />
+                </td>
                 <td className="logs-msg dc-mono">
                   <span>{e.text}</span>
-                  {Object.keys(e.fields).length > 0 && (
+                  {Object.keys(e.fields).some((k) => !RUN_FIELDS.has(k)) && (
                     <span className="logs-fields">
-                      {Object.entries(e.fields).map(([k, v]) => (
+                      {Object.entries(e.fields).filter(([k]) => !RUN_FIELDS.has(k)).map(([k, v]) => (
                         <button key={k} type="button" className="logs-pill" title={`${k}=${v}\nClick: filter by it. Shift-click: leave it out.`} onClick={(ev) => add(k, v, ev.shiftKey)}>
                           <span className="logs-pill__k">{k}</span>={v.length > 60 ? `${v.slice(0, 60)}…` : v}
                         </button>
@@ -178,7 +165,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
 }
 
 function AreaDetail({ source, stats: whole, range, params, setParam }: { source: LogsSource; stats: LogStats; range: LogRange; params: URLSearchParams; setParam: SetParam }) {
-  // the chart follows the search box: with a query it shows only the matching entries
+  // with a query the fold and links describe only the matching entries
   const q = params.get('q') ?? ''
   const [matching, setMatching] = useState<LogStats>()
   const valid = !!q.trim() && !tryParse(q).error
@@ -189,50 +176,26 @@ function AreaDetail({ source, stats: whole, range, params, setParam }: { source:
     return () => { cancelled = true }
   }, [source, whole.area, range, q, valid])
   const stats = valid && matching ? matching : whole
-  const unit = stats.unit
-  const labels = stats.buckets.map((b) => b.label)
-  const title = unit === 'hour' ? 'Events per hour' : 'Events per day'
   return (
     <>
       <section className="dc-card" data-assist-id="logs-chart" aria-labelledby="logs-chart">
-        <div className="dc-card__head">
-          <h2 className="dc-card__title" id="logs-chart">{stats.area}: {title.toLowerCase()}, {LOG_RANGE_LABEL[range].toLowerCase()}{stats.filtered ? ', matching the search' : ''}</h2>
-          <span className="dc-faint">{stats.total} {stats.filtered ? 'matching events' : 'events'}, {formatShare(stats.problem_share)} warnings or errors</span>
-        </div>
-        <StackedBar
-          title={`${stats.area} ${title.toLowerCase()}`}
-          desc="Events split into info, warning and error entries."
-          labels={labels}
-          series={[
-            { id: 'info', label: 'Info', tone: 2, values: stats.buckets.map((b) => b.info) },
-            { id: 'warn', label: 'Warnings', tone: 'warn', values: stats.buckets.map((b) => b.warn) },
-            { id: 'error', label: 'Errors', tone: 'bad', values: stats.buckets.map((b) => b.error) },
-          ]}
-        />
-        <h3 className="logs-sub">Error share per {unit}</h3>
-        <LineChart
-          title={`${stats.area} error share per ${unit}`}
-          desc="Percentage of events that were errors in each bucket."
-          labels={labels}
-          height={110}
-          yFormat={(n) => `${n}%`}
-          series={[{ id: 'share', label: 'Error share', tone: 'bad', values: stats.buckets.map((b) => b.error_share) }]}
-        />
+        <div className="dc-card__head"><h2 className="dc-card__title" id="logs-chart">{stats.area}{stats.filtered ? ', matching the search' : ''}</h2></div>
         <div className="logs-foot">
           <RawLogLink log={rawRef(stats.area)}>Open raw file</RawLogLink>
           {source.urls && <a className="dc-link" href={source.urls.download(stats.area)} download>Download {stats.area}.log</a>}
           <span className="dc-faint">{stats.lines} lines in the file{stats.first_time && stats.last_time ? `, covering ${formatDateTime(stats.first_time)} to ${formatDateTime(stats.last_time)}` : ''}</span>
         </div>
+        <ErrorsFold range={range} />
         {stats.top_messages.length > 0 && (
           <Fold className="logs-details" data-assist-id="logs-top-messages" title="Most frequent messages">
             <div className="dc-table-wrap">
               <table className="dc-table">
-                <thead><tr><th scope="col">Count</th><th scope="col">Level</th><th scope="col">Message</th><th scope="col">Last seen (UTC)</th><th scope="col">Raw file</th></tr></thead>
+                <thead><tr><th scope="col">Count</th><th scope="col">Level</th><th scope="col">Message</th><th scope="col">Last run</th><th scope="col">Last seen (UTC)</th><th scope="col">Raw file</th></tr></thead>
                 <tbody>
                   {stats.top_messages.map((m) => (
                     <tr key={`${m.level}-${m.text}`}>
                       <td>{m.count}</td><td><span className={LEVEL_TAG[m.level]}>{m.level}</span></td>
-                      <td className="logs-msg dc-mono">{m.text}</td><td className="logs-time">{formatDateTime(m.last_time)}</td>
+                      <td className="logs-msg dc-mono">{m.text}</td><td className="logs-run-cell"><RunLabel {...m} areas={[stats.area]} /></td><td className="logs-time">{formatDateTime(m.last_time)}</td>
                       <td><RawLogLink log={rawRef(stats.area, m.line)}>Open raw, line {m.line}</RawLogLink></td>
                     </tr>
                   ))}
@@ -266,6 +229,7 @@ function LogsContext({ all, area, range, live }: { all: LogStats[]; area: RealLo
 function Overview({ source, range }: { source: LogsSource; range: LogRange }) {
   const [params, setParams] = useSearchParams()
   const state = useAsync(() => Promise.all(source.areas.map((a) => source.stats(a, range))), [source, range])
+  const runs = useAsync(() => source.runs(range), [source, range])
   const setParam: SetParam = (k, v) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -288,7 +252,7 @@ function Overview({ source, range }: { source: LogsSource; range: LogRange }) {
         return (
           <div className="dc-stack">
             <LogsContext all={all} area={area} range={range} live={source.live !== false} />
-            <SummaryCards all={all} best={bestAreas(all)} area={area} range={range} pick={pick} />
+            <SummaryCards all={all} area={area} pick={pick} runs={runs.data ?? []} />
             {stats && <AreaDetail key={`${stats.area}-${range}`} source={source} stats={stats} range={range} params={params} setParam={setParam} />}
           </div>
         )

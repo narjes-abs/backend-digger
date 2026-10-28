@@ -35,7 +35,7 @@ Each event has the same envelope:
 
 | `type` | `data` | Used for |
 | --- | --- | --- |
-| `status` | `{ "stage": "retrieving" \| "thinking" \| "calling_tool" \| "writing", "label": "string" }` | Progress indicator |
+| `status` | `{ "stage": "retrieving" \| "thinking" \| "calling_tool" \| "writing", "label": "string", "step"?: "understand" \| "rephrase" \| "search" \| "lookup" \| "owner" \| "gaps" \| "compare" \| "check" \| "recheck" \| "write" }` | Progress indicator; `step` is a stable id the chat page words for users (`label` stays for logs and other clients) |
 | `source` | `{ "id": "string", "title": "string", "location": "string", "snippet": "string", "score": 0.0 }` | A retrieved passage shown under the answer |
 | `tool_call` | `{ "call_id": "string", "name": "string", "args": {} }` | A tool is being called |
 | `tool_result` | `{ "call_id": "string", "name": "string", "ok": true, "result": {}, "ms": 0 }` | Shown in the UI as a result card |

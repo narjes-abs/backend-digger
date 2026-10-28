@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatEvent } from '../../../../api/types'
-import { bestSummary, checkSummary, compareTraces, estimateCost, foldEvents, formatCost, pricingFromConfig, priceFor } from './playground-logic'
+import { bestSummary, checkSummary, compareTraces, estimateCost, foldEvents, formatCost, pricingFromConfig, priceFor, traceFromMock } from './playground-logic'
+import type { AnswerData } from '../../../../api/types'
 import type { TimedEvent } from './playground-logic'
 
 let seq = 0
@@ -116,5 +117,30 @@ describe('prices from the model registry', () => {
     expect(priceFor(p, 'openai/gpt-5-mini')).toEqual({ in: 0.25, out: 2 })
     expect(priceFor(p, 'x')).toBeNull()
     expect(pricingFromConfig({})).toBeNull()
+  })
+})
+
+describe('structured answer and progress in the trace', () => {
+  const structured: AnswerData = { kind: 'how_to', headline: 'To create an order, send one request.', confidence: 'strong', numbered: true, items: [{ label: 'Create order', api_key: 'POST /orders', detail: 'Creates an order.', missing: false }], more_count: 0, warnings: [], not_covered: ['Refunds.'], choices: [], sources: ['docs'], feedback: false }
+  it('keeps the answer event next to the streamed text', () => {
+    const t = foldEvents([...answer.slice(0, 5), ev('answer', structured, 1400), ...answer.slice(5)])
+    expect(t.structured).toEqual(structured)
+    expect(t.answer).toBe('Use POST /orders.')
+  })
+  it('is null without an answer event', () => {
+    expect(foldEvents(answer).structured).toBeNull()
+  })
+  it('words the status events like the user chat, once per step', () => {
+    const t = foldEvents([
+      ev('status', { stage: 'retrieving', step: 'understand', label: 'x' }, 0),
+      ev('status', { stage: 'retrieving', step: 'understand', label: 'x' }, 100),
+      ev('status', { stage: 'calling_tool', step: 'search', label: 'x' }, 200),
+    ])
+    expect(t.progress).toEqual(['Sending your question', 'Understanding your question', 'Searching the docs'])
+  })
+  it('gives the offline sample the same shape', () => {
+    const mock = traceFromMock('plain', { chunks: [], tools: [], prompt_tokens: 1, output_tokens: 1, total_ms: 10, stages: [] }, null, structured)
+    expect(mock.structured).toEqual(structured)
+    expect(traceFromMock('plain', { chunks: [], tools: [], prompt_tokens: 1, output_tokens: 1, total_ms: 10, stages: [] }).structured).toBeNull()
   })
 })

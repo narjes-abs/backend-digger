@@ -3,5 +3,5 @@
 .dc-scrollbox:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dc-scrollbox[aria-busy='true'] tbody { opacity: 0.55; }
 .dc-scrollbox th { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--ground) 90%, var(--text)); }
-.dc-scrollbox__more { position: sticky; bottom: 0; display: flex; justify-content: center; padding: 8px; background: color-mix(in srgb, var(--ground) 90%, var(--text)); border-top: 1px solid var(--rule); }
+.dc-scrollbox__more { display: flex; justify-content: center; padding: 8px; background: color-mix(in srgb, var(--ground) 90%, var(--text)); border-top: 1px solid var(--rule); }
 @media (max-width: 760px) { .dc-scrollbox { height: 60vh !important; } }

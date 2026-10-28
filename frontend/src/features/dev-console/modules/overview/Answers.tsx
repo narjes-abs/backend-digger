@@ -1,35 +1,24 @@
-import { useId, type ReactNode } from 'react'
 import type { AnswersSlice, FeedbackRow } from '../../../../api/analytics-types'
 import type { LogRef } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
 import { CheckChip, Fold, MetricRow, ScrollList, StackedBar } from '../../../../design-system'
 import { RawLogLink } from '../../components'
+import { Card } from './common'
 import { Highlights, Tile } from './parts'
 import { answerHighlights, answerMetrics, bestAndWorst, sortFeedback, sortReasons } from './answers-logic'
 
 const agent: LogRef = { area: 'agent' }
 
-function Card({ title, children, log }: { title: string; children: ReactNode; log?: LogRef }) {
-  const id = useId()
-  return (
-    <section className="dc-card" aria-labelledby={id}>
-      <div className="dc-card__head"><h3 className="dc-card__title" id={id}>{title}</h3></div>
-      {children}
-      {log && <div className="reports-foot"><RawLogLink log={log} /></div>}
-    </section>
-  )
-}
-
 function FeedbackItem({ f, now }: { f: FeedbackRow; now?: Date }) {
   return (
     <li data-rating={f.rating}>
-      <div className="reports-feedback__head">
+      <div className="overview-feedback__head">
         <span className={f.rating === 'down' ? 'dc-tag dc-tag--bad' : 'dc-tag dc-tag--ok'}>{f.rating === 'down' ? 'Thumbs down' : 'Thumbs up'}</span>
-        <span className="reports-feedback__q">{f.question}</span>
+        <span className="overview-feedback__q">{f.question}</span>
       </div>
       <div>{f.headline}</div>
-      {f.comment && <div className="reports-feedback__comment">"{f.comment}"</div>}
-      <div className="reports-feedback__meta">
+      {f.comment && <div className="overview-feedback__comment">"{f.comment}"</div>}
+      <div className="overview-feedback__meta">
         {f.check_status && <CheckChip status={f.check_status} />}
         {f.reasons.length > 0 && <span>Reasons: {f.reasons.join(', ')}</span>}
         {f.apis.map((a) => <code key={a} className="dc-mono dc-mono--chip">{a}</code>)}
@@ -74,11 +63,11 @@ export function Answers({ a, range, now }: { a: AnswersSlice; range: string; now
       </Card>
       <Card title="Why checks failed" log={agent}>
         {reasons.length === 0 ? <p className="dc-empty">No check failed in this time range.</p> : (
-          <ScrollList label="Why checks failed" page={20} height={320} plainWhenShort rows={reasons} rowKey={(r) => `${r.phase}-${r.reason}`} resetKey={range}
+          <ScrollList label="Why checks failed" page={20} height={320} rows={reasons} rowKey={(r) => `${r.phase}-${r.reason}`} resetKey={range}
             columns={[
               { key: 'reason', header: 'Reason', cell: (r) => <code className="dc-mono dc-mono--chip">{r.reason}</code> },
               { key: 'phase', header: 'Phase', cell: (r) => <span className={phaseTag(r.phase)}>{r.phase}</span> },
-              { key: 'count', header: 'Count', className: 'reports-num', cell: (r) => r.count },
+              { key: 'count', header: 'Count', className: 'overview-num', cell: (r) => r.count },
               { key: 'log', header: 'Log', cell: (r) => <RawLogLink log={r.log} /> },
             ]} />
         )}
@@ -86,7 +75,7 @@ export function Answers({ a, range, now }: { a: AnswersSlice; range: string; now
       <Card title="Feedback">
         {feedback.length === 0 ? <p className="dc-empty">No feedback in this time range.</p> : (
           <Fold title={`${feedback.length} rating${feedback.length === 1 ? '' : 's'}, ${down} thumbs down (thumbs down first)`} open={down > 0}>
-            <ul className="reports-feedback">{feedback.map((f) => <FeedbackItem key={`${f.message_id}-${f.created_at}`} f={f} now={now} />)}</ul>
+            <ul className="overview-feedback">{feedback.map((f) => <FeedbackItem key={`${f.message_id}-${f.created_at}`} f={f} now={now} />)}</ul>
           </Fold>
         )}
       </Card>

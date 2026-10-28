@@ -60,6 +60,9 @@ export interface RetrievalConfig { modes: string[]; default_mode: string; k: num
 
 export interface FailedItemBase {
   run_id: string
+  /** from the logs; empty when no log line names the run */
+  run_name?: string
+  source?: string
   file: string
   at: string
   failed_dir: string | null
@@ -101,13 +104,12 @@ export interface VectorPoint {
   source: string | null; type: string | null; team: string | null; status: string | null; api_key: string | null
   indexed_at: string | null; snippet: string
 }
-export interface VectorMap { points: VectorPoint[]; duplicates: Array<{ a: string; b: string; cosine: number }>; explained: number }
+export interface VectorMap { points: VectorPoint[]; duplicates: Array<{ a: string; b: string; cosine: number }>; explained: number
+  /** nearest-neighbour links (about 3-5 per chunk, cosine 0..1); absent on older backends, treat as empty */
+  neighbours?: Array<{ a: string; b: string; cosine: number }>
+}
 export interface VectorQueryResult { query: string; x: number; y: number; mode: string; top: Array<{ id: string; score: number; rank: number }> }
-export interface VectorChunk { id: string; text: string; metadata: Record<string, unknown> }
 export const getVectorMap = () => request<VectorMap>('/vectors/map')
-export const queryVectors = (query: string, mode?: RetrievalMode, k?: number) =>
-  request<VectorQueryResult>('/vectors/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, mode, k }) })
-export const getVectorChunk = (id: string) => request<VectorChunk>(`/vectors/chunk?id=${encodeURIComponent(id)}`)
 
 export type BackendStatus = 'checking' | 'online' | 'offline'
 
@@ -147,8 +149,19 @@ export interface LogSummary {
 export interface LogEntriesPage { total: number; limit: number; offset: number; entries: LogEntryRow[]; summary?: LogSummary }
 export interface LogFieldInfo { name: string; count: number; distinct: number; numeric: boolean; values: Array<{ value: string; count: number }> }
 export interface LogFields { area: RealLogArea; range: LogRange | 'all'; total: number; fields: LogFieldInfo[] }
+export interface LogRun {
+  run_id: string; run_name: string
+  /** latest pipeline step seen in the run's lines; empty for older runs */
+  phase?: string
+  /** user = chat page, console = a developer console tab, empty = unknown */
+  source: 'user' | 'console' | ''
+  areas: RealLogArea[]; first_time: string; last_time: string; total: number; errors: number; warnings: number
+}
+export function getLogRuns(range: LogRange) {
+  return request<{ runs: LogRun[] }>(`/logs/runs?range=${range}`).then((r) => r.runs)
+}
 export interface LogBucket { t: string; label: string; info: number; warn: number; error: number; error_share: number }
-export interface LogTopMessage { text: string; level: LogLevel; count: number; last_time: string; line: number }
+export interface LogTopMessage { text: string; level: LogLevel; count: number; last_time: string; line: number; run_id?: string; run_name?: string; source?: string; phase?: string }
 export interface LogStats {
   area: RealLogArea; range: LogRange; unit: 'hour' | 'day'; since: string; until: string
   lines: number; total: number; counts: Record<LogLevel, number>
@@ -161,7 +174,7 @@ export interface LogStats {
   /** true when the statistics only count entries matching a `q` filter */
   filtered?: boolean
 }
-export interface LogRawLine { n: number; text: string; level: LogLevel | null }
+export interface LogRawLine { n: number; text: string; level: LogLevel | null; run_id?: string; run_name?: string; source?: string; phase?: string }
 export interface LogRawPage { total: number; from: number; to: number; lines: LogRawLine[] }
 
 export function getLogStats(area: RealLogArea, range: LogRange, q?: string) {

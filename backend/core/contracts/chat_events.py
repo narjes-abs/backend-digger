@@ -84,6 +84,9 @@ class ResultData(BaseModel):
 class StatusData(BaseModel):
     stage: Literal["retrieving", "thinking", "calling_tool", "writing"]
     label: str
+    # stable id of the step ("understand", "rephrase", "search", "lookup", "owner", "gaps", "compare", "check",
+    # "recheck", "write"); the chat page words it for users. Absent on older events and on the developer assistant.
+    step: str | None = None
 
 
 class SourceData(BaseModel):
