@@ -1,4 +1,7 @@
 import type { TestRow, TestSummary } from '../../../../api/dev-types'
+import { formatMs, formatRatio } from '../../../../api/format'
+
+export { formatMs }
 
 export interface SummaryDelta {
   hit_rate: number
@@ -12,11 +15,7 @@ export function summaryDelta(a: TestSummary, b: TestSummary): SummaryDelta {
 }
 
 export function formatPct(rate: number): string {
-  return `${Math.round(rate * 100)}%`
-}
-
-export function formatMs(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
+  return formatRatio(rate)
 }
 
 /** Signed difference for display: "+20 pts", "-0.04", "+312 ms". Zero shows without sign. */

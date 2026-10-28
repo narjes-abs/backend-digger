@@ -14,12 +14,12 @@ from core.analytics._common import (
     bucket_index,
     bucket_label,
     bucket_starts,
-    iso,
     log_ref,
     pct,
     window,
 )
 from core.logs.reader import parse_time
+from core.timeutil import iso_ms as iso
 
 CHECKED = ("pass", "retried", "partial")
 FEEDBACK_ROWS = 50

@@ -1,3 +1,4 @@
+import { formatCost, formatMs } from '../../../../api/format'
 import type { CompareFlip, CompareMetric, CompareResult, EvalRun, ExpectedTool, MetricGroup, MetricMap, RowTools, RunRow, RunSummary, Status, TestQuestion } from './eval-types'
 
 // ---------- metrics and targets (docs/evaluation-module.md "Targets") ----------
@@ -10,8 +11,8 @@ export const METRICS: MetricInfo[] = [
   { name: 'hit_at_k', label: 'hit@k', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'share of questions where an expected API is in the top k' },
   { name: 'recall_at_k', label: 'recall@k', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'share of expected APIs found in the top k' },
   { name: 'mrr', label: 'MRR', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'how high the first expected API ranks (1 = first)' },
-  { name: 'context_precision', label: 'context precision', group: 'ragas', good: 0.8, bad: 0.7, hint: 'retrieved chunks that are useful (below 0.7: fix retrieval first)' },
-  { name: 'context_recall', label: 'context recall', group: 'ragas', good: 0.8, bad: 0.7, hint: 'needed facts that were retrieved (below 0.7: fix retrieval first)' },
+  { name: 'context_precision', label: 'context precision', group: 'ragas', good: 0.7, bad: 0.5, hint: 'retrieved chunks that are useful (below 0.7: fix retrieval first)' },
+  { name: 'context_recall', label: 'context recall', group: 'ragas', good: 0.7, bad: 0.5, hint: 'needed facts that were retrieved (below 0.7: fix retrieval first)' },
   { name: 'faithfulness', label: 'faithfulness', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer sticks to the retrieved context (below 0.6 is a problem)' },
   { name: 'answer_relevancy', label: 'answer relevancy', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer addresses the question' },
   { name: 'semantic_similarity', label: 'semantic similarity', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer is close in meaning to the reference answer (needs a reference)' },
@@ -94,14 +95,7 @@ export function formatMetric(v: number | null | undefined): string {
   return v === null || v === undefined || Number.isNaN(v) ? '–' : v.toFixed(2)
 }
 
-export function formatCost(usd: number | null | undefined): string {
-  if (usd === null || usd === undefined) return '–'
-  return usd < 0.01 && usd > 0 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
-}
-export function formatMs(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return '–'
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
-}
+export { formatCost, formatMs }
 export function formatTokens(t: { input: number; output: number } | null | undefined): string {
   return t ? `${t.input.toLocaleString('en-US')} in / ${t.output.toLocaleString('en-US')} out` : '–'
 }

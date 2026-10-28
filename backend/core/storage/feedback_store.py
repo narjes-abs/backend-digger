@@ -10,9 +10,10 @@ import json
 import sqlite3
 import threading
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from core.timeutil import now_ms as _now
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS answers (
@@ -27,8 +28,6 @@ CREATE INDEX IF NOT EXISTS feedback_message ON feedback (message_id);
 _WRITE_LOCK = threading.Lock()
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class FeedbackStore:

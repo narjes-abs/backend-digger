@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionLink, AdvancedFold, Callout, ChartLegend, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, MiniScatter, seriesStyle, InfoIcon, NumberField, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { ActionLink, AdvancedFold, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, MiniScatter, seriesStyle, InfoIcon, NumberField, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -17,6 +17,9 @@ const DEMO_SERIES = [
   { id: 'run b', label: 'run b', style: seriesStyle(1), values: [0.78, 0.81, 0.7] },
 ]
 
+const DEMO_AXES_FULL = DEMO_AXES.map((a) => ({ ...a, best: a.best as string }))
+const demoSeries = (n: number) => DEMO_SERIES.map((s, i) => ({ ...s, total: i ? 0.76 : 0.82, values: s.values.slice(0, n) }))
+
 /** Live catalogue of the design system (route /dev/design-system). Each block is the shared component, not a copy. */
 export function DesignSystemPage() {
   const [num, setNum] = useState<number>(5)
@@ -24,6 +27,8 @@ export function DesignSystemPage() {
   const [armed, setArmed] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const board = useSeriesVisibility()
+  const [mode, setMode] = useState('top')
   const legend = ['run a', 'run b', 'run c', 'run d', 'run e', 'run f', 'run g', 'run h'].map((label, i) => ({ id: label, label, sub: 'J: sgl · gpt-5-mini', style: seriesStyle(i), value: `${90 - i * 4}%` }))
   const toggle = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
@@ -139,6 +144,10 @@ export function DesignSystemPage() {
 
       <h2 className="dc-section" id="ds-charts">Charts</h2>
       <TileGrid>
+        <WinnerTile trophy title="run a" meta="model-x · Overall over 3 metrics 82% · $0.01 per question · passes all metrics" note="Winner on 3 metrics: Best: run a · 82%" />
+        <WinnerTile tone="warn" title="No run passes all metrics" meta="Best overall: run b (model-y), Overall over 3 metrics 70%" />
+      </TileGrid>
+      <TileGrid>
         <Tile title="MiniScatter">
           <div style={{ width: 160 }}><MiniScatter label="Demo mini map" points={SCATTER} highlight={new Set(SCATTER.slice(0, 8).map((p) => p.id))} tone={1} /></div>
         </Tile>
@@ -153,6 +162,24 @@ export function DesignSystemPage() {
         <Tile title="MultiLineChart">
           <MultiLineChart title="Demo lines" height={260} winner="run a" best={{ hit: 'run a', mrr: 'run b' }} groups={DEMO_AXES.map((a) => ({ key: a.key, label: a.label, min: a.min }))} series={DEMO_SERIES.map((s) => ({ id: s.id, style: s.style, values: s.values }))}
             card={(gi) => ({ title: DEMO_AXES[gi].label, rows: DEMO_SERIES.map((s) => ({ id: s.id, style: s.style, value: `${Math.round((s.values[gi] ?? 0) * 100)}%` })), footer: 'minimum 60%' })} />
+        </Tile>
+        <Tile title="MetricChart: 1 metric = table, 2 = lines, 3+ = radar" style={{ gridColumn: '1 / -1' }}>
+          <MetricChartGrid>
+            {[1, 2, 3].map((n) => (
+              <MetricChart key={n} heading={['Table', 'Lines', 'Radar'][n - 1]} title={`Demo ${n} metrics`} axes={DEMO_AXES_FULL.slice(0, n)} series={demoSeries(n)} winner="run a" />
+            ))}
+          </MetricChartGrid>
+        </Tile>
+        <Tile title="ChartBoard + LegendPanel + LegendKeys (+ useSeriesVisibility)" style={{ gridColumn: '1 / -1' }}>
+          <ChartBoard>
+            <MultiLineChart className="chart-board__chart" title="Demo board lines" height={220} winner="run a" hidden={board.hidden} hot={board.hot} onHot={board.setHot} best={{ hit: 'run a', mrr: 'run b' }}
+              groups={DEMO_AXES.map((a) => ({ key: a.key, label: a.label, min: a.min }))} series={DEMO_SERIES.map((s) => ({ id: s.id, style: s.style, values: s.values }))} />
+            <LegendPanel label="Demo panel" legendLabel="Runs (tick to show or hide)" fill modes={[{ id: 'top', label: 'Top scorer' }, { id: 'balanced', label: 'Balanced' }]} modesLabel="Win type" mode={mode} onMode={setMode}
+              note="run a: highest overall, 82% over 3 metrics" items={DEMO_SERIES.map((s) => ({ id: s.id, label: s.label, style: s.style, value: `${Math.round(s.values.reduce((a, b) => a + b, 0) / s.values.length * 100)}%` }))}
+              hidden={board.hidden} onToggle={board.toggle} onAll={() => board.showAll()} onNone={() => board.hideAll(DEMO_SERIES.map((x) => x.id))} onHot={board.setHot}>
+              <LegendKeys onToggleMin={() => undefined} />
+            </LegendPanel>
+          </ChartBoard>
         </Tile>
         <Tile title="TrendChart and PairedBars">
           <TrendChart title="Demo trend" target={0.8} best={2} points={[{ run_id: '1', label: 'run 1', value: 0.7 }, { run_id: '2', label: 'run 2', value: null }, { run_id: '3', label: 'run 3', value: 0.88 }]} />

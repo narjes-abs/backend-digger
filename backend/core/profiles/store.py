@@ -13,12 +13,12 @@ import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from core.config import Settings, get_settings
 from core.profiles import schema as S
+from core.timeutil import now_s as _now
 
 DEFAULT_ID = "default"
 NAME_MAX = 40
@@ -34,8 +34,6 @@ class ProfileNotFound(ValueError):
     pass
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _slug(name: str) -> str:

@@ -245,14 +245,14 @@ describe('console map', () => {
     expect(findMapTarget('eval-verdict')?.label).toBe('Verdict')
   })
   it('every data-assist-id in the code is in the map (dynamic ones by prefix)', () => {
-    const literal = [...source.matchAll(/data-assist-id="([a-z0-9-]+)"/g)].map((m) => m[1])
+    const literal = [...source.matchAll(/(?:data-assist-id|noteAssistId)="([a-z0-9-]+)"/g)].map((m) => m[1])
     const dynamic = [...source.matchAll(/data-assist-id=\{`([a-z0-9-]*)\$\{/g)].map((m) => m[1])
     expect(literal.length).toBeGreaterThan(30)
     for (const id of literal) expect(mapIds.has(id), `${id} missing from console-map.json`).toBe(true)
     for (const prefix of dynamic) expect([...mapIds].some((id) => id.startsWith(prefix)) || prefix === 'eval-run-', `no id with prefix ${prefix}`).toBe(true)
   })
   it('every id in the map exists in the code', () => {
-    const literal = new Set([...source.matchAll(/data-assist-id="([a-z0-9-]+)"/g)].map((m) => m[1]))
+    const literal = new Set([...source.matchAll(/(?:data-assist-id|noteAssistId)="([a-z0-9-]+)"/g)].map((m) => m[1]))
     const dynamic = [...source.matchAll(/data-assist-id=\{`([a-z0-9-]*)\$\{/g)].map((m) => m[1])
     for (const id of mapIds) expect(literal.has(id) || dynamic.some((p) => id.startsWith(p)), `${id} is in the map but not in the code`).toBe(true)
   })

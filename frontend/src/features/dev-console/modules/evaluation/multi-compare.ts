@@ -1,4 +1,5 @@
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
+import { formatRatio } from '../../../../api/format'
 import { metricInfo, metricLabel } from './eval-logic'
 
 export const MIN_RUNS = 2
@@ -76,7 +77,7 @@ export function chartGroups(res: CompareManyResult, runs: ManyRun[] = sortRuns(r
   ]
 }
 
-export const pct = (v: number | null | undefined): string => (v === null || v === undefined ? '–' : `${Math.round(v * 100)}%`)
+export const pct = (v: number | null | undefined): string => formatRatio(v)
 
 /** URL params for "Compare these two in detail": A = the older run (baseline), B = the newer (candidate). */
 export function pairParams(ids: string[], runs: Array<Pick<EvalRun, 'run_id' | 'started_at'>>): { a: string; b: string } | null {

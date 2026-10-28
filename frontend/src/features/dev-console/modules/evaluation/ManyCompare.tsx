@@ -6,9 +6,8 @@ import { formatCost, metricLabel, MANY_TITLE, savedRunsLabel } from './eval-logi
 import { UseConfigTile } from './UseConfigTile'
 import { RunLines } from './EvalCharts'
 import { PhaseRadars, ValuesTable } from './PhaseRadars'
-import { boxesOf } from './CompareCharts'
-import { evaluateCompare, resultFor } from './compare-rules'
-import { Callout, DeleteLink, Tile, TileGrid, tileAt } from '../../../../design-system'
+import { boxesOf, evaluateCompare, resultFor } from './compare-rules'
+import { Callout, DeleteLink, Tile, TileGrid, WinnerTile, tileAt } from '../../../../design-system'
 import {
   MAX_RUNS, MIN_RUNS, bestLine, canCompare, runMetricsText, finishedRuns, lastN, pairParams, pct, runModel, runName, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary,
 } from './multi-compare'
@@ -118,25 +117,15 @@ export function ManyResult({ r: raw, runs = [], onDrop }: { r: CompareManyResult
   const hasSeparate = Object.values(separate).some((s) => s.length)
   return (
     <>
-      <Tile className={`eval-stack eval-winner${winner ? '' : ' eval-winner--none'}`} aria-label="Winner" style={tileAt(8, 5)}>
-        {winner ? (
-          <>
-            <span className="eval-winner__title">🏆 {runName(winner)}</span>
-            <span className="eval-winner__meta">{runModel(winner)} · {o.overallLabel} {pct(winner.overall)} · {formatCost(winner.cost_per_question)} per question · passes all metrics</span>
-          </>
-        ) : n === 0 ? (
-          <>
-            <span className="eval-winner__title">No winner</span>
-            <span className="eval-winner__meta">These runs share no metric, so they cannot be ranked. Each run's own values are listed below.</span>
-          </>
-        ) : (
-          <>
-            <span className="eval-winner__title">No run passes all metrics</span>
-            {shown && <span className="eval-winner__meta">Best overall: {runName(shown)} ({runModel(shown)}), {o.overallLabel} {pct(shown.overall)}{shown.bad_metrics.length ? `, below target on ${shown.bad_metrics.map(metricLabel).join(', ')}` : ''}</span>}
-          </>
-        )}
-        {n > 0 && <p className="eval-winner__best" data-assist-id="eval-best-line" role="status">{o.winnerLabel}: {bestLine(r)}</p>}
-      </Tile>
+      <WinnerTile style={tileAt(8, 5)} aria-label="Winner" tone={winner ? 'ok' : 'warn'}
+        trophy={!!winner}
+        title={winner ? runName(winner) : n === 0 ? 'No winner' : 'No run passes all metrics'}
+        meta={winner
+          ? `${runModel(winner)} · ${o.overallLabel} ${pct(winner.overall)} · ${formatCost(winner.cost_per_question)} per question · passes all metrics`
+          : n === 0
+            ? "These runs share no metric, so they cannot be ranked. Each run's own values are listed below."
+            : shown ? `Best overall: ${runName(shown)} (${runModel(shown)}), ${o.overallLabel} ${pct(shown.overall)}${shown.bad_metrics.length ? `, below target on ${shown.bad_metrics.map(metricLabel).join(', ')}` : ''}` : undefined}
+        note={n > 0 ? `${o.winnerLabel}: ${bestLine(r)}` : undefined} noteAssistId="eval-best-line" />
       <UseConfigTile run={runs.find((x) => x.run_id === shown?.run_id)} runName={shown ? runName(shown) : ''} hasWinner={!!winner} />
       {o.suggestion && (
         <Callout tone="info" role="status" actions={onDrop && <button type="button" className="dc-btn" onClick={() => onDrop(o.suggestion!.runId)}>{o.suggestion.text}</button>}>

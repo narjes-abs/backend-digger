@@ -7,7 +7,6 @@ after a run (or after a restart) gets the same events rebuilt from the records (
 import shutil
 import threading
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ from langchain_core.embeddings import Embeddings
 from core.ingest.pipeline import STAGES, run_ingest
 from core.logs import get_logger, log_event
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
+from core.timeutil import now_ms as _now
 
 KEEP_FINISHED = 50
 
@@ -117,8 +117,6 @@ class LiveRuns:
                 self._push(run, "ingest_done", {"files": len(job.files), "chunks": 0, "failed": len(job.files)})
 
 
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{datetime.now(UTC).microsecond // 1000:03d}Z"
 
 
 def replay_events(records: SQLiteRecordStore, run_id: str) -> list[dict[str, Any]] | None:

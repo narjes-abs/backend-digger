@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core.analytics import answers
-from core.analytics._common import iso
 from core.storage.feedback_store import FeedbackStore
+from core.timeutil import iso_ms as iso
 
 NOW = datetime(2026, 10, 25, 12, 30, tzinfo=UTC)
 

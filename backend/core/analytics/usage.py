@@ -16,7 +16,6 @@ from core.analytics._common import (
     bucket_starts,
     cost_of,
     days_window,
-    iso,
     log_ref,
     median,
     pct,
@@ -24,6 +23,7 @@ from core.analytics._common import (
     window,
 )
 from core.llm.registry import lookup
+from core.timeutil import iso_ms as iso
 
 
 def _prices(model: str | None, price_in: float, price_out: float) -> tuple[float, float]:

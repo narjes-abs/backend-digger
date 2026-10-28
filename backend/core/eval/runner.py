@@ -37,6 +37,8 @@ from core.profiles import ProfileNotFound, resolve_settings
 from core.profiles.schema import overlay
 from core.profiles.store import ProfileStore
 from core.retrieval import Stores
+from core.stats import mean
+from core.timeutil import now_s as _now
 
 WEAKEST_COUNT = 3
 WEAK_BELOW = 0.8
@@ -132,8 +134,6 @@ def _profile_record(profile_id: str | None, settings: Settings | None) -> dict[s
         return {"id": "default", "name": "default", "values": profile_schema.settings_to_values(env)}
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _cost(tokens_in: int, tokens_out: int, price_in: float, price_out: float) -> float:
@@ -161,11 +161,6 @@ def new_run_id() -> str:
     return datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
 
 
-def _mean(vals: list[float | None]) -> float | None:
-    v = [x for x in vals if x is not None]
-    return round(sum(v) / len(v), 4) if v else None
-
-
 def summarize(rows: list[dict[str, Any]], groups: list[str], cost: float, tokens: dict[str, int],
               tool_results: list[tuple[dict[str, Any] | None, int]] | None = None,
               ragas_names: tuple[str, ...] = METRICS) -> dict[str, Any]:
@@ -177,7 +172,7 @@ def summarize(rows: list[dict[str, Any]], groups: list[str], cost: float, tokens
         summary[g] = {}
         tool_sum = tools_summary(tool_results or []) if g == "tools" else {}
         for name in (ragas_names if g == "ragas" else GROUPS[g]):
-            val = tool_sum.get(name) if g == "tools" else _mean([(r["metrics"] or {}).get(name) for r in rows])
+            val = tool_sum.get(name) if g == "tools" else mean([(r["metrics"] or {}).get(name) for r in rows])
             summary[g][name] = val
             if (st := status_for(name, val)):
                 status[name] = st

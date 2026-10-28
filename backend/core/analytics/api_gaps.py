@@ -13,8 +13,9 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
-from core.analytics._common import iso, log_ref, search_query, window
+from core.analytics._common import log_ref, search_query, window
 from core.logs.reader import parse_time
+from core.timeutil import iso_ms as iso
 
 PAIR_WINDOW = timedelta(seconds=3)
 _HITS = re.compile(r"\bhits=(\{[^}]*\})")

@@ -1,0 +1,6 @@
+/* WinnerTile: a plain glass tile (the card's own border and background); the tone colours only the title. Tokens only. */
+.dc-card.ds-tile.ds-winner { display: grid; gap: var(--space-2); align-content: center; }
+.ds-winner__title { font-size: 18px; font-weight: 600; color: var(--ok-text); }
+.ds-winner--warn .ds-winner__title { color: var(--warn-text); }
+.ds-winner__meta { font-size: 13px; font-weight: 300; color: var(--text-muted); }
+.ds-winner__note { margin: 0; font-size: 13px; font-weight: 600; }

@@ -1,6 +1,7 @@
 import type { AnswersSlice, FeedbackRow } from '../../../../api/analytics-types'
 import type { KpiCompare } from '../../../../api/dev-types'
 import type { Highlight } from '../../../../api/analytics-types'
+import { formatMs, formatPercent } from '../../../../api/format'
 import { deltaOf } from '../../components/delta-logic'
 
 export type AnswerMetricId = 'pass_first' | 'retried' | 'partial' | 'thumbs_up' | 'extra_ms'
@@ -18,12 +19,8 @@ export interface AnswerMetric {
   compare: KpiCompare | null
 }
 
-function pct(n: number): string {
-  return `${n.toFixed(1)}%`
-}
-function seconds(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
-}
+const pct = (n: number): string => formatPercent(n)
+const seconds = (ms: number): string => formatMs(ms)
 
 /** The five summary numbers of the Answer check tab, each with its previous-period value when there is one. */
 export function answerMetrics(a: Pick<AnswersSlice, 'totals' | 'previous' | 'rates' | 'previous_rates'>): AnswerMetric[] {

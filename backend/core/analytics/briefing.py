@@ -3,8 +3,9 @@
 from datetime import datetime
 from typing import Any
 
-from core.analytics._common import iso, log_ref
+from core.analytics._common import log_ref
 from core.eval.compare import THRESHOLDS
+from core.timeutil import iso_ms as iso
 
 MAX_LINES = 5
 MIN_LINES = 3

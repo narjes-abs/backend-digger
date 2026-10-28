@@ -15,6 +15,7 @@ from core.config import get_settings
 from core.ingest.quarantine import safe_name
 from core.ingest.raw_store import raw_path
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
+from core.timeutil import parse_time
 
 DEFAULT_SOURCE = "Uploaded files"
 SOURCE_KIND = "file_upload"
@@ -22,13 +23,6 @@ DOC_STATUSES = ("indexed", "indexing", "failed", "stale")
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def parse_time(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(value).astimezone(UTC)
-    except ValueError:
-        return None
 
 
 def valid_doc_id(doc_id: str) -> bool:

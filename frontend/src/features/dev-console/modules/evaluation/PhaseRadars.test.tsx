@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { boxesOf } from './CompareCharts'
+import { boxesOf } from './compare-rules'
 import { evaluateCompare, resultFor } from './compare-rules'
 import type { ManyRun } from './eval-types'
 import { PhaseRadars } from './PhaseRadars'
@@ -17,12 +17,12 @@ describe('PhaseRadars', () => {
   })
   it('each box uses the chart for its own count: radar for 3, line chart for 2, compact table for 1', () => {
     expect(html.match(/class="chart-radar"/g)).toHaveLength(1)
-    expect(html.match(/class="eval-phase[ "]/g)).toHaveLength(3)
-    expect(html.match(/<table class="dc-table eval-values"/g)).toHaveLength(1)
+    expect(html.match(/class="metric-chart[ "]/g)).toHaveLength(3)
+    expect(html.match(/<table class="dc-table chart-values"/g)).toHaveLength(1)
     expect(html).toContain('Generation: 2 metrics compared')
   })
   it('has one shared right section with a checkbox per run', () => {
-    expect(html.match(/<aside class="eval-side/g)).toHaveLength(1)
+    expect(html.match(/<aside class="chart-panel/g)).toHaveLength(1)
     expect(html.match(/type="checkbox"/g)).toHaveLength(2)
   })
 })

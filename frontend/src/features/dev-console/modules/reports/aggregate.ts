@@ -1,4 +1,5 @@
 import type { ReportsData, TimeRange } from '../../../../api/dev-types'
+import { formatMs as formatMsShared, formatPercent } from '../../../../api/format'
 
 export const RANGES: Array<{ id: TimeRange; label: string }> = [
   { id: '24h', label: 'Last 24 hours' },
@@ -42,11 +43,10 @@ export function formatAge(days: number): string {
 
 /** 850 ms or 3.4 s; "-" when unknown. */
 export function formatMs(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return '-'
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
+  return formatMsShared(ms, '-')
 }
 
 /** Percent with one decimal ("79.7%"); "-" when unknown. */
 export function formatPct(p: number | null | undefined): string {
-  return p === null || p === undefined ? '-' : `${p.toFixed(1)}%`
+  return formatPercent(p)
 }

@@ -13,6 +13,8 @@ Expected calls come from the test set (`expected_tools`: list of `{name, args?}`
 
 from typing import Any
 
+from core.stats import mean
+
 ROW_METRICS = ("tool_selection", "args_match")
 
 
@@ -53,18 +55,14 @@ def score_tools(called: list[dict[str, Any]], expected: list[dict[str, Any]] | N
             "no_tool": not expected}
 
 
-def _mean(vals: list[float]) -> float | None:
-    return round(sum(vals) / len(vals), 4) if vals else None
-
-
 def tools_summary(results: list[tuple[dict[str, Any] | None, int]]) -> dict[str, float | None]:
     """`results`: per answered question `(score_tools(...), number of calls)`. Summary of the `tools` group."""
     scored = [(s, n) for s, n in results if s is not None]
     no_tool = [s["tool_selection"] for s, _ in scored if s.get("no_tool")]
     args = [s["args_match"] for s, _ in scored if s["args_match"] is not None]
     return {
-        "selection_accuracy": _mean([s["tool_selection"] for s, _ in scored]),
-        "args_accuracy": _mean(args),
-        "no_tool_accuracy": _mean(no_tool),
-        "avg_calls": _mean([float(n) for _, n in results]),  # every answered question, checked or not
+        "selection_accuracy": mean([s["tool_selection"] for s, _ in scored]),
+        "args_accuracy": mean(args),
+        "no_tool_accuracy": mean(no_tool),
+        "avg_calls": mean([float(n) for _, n in results]),  # every answered question, checked or not
     }

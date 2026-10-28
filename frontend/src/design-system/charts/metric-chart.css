@@ -1,0 +1,28 @@
+/* MetricChart, ValuesTable, ChartBoard and LegendPanel. Tokens only. */
+.chart-board { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.chart-board__chart { position: relative; flex: 1 1 360px; min-width: 0; }
+.chart-board:has(.chart-panel--fill) { align-items: stretch; }
+.chart-panel { flex: 0 1 270px; min-width: 220px; max-width: 100%; display: flex; flex-direction: column; min-height: 0; gap: var(--space-2); font-size: var(--fs-xs); }
+.chart-panel .chart-legend { flex: 1 1 auto; }
+/* stacked under the chart: the panel takes the full width and its rows keep their own height */
+@container (max-width: 640px) { .chart-panel { flex: 1 1 100%; height: auto !important; } .chart-panel--fill .chart-legend__list > li { flex: 0 0 auto; } }
+.chart-panel--fill { padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); }
+.chart-panel--fill .chart-legend__list { flex: 1 1 auto; }
+.chart-panel--fill .chart-legend__list > li { flex: 1 1 auto; display: flex; }
+.chart-panel--fill .chart-legend__row { flex: 1 1 auto; align-items: center; }
+.chart-panel__why { margin: 0; font-size: 13px; font-weight: 300; color: var(--text-muted); }
+.chart-panel__keys { flex: 0 0 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+
+.metric-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); align-content: start; align-items: stretch; }
+.metric-chart { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); }
+.metric-chart--table { grid-column: 1 / -1; } /* a table box takes a full row, so it leaves no hole beside it */
+.metric-chart__title { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.metric-chart__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) 10px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.metric-chart__chips li { display: inline-flex; align-items: center; gap: 4px; }
+.metric-chart__chips li.is-off { opacity: 0.35; }
+
+.dc-table.chart-values { font-size: var(--fs-xs); width: auto; min-width: min(100%, 320px); }
+.chart-values caption { text-align: left; padding-bottom: var(--space-1); margin: 0; line-height: 1.4; color: var(--text-muted); }
+.chart-values th, .chart-values td { padding: var(--space-1) var(--space-2); }
+.chart-values__num { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-values__best { background: var(--row-highlight); font-weight: 600; color: var(--ok-text); }

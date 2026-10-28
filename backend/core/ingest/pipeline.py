@@ -16,7 +16,6 @@ import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -43,12 +42,11 @@ from core.ingest.raw_store import save_raw
 from core.logs import get_logger, log_event
 from core.profiles import ProfileStore, indexing_settings
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
+from core.timeutil import now_ms as _now
 
 STAGES: tuple[IngestStage, ...] = ("received", "loading", "chunking", "embedding", "writing_vectors", "saving")
 
 
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{datetime.now(UTC).microsecond // 1000:03d}Z"
 
 
 def _collect(paths: list[Path], root: Path | None) -> list[tuple[Path, Path | None]]:

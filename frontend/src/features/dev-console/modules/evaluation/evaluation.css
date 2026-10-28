@@ -94,26 +94,20 @@
 .eval-pick label { display: grid; gap: 2px; flex: 1; cursor: pointer; }
 .eval-pick input { accent-color: var(--accent); margin-top: 3px; }
 .eval-pick__meta { font-weight: 300; color: var(--text-muted); font-size: 12px; }
-.eval-winner { margin: 0; border: 1px solid var(--ok); border-radius: var(--radius-card); background: var(--row-highlight); display: grid; gap: 4px; }
-.eval-winner--none { border-color: var(--warn); }
-.dc-card.ds-tile.eval-stack.eval-winner { align-content: center; gap: var(--space-2); }
 /* wide: the "Use this config" tile keeps its own height, the winner tile takes the rest, so the two together are as tall as the picker */
 @container (min-width: 880px) { .eval-cmp-grid { grid-template-rows: minmax(0, 1fr) auto; } .eval-cmp-grid .eval-pick { max-height: 200px; } }
-.eval-winner__title { font-size: 18px; font-weight: 600; color: var(--ok-text); }
-.eval-winner--none .eval-winner__title { color: var(--warn-text); }
-.eval-winner__meta { font-size: 13px; font-weight: 300; color: var(--text-muted); }
 /* runs 7-10 reuse a colour: a dashed outline / inset ring tells them apart */
 .eval-best { background: var(--row-highlight); font-weight: 600; color: var(--ok-text); }
 .eval-many-win th, .eval-many-win td { background: var(--row-highlight); }
 /* New run: a bento grid; tiles span different rows and columns and fit together */
 .eval-form { container-type: inline-size; }
 .eval-bento { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.eval-tile { display: grid; gap: 8px; align-content: start; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); font-size: 13px; }
-.eval-tile > legend { font-size: 12px; color: var(--text-muted); padding: 0 4px; }
-.eval-tile[data-disabled='true'] { opacity: 0.6; }
-.eval-tile--setup { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
-.eval-tile--setup .eval-fieldset { align-self: stretch; align-content: center; }
-.eval-tile .dc-field > .dc-input { width: 100%; box-sizing: border-box; }
+.eval-fieldset-tile { display: grid; gap: 8px; align-content: start; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); font-size: 13px; }
+.eval-fieldset-tile > legend { font-size: 12px; color: var(--text-muted); padding: 0 4px; }
+.eval-fieldset-tile[data-disabled='true'] { opacity: 0.6; }
+.eval-fieldset-tile--setup { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
+.eval-fieldset-tile--setup .eval-fieldset { align-self: stretch; align-content: center; }
+.eval-fieldset-tile .dc-field > .dc-input { width: 100%; box-sizing: border-box; }
 .eval-opt__title { font-weight: 600; }
 .eval-opt__help { font-size: 12px; line-height: 1.4; }
 .eval-seg { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -134,22 +128,22 @@
 .eval-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .eval-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .eval-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.eval-tile--outline { display: flex; flex-direction: column; }
+.eval-fieldset-tile--outline { display: flex; flex-direction: column; }
 .eval-attn { margin-top: auto; display: grid; gap: 2px; padding: 8px 10px; font-size: 12px; line-height: 1.4; border-left: 3px solid var(--warn, #d9a441); border-radius: 6px; background: color-mix(in srgb, var(--warn, #d9a441) 12%, transparent); }
 .eval-attn strong { font-size: 13px; }
 .eval-attn span { color: var(--text-muted); }
 @container (min-width: 880px) {
   .eval-bento { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .eval-tile--setup { grid-column: 1 / span 8; grid-row: 1; grid-template-columns: minmax(150px, 1.2fr) minmax(100px, 0.6fr) minmax(230px, 1.4fr); }
-  .eval-tile--answerer { grid-column: 1 / span 4; grid-row: 2 / span 2; }
-  .eval-tile--metrics { grid-column: 1 / span 4; grid-row: 4; }
-  .eval-tile--answer { grid-column: 5 / span 4; grid-row: 2; }
-  .eval-tile--judge { grid-column: 5 / span 4; grid-row: 3; }
-  .eval-tile--judgemode { grid-column: 5 / span 4; grid-row: 4; }
-  .eval-tile--outline { grid-column: 9 / span 4; grid-row: 1 / span 4; }
-  .eval-tile--metrics .eval-flow { grid-template-columns: minmax(0, 1fr); border-left: 0; padding-left: 0; gap: 10px 16px; }
-  .eval-tile--metrics .eval-flow li { padding-left: 16px; }
-  .eval-tile--metrics .eval-flow li::before { left: 0; }
+  .eval-fieldset-tile--setup { grid-column: 1 / span 8; grid-row: 1; grid-template-columns: minmax(150px, 1.2fr) minmax(100px, 0.6fr) minmax(230px, 1.4fr); }
+  .eval-fieldset-tile--answerer { grid-column: 1 / span 4; grid-row: 2 / span 2; }
+  .eval-fieldset-tile--metrics { grid-column: 1 / span 4; grid-row: 4; }
+  .eval-fieldset-tile--answer { grid-column: 5 / span 4; grid-row: 2; }
+  .eval-fieldset-tile--judge { grid-column: 5 / span 4; grid-row: 3; }
+  .eval-fieldset-tile--judgemode { grid-column: 5 / span 4; grid-row: 4; }
+  .eval-fieldset-tile--outline { grid-column: 9 / span 4; grid-row: 1 / span 4; }
+  .eval-fieldset-tile--metrics .eval-flow { grid-template-columns: minmax(0, 1fr); border-left: 0; padding-left: 0; gap: 10px 16px; }
+  .eval-fieldset-tile--metrics .eval-flow li { padding-left: 16px; }
+  .eval-fieldset-tile--metrics .eval-flow li::before { left: 0; }
 }
 
 .eval-drop { position: relative; }
@@ -164,42 +158,17 @@
 .eval-drop__item input { accent-color: var(--accent); margin-top: 3px; }
 /* Compare: puzzle grid (docs/design-dev-console.md section 9); picker left, winner and "Use this config" right, chart and table full width */
 .eval-cmp__title { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
-.eval-tile__title { font-size: 14px; font-weight: 600; margin: 0; }
-.eval-tile--winner { margin: 0; }
-.eval-winner__best { margin: 0; font-size: 13px; font-weight: 600; }
-.eval-tile--wide { grid-column: 1 / -1; margin: 0; }
+.eval-fieldset-tile__title { font-size: 14px; font-weight: 600; margin: 0; }
+.eval-fieldset-tile--winner { margin: 0; }
+.eval-fieldset-tile--wide { grid-column: 1 / -1; margin: 0; }
 .eval-pick__del { margin-left: auto; flex-shrink: 0; }
 
-.eval-lines-wrap { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
-.eval-lines-chart { position: relative; flex: 1 1 360px; min-width: 0; }
-.eval-side { flex: 0 1 270px; min-width: 220px; max-width: 100%; display: flex; flex-direction: column; min-height: 0; gap: var(--space-2); font-size: var(--fs-xs); }
-.eval-side .chart-legend { flex: 1 1 auto; }
-.eval-lines-wrap:has(.eval-side--fill) { align-items: stretch; }
-.eval-side { max-width: 100%; }
 /* stacked under the chart: the side panel takes the full width and its rows keep their own height */
-@container (max-width: 640px) { .eval-side { flex: 1 1 100%; height: auto !important; } .eval-side--fill .chart-legend__list > li { flex: 0 0 auto; } }
-.eval-side--fill { padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); }
-.eval-side--fill .chart-legend__list { flex: 1 1 auto; }
-.eval-side--fill .chart-legend__list > li { flex: 1 1 auto; display: flex; }
-.eval-side--fill .chart-legend__row { flex: 1 1 auto; align-items: center; }
-.eval-side__why { margin: 0; }
-.eval-side__keys { flex: 0 0 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 /* best-point ring and glow take the line's own colour; the legend key stays neutral */
 
-.eval-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) 10px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.eval-chips li { display: inline-flex; align-items: center; gap: 4px; }
-.eval-chips li.is-off { opacity: 0.35; }
 .eval-key { margin: 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--text-muted); }
-.eval-phases { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); align-content: start; align-items: stretch; }
-.eval-phase { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); }
-.eval-phase--table { grid-column: 1 / -1; } /* a table box takes a full row, so it leaves no hole beside it */
-.eval-phase__title { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
 
 
 /* Compare tiles are design-system Tiles; this stacks their content */
 .dc-card.ds-tile.eval-stack { display: grid; gap: var(--space-2); align-content: start; }
 
-/* compact table of a phase box with too few metrics for a chart */
-.dc-table.eval-values { font-size: var(--fs-xs); width: auto; min-width: min(100%, 320px); }
-.eval-values caption { text-align: left; padding-bottom: var(--space-1); }
-.eval-values th, .eval-values td { padding: var(--space-1) var(--space-2); }

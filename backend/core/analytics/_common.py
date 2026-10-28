@@ -18,8 +18,6 @@ def now_utc(now: datetime | None = None) -> datetime:
     return (now or datetime.now(UTC)).astimezone(UTC)
 
 
-def iso(moment: datetime) -> str:
-    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
 
 
 def window(range_: str, now: datetime) -> dict[str, Any]:

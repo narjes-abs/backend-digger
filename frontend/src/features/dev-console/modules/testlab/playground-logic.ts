@@ -1,5 +1,6 @@
 import type { AnswerCheck, ChatEvent } from '../../../../api/types'
 import type { DebugTrace } from '../../../../api/dev-types'
+import { formatCost as formatUsd } from '../../../../api/format'
 
 /** USD per 1M tokens, from `GET /retrieval/config`. `models` is the registry by model id; `in`/`out` are the chat prices
  * (back-compat), absent when the config has only the registry. */
@@ -124,7 +125,7 @@ export function traceFromMock(answer: string, t: DebugTrace, pricing?: Pricing |
 
 export function formatCost(cost: number | null): string {
   if (cost === null) return 'cost unknown'
-  return cost < 0.01 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`
+  return cost === 0 ? '$0.0000' : formatUsd(cost)
 }
 
 export function sourceKey(s: TraceSourceItem): string { return `${s.source}#${s.location}` }

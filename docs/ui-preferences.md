@@ -44,6 +44,7 @@ Apply to any page. Rules come from owner decisions on the Pipeline config, Inges
 - [ ] The value axis is zoomed to the data (nearest 10%), never user-zoomable.
 - [ ] Sum chart: no hover card. Model or per-phase charts that need it use `HoverCard` (one, transparent, value and colour per series).
 - [ ] A right section holds the legend: win type (Top scorer / Balanced), why the winner won, `ChartLegend` (checkbox to hide a line, colour cube, run name, judge subtitle `J: sgl · gpt-5-mini`, score), sorted winner first. Its height equals the chart; the list scrolls.
+- [ ] The side panel is the design system's `LegendPanel` (+ `LegendKeys`, `useSeriesVisibility`); a metric box is `MetricChart` (1 metric table, 2 lines, 3+ radar, same thresholds everywhere via `metricChartKind`); the result tile is `WinnerTile`. No page-local copies.
 - [ ] Winner rule: a run must pass every metric's minimum; Top scorer = most metric wins, Balanced = best weakest node. No run passes: draw the chart, no winner.
 - [ ] Charts are scoped: All (best config), or one phase (Retrieval, Generation, Answer check). Phases and metrics come from the data, so new metrics appear on their own.
 - [ ] One-line "Best: <run> · <score>"; the title and a one-line subtitle say what is compared.

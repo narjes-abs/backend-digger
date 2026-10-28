@@ -1,3 +1,5 @@
+import { MIN_RADAR_AXES, metricChartKind } from '../../../../design-system'
+import type { MetricChartKind } from '../../../../design-system'
 import { metricInfo, metricLabel } from './eval-logic'
 import { MAX_RUNS, MIN_RUNS, pickWinner, runName, testsetOf } from './multi-compare'
 import type { WinMode } from './multi-compare'
@@ -13,16 +15,15 @@ import type { CompareManyResult, ManyRun } from './eval-types'
  * - Chart by n = |A|: 0-1 a table of each run's own values (a chart of one metric says nothing), 2 line chart, 3+ radar.
  */
 
-export type ChartKind = 'table' | 'line' | 'radar'
+export type ChartKind = MetricChartKind
 /** How the axes were found: chosen by the user, one box per phase, one Mixed box over all of S, S itself when it has under 3 metrics, or nothing shared. */
 export type Ladder = 'chosen' | 'phase' | 'mixed' | 'small' | 'empty'
 
 export const MIN_QUESTIONS = 10
-export const RADAR_MIN = 3
-export const LINE_MIN = 2
+export const RADAR_MIN = MIN_RADAR_AXES
 
 /** Chart for n axes: under 2 a table, 2 a line chart, 3 or more a radar. */
-export const chartFor = (n: number): ChartKind => (n < LINE_MIN ? 'table' : n < RADAR_MIN ? 'line' : 'radar')
+export const chartFor = (n: number): ChartKind => metricChartKind(n)
 export const overallLabel = (n: number): string => `Overall over ${n} metric${n === 1 ? '' : 's'}`
 export const winnerLabel = (n: number): string => `Winner on ${n} metric${n === 1 ? '' : 's'}`
 
@@ -82,6 +83,10 @@ export function planPhases(shared: string[]): PhasePlan[] {
   if (shared.length >= RADAR_MIN && !phases.some((p) => p.metrics.length >= RADAR_MIN)) return [{ id: 'mixed', label: 'Mixed', axes: shared, ladder: 'mixed', chart: 'radar' }]
   return phases.map((p): PhasePlan => ({ id: p.id, label: p.label, axes: p.metrics, ladder: 'phase', chart: chartFor(p.metrics.length) }))
 }
+
+/** Boxes of a radar outcome: the phase plan, or one box over the metrics chosen by hand. */
+export const boxesOf = (o: Pick<CompareOutcome, 'axes' | 'phases'>): PhasePlan[] =>
+  o.phases.length ? o.phases : [{ id: 'chosen', label: 'Chosen metrics', axes: o.axes, ladder: 'chosen', chart: chartFor(o.axes.length) }]
 
 export interface DropSuggestion { runId: string; runName: string; gain: number; missing: string[]; text: string }
 /** When S has under 3 metrics: the run whose removal grows S the most. Null when no run helps or only 2 runs remain. */

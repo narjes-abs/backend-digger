@@ -1,0 +1,23 @@
+/** Shared display formatters. Each takes the text shown for an unknown value, so every screen keeps its own dash. */
+
+/** "850 ms", "1.2 s". */
+export function formatMs(ms: number | null | undefined, unknown = '–'): string {
+  if (ms === null || ms === undefined) return unknown
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
+}
+
+/** "$0.0012" under one cent, else "$0.25". */
+export function formatCost(usd: number | null | undefined, unknown = '–'): string {
+  if (usd === null || usd === undefined) return unknown
+  return usd < 0.01 && usd > 0 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
+}
+
+/** A 0-1 ratio as a whole percent: "83%". */
+export function formatRatio(v: number | null | undefined, unknown = '–'): string {
+  return v === null || v === undefined ? unknown : `${Math.round(v * 100)}%`
+}
+
+/** A value already in percent, one decimal: "79.7%". */
+export function formatPercent(p: number | null | undefined, unknown = '-'): string {
+  return p === null || p === undefined ? unknown : `${p.toFixed(1)}%`
+}

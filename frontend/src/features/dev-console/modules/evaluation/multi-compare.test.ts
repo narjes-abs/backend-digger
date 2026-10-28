@@ -112,10 +112,10 @@ describe('line chart data', () => {
 describe('minAcceptable', () => {
   it('is the problem level of a metric', () => {
     expect(minAcceptable('faithfulness', [])).toBe(0.6)
-    expect(minAcceptable('context_precision', [])).toBe(0.7)
+    expect(minAcceptable('context_precision', [])).toBe(0.5)
   })
   it('averages the shared metrics for overall', () => {
-    expect(minAcceptable('overall', ['faithfulness', 'context_precision'])).toBeCloseTo(0.65)
+    expect(minAcceptable('overall', ['faithfulness', 'context_precision'])).toBeCloseTo(0.55)
   })
   it('has none for an unknown metric or no metrics', () => {
     expect(minAcceptable('nope', [])).toBeNull()

@@ -12,11 +12,11 @@ import json
 import re
 import shutil
 import traceback
-from datetime import UTC, datetime
 from pathlib import Path
 
 from core.config import REPO_DIR, get_settings
 from core.ingest.loaders._common import source_name
+from core.timeutil import now_ms as _now
 
 _HOME_RE = re.compile(r"/(?:Users|home)/[^/\s\"']+")
 
@@ -48,8 +48,6 @@ def _copy_original(file_path: Path, folder: Path) -> bool:
         return False
 
 
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{datetime.now(UTC).microsecond // 1000:03d}Z"
 
 
 def relative_to_data(folder: Path) -> str:

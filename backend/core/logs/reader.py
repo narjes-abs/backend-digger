@@ -13,6 +13,8 @@ from typing import Any
 from core.config import get_settings
 from core.logs.area_logger import AREAS, BACKUP_COUNT
 from core.logs.query import make_predicate
+from core.timeutil import iso_ms as _iso
+from core.timeutil import parse_time
 
 READ_AREAS = AREAS  # eval is already in AREAS
 LEVELS = ("DEBUG", "INFO", "WARN", "ERROR")
@@ -27,16 +29,8 @@ _LINE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)\s+(DEBUG
 _FIELD = re.compile(r"""(?:^|\s)([A-Za-z_][\w.-]*)=("(?:[^"\\]|\\.)*"|\S*)""")
 
 
-def parse_time(text: str) -> datetime | None:
-    try:
-        moment = datetime.fromisoformat(text.strip())
-    except ValueError:
-        return None
-    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
 
 
-def _iso(moment: datetime) -> str:
-    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
 
 
 def _unquote(value: str) -> str:

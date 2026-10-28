@@ -266,7 +266,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
     <form className="dc-card eval-form" data-assist-id="eval-new-run" onSubmit={(e) => { void submit(e) }} aria-label="New run">
       <div className="dc-card__head"><h2 className="dc-card__title">New run</h2></div>
       <div className="eval-bento">
-        <div className="eval-tile eval-tile--setup">
+        <div className="eval-fieldset-tile eval-fieldset-tile--setup">
           {profiles.length > 0 && (
             <label className="dc-field">Profile
               <select className="dc-input" value={profileId} onChange={(e) => pickProfile(e.target.value)}>
@@ -288,7 +288,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
           </fieldset>
         </div>
 
-        <fieldset className="eval-tile eval-tile--answerer">
+        <fieldset className="eval-fieldset-tile eval-fieldset-tile--answerer">
           <legend>Answerer</legend>
           <div className="eval-seg" role="radiogroup" aria-label="Answerer">
             {ANSWERERS.map((a) => (
@@ -306,7 +306,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
           const v = part === 'answer' ? answerPick : judgePick
           const off = part === 'judge' && !groups.includes('ragas')
           return (
-            <div key={part} className={`eval-tile eval-tile--${part}`} data-disabled={off ? 'true' : undefined}>
+            <div key={part} className={`eval-fieldset-tile eval-fieldset-tile--${part}`} data-disabled={off ? 'true' : undefined}>
               <span className="eval-opt__title">{part === 'answer' ? 'Answer model' : 'Judge model'}</span>
               <span className="dc-faint eval-opt__help">{part === 'answer' ? 'Writes the answers (simple_rag with RAGAs, or the agent).' : off ? 'Not used: RAGAs is off.' : 'Scores the answers with RAGAs.'}</span>
               <label className="dc-field">Model
@@ -330,7 +330,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
           )
         })}
 
-        <fieldset className="eval-tile eval-tile--metrics">
+        <fieldset className="eval-fieldset-tile eval-fieldset-tile--metrics">
           <legend>Metric groups</legend>
           <details className="eval-drop">
             <summary>{groups.length ? GROUPS.filter((g) => groups.includes(g.id)).map((g) => groupSummaryLabel(g.id, ragasMetrics)).join(', ') : 'Choose metric groups'}</summary>
@@ -360,7 +360,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
           </ol>
         </fieldset>
 
-        <fieldset className="eval-tile eval-tile--judgemode" disabled={!groups.includes('ragas')}>
+        <fieldset className="eval-fieldset-tile eval-fieldset-tile--judgemode" disabled={!groups.includes('ragas')}>
           <legend>Judge method</legend>
           <div className="eval-seg">
             {JUDGE_MODES.map((o) => (
@@ -372,7 +372,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
           <p className="dc-faint" style={{ margin: 0, fontSize: 12 }}>{groups.includes('ragas') ? `${JUDGE_MODES.find((o) => o.id === judgeMode)?.help} Both give the same four metrics, so runs can be compared; Compare warns when the modes differ.` : 'Used only when the ragas group is ticked.'}</p>
         </fieldset>
 
-        <aside className="eval-tile eval-tile--outline" aria-label="Which model does what">
+        <aside className="eval-fieldset-tile eval-fieldset-tile--outline" aria-label="Which model does what">
           <span className="eval-opt__title">Who does what</span>
           {roles.length === 0 ? <p className="dc-faint" style={{ margin: 0 }}>No LLM calls: retrieval only.</p> : (
             <>

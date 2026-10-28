@@ -24,7 +24,7 @@ describe('ManyResult follows the compare rules, not the backend numbers', () => 
   it('2 shared metrics: a line chart; 1: a table; none: no winner and each run\'s own values', () => {
     expect(html([run('a', { hit_at_k: 0.9, mrr: 0.8 }), run('b', { hit_at_k: 0.7, mrr: 0.7 })])).toContain('chart__lines')
     const one = html([run('a', { hit_at_k: 0.9 }), run('b', { hit_at_k: 0.7 })])
-    expect(one).toContain('eval-values')
+    expect(one).toContain('chart-values')
     expect(one).toContain('Winner on 1 metric')
     const none = html([run('a', { hit_at_k: 0.9 }), run('b', { faithfulness: 0.7 })])
     expect(none).toContain('No winner')
