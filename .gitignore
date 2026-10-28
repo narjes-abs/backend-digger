@@ -3,7 +3,8 @@ __pycache__/
 .env
 .DS_Store
 node_modules/
-data/raw/
+data/raw/*
+!data/raw/sample/
 data/processed/
 graphify-out/cache/
 .taste-skill/
@@ -25,3 +26,8 @@ data/mock/
 skills-lock.json
 .agents/
 data/eval/runs/
+
+# graphify backups and run markers
+graphify-out/20*/
+graphify-out/.graphify_labels.json.sig
+graphify-out/.graphify_root

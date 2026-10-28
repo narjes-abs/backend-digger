@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { metricLabel } from './metric-catalog'
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
-import { MAX_RUNS, canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText, lineSeries, bestByGroup, hoverCard, minAcceptable, shortModel, runJudge } from './multi-compare'
+import { MAX_RUNS, canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText, lineSeries, bestByGroup, hoverCard, minAcceptable, runJudge } from './multi-compare'
+import { shortModel } from '../../../../api/format'
 
 const run = (id: string, at: string, over: Partial<EvalRun> = {}): EvalRun => ({
   run_id: id, label: id, started_at: at, status: 'done', testset: 'ts1', config: { answerer: 'simple_rag', modes: [], k: 8, groups: [] }, ...over,

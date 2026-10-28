@@ -1,7 +1,7 @@
 # Evaluation module: build spec
 
-Status: backend built (2026-10-22), UI built; agent answerer and `tools` group added 2026-10-25. Owner decisions: "try it" (Test lab: Playground, Search compare) is separate from
-"measure it" (new **Evaluation** module: Test set, Runs, Compare A/B); Reports → Quality shows trends. Comparing is a
+Status: backend built (2026-10-22), UI built; agent answerer and `tools` group added 2026-10-25. Owner decisions: "try it" (Playground: Profile and Custom modes) is separate from
+"measure it" (new **Evaluation** module: Test set, Runs, Compare A/B); Evaluation → Runs → Quality trends shows trends. Comparing is a
 must; analytics principle in `design-dev-console.md` (summary first, best by metric named, details folded).
 
 ## Metric groups (course levels)
@@ -11,6 +11,7 @@ must; analytics principle in `design-dev-console.md` (summary first, best by met
 | `retrieval` | hit@k, recall@k, MRR | `expected_apis` / `expected_sources` per question | free, deterministic |
 | `ragas` | context_precision, context_recall | `reference` answer + judge LLM | judge calls |
 | `ragas` | faithfulness, answer_relevancy | generated answer (simple RAG chain or the agent) | judge + answer calls |
+| `ragas` (optional) | semantic_similarity, factual_correctness | generated answer + `reference` answer (null for a question without one) | answer calls; factual_correctness also a judge call, semantic_similarity only 2 embeddings |
 | `tools` | tool selection, argument match, no-tool cases, calls per question | the `agent` answerer + `expected_tools` per question | free, deterministic |
 
 Targets (course 3.6.3): faithfulness >= 0.8 good, < 0.6 problem; context metrics < 0.7 = fix retrieval first.
@@ -19,7 +20,7 @@ Status per value: `good` / `warn` / `bad` by these targets (retrieval: hit@k >= 
 ## Answerers
 
 - `simple_rag`: course Part 3.5 chain: retrieve (profile's modes/k) → prompt "answer only from the context, cite
-  sources" → `CHAT_MODEL`. Baseline for A/B.
+  sources" → the `eval_answer` model (backup on provider errors). Baseline for A/B.
 - `agent`: runs `chat()` (docs/agent-module.md) per question in a fresh session (`eval-<run_id>-<question id>`, in-memory
   checkpointer, so eval sessions never touch the chat history database). From the events it collects the tool calls
   (`tool_call`: name + args), the answer (`token`s) and the retrieved chunks (`source` events; full text read from the
@@ -27,10 +28,13 @@ Status per value: `good` / `warn` / `bad` by these targets (retrieval: hit@k >= 
   agent's own model calls; query translation (rewrite/split) and the follow-up suggestions run on a second model
   instance whose usage the runner counts separately and adds to tokens and cost. Not used by the agent: `modes`,
   `k` and `fusion_weight` (the agent chooses its own searches); they stay in the config for the record.
+  Agent cost per question: query split (up to 1 model call, 6+ word questions) + tool pick (exactly 1; one reply names
+  all tools) + answer (1) = 2 model calls plus the split, tool calls 1 to 4 free (parallel, run in code), and a CRAG
+  retry (0 to 1) when the answer check fails. One tool round only (docs/agent-module.md); the v1 loop took 1 to 4 pick turns.
 
 ## Test set
 
-`data/eval/testset.json` (owner edits; git-ignored with `data/`): list of
+`data/eval/testset.json` (owner edits; tracked in git so every clone has the same test set): list of
 `{ "id", "question", "expected_apis": [], "expected_sources": [], "reference": "", "expected_tool": null, "expected_tools": null, "tags": [] }`.
 Starter set: 12 questions on `data/raw/sample` (incl. one with no answer in the corpus, e.g. "E-4012") plus 14 tool cases
 (`t01`..`t14`, tag `tools`).
@@ -53,13 +57,16 @@ each), t10-t13 edge no-tool (greeting, joke, "Delete my account.", weather in Be
 {
   "run_id": "string", "label": "string", "started_at": "iso", "finished_at": "iso", "status": "running|done|failed",
   "config": { "answerer": "simple_rag", "modes": ["hybrid"], "k": 8, "fusion_weight": 0.5,
-              "chat_model": "string", "judge_model": "string", "groups": ["retrieval", "ragas"] },
+              "chat_model": "string", "chat_backup": "string", "judge_model": "string", "judge_backup": "string",
+              "groups": ["retrieval", "ragas"], "testset": "ts-<12 hex> (test set id)" },
+  "testset": "ts-<12 hex> | null",
   "summary": { "retrieval": { "hit_at_k": 0.0, "recall_at_k": 0.0, "mrr": 0.0 },
-               "ragas": { "faithfulness": 0.0, "answer_relevancy": 0.0, "context_precision": 0.0, "context_recall": 0.0 },
+               "ragas": { "faithfulness": 0.0, "answer_relevancy": 0.0, "context_precision": 0.0, "context_recall": 0.0,
+                          "semantic_similarity": 0.0, "factual_correctness": 0.0 /* only when chosen */ },
                "status": { "<metric>": "good|warn|bad" }, "weakest": ["question ids"],
                "cost_usd": 0.0, "tokens": { "input": 0, "output": 0 }, "ms_avg": 0 },
   "rows": [ { "question_id": "string", "question": "string", "retrieved": [ { "id", "source", "location", "api_key", "score" } ],
-              "answer": "string", "metrics": { "<metric>": 0.0 }, "judge_notes": { "<metric>": "string" }, "ms": 0, "error": null } ]
+              "answer": "string", "model": "string (answering model, after any fallback)", "metrics": { "<metric>": 0.0 }, "judge_notes": { "<metric>": "string" }, "ms": 0, "error": null } ]
 }
 ```
 
@@ -68,6 +75,20 @@ A metric that cannot run (missing reference, answerer off) is `null`, never 0.
 Agent runs add to every row `"tools": { "called": [{ "name", "args" }], "expected": [...] | null, "over_call": n | null }`
 and, with the `tools` group, the row metrics `tool_selection` and `args_match`; the summary gets
 `"tools": { "selection_accuracy", "args_accuracy", "no_tool_accuracy", "avg_calls" }`.
+
+**Answer format and answer check** (2026-10-25). Every run records `answer_format` (top level and in `config`):
+`"structured-v1"` for agent runs (the agent writes the structured answer, checked and maybe retried), `"free-text"`
+otherwise; runs stored before the field existed load as `"free-text"` (`EvalRunStore` fills it in list and detail).
+Every row has `"answer_check": { "status", "attempts", "reasons" }` copied from the agent's `done.answer_check`
+(`null` for the simple RAG answerer). The summary gets `"answer_check": { "pass_first_pct", "retried_pct",
+"partial_pct" }`: percent of the checked questions (status pass, retried or partial; skipped is not checked), `null`
+when no question had a check. Agent token counts include the check's retry and rewrite calls (`done.usage`), counted
+once.
+
+**Test set id** (2026-10-25). A run's `testset` is a short hash of its test set's (question id, question) pairs,
+order-free (`id_of_testset` in `compare.py`): recorded in `config.testset` when the run starts; for runs stored before
+that, computed from the rows' questions; `null` when a run has no rows. `GET /eval/runs` and `GET /eval/runs/{id}`
+return it as top-level `testset` (the console filters runs by it). Editing a question's text gives a new id.
 
 ## Tools group (`core/eval/tool_metrics.py`, pure)
 
@@ -86,10 +107,29 @@ Only rows that finished without error are counted. The tools group needs `answer
 - `GET  /eval/testset` → test set; `PUT /eval/testset` → replace (validated).
 - `POST /eval/runs` body `{ label?, answerer: "simple_rag" | "agent" | "none", modes, k, fusion_weight?, groups: retrieval | ragas | tools, max_cost_usd? }` → `{ run_id }` (`tools` without `agent` → 422; `max_cost_usd` stops the run and marks it failed when the estimate passes it); runs in a background
   thread; progress via `GET /eval/runs/{run_id}` (`status`, `done`, `total`).
-- `GET  /eval/runs` → list (run_id, label, started_at, status, config, summary).
+- `GET  /eval/runs` → list (run_id, label, started_at, status, config, summary, answer_format, testset).
 - `GET  /eval/runs/{run_id}` → full run.
 - `GET  /eval/compare?a=<run_id>&b=<run_id>` → `{ a, b, metrics: [ { group, name, a, b, delta, better: "a|b|tie" } ],
-  flipped: [ { question_id, metric, a, b } ], verdict: "string", note? }`. When the runs answered different question sets, retrieval and RAGAs means are recomputed over the questions both answered and `note` says so; tools metrics have no counterpart in a run without the agent, so they show "–" and are not a win.
+  flipped: [ { question_id, metric, a, b } ], verdict: "string", note?, format_mismatch: bool,
+  formats: { a, b } }`. `format_mismatch` is true when the runs' `answer_format` differ (a free-text run against a
+  structured one: answer metrics are not like for like); `a` / `b` also carry `answer_format`. When the runs answered different question sets, retrieval and RAGAs means are recomputed over the questions both answered and `note` says so; tools metrics have no counterpart in a run without the agent, so they show "–" and are not a win.
+- `POST /eval/compare-many` body `{ "run_ids": [...] }` (2-20 different ids of finished runs) → `{ runs: [ { run_id,
+  label, started_at, answer_model, judge_model, answer_format, testset, questions, metrics: { <metric>: mean }, own_metrics: { <metric>: mean },
+  overall, passes, bad_metrics, cost_per_question } ], shared_metrics, best_by_metric: { <metric>: run_id }, winner,
+  warnings: [ { kind, text } ] }` (`compare_many` + `load_for_compare` in `compare.py`, pure).
+  - Metrics: the run summary means (retrieval, RAGAs, tools) that **all** selected runs have; higher is better.
+    `avg_calls` is left out (lower is better, not on a 0-1 scale); latency and cost are not part of the score.
+    `metrics` holds only those shared metrics; `own_metrics` holds every value the run has (also `avg_calls` and metrics another
+    run lacks). The UI reads `own_metrics` so it can say which metrics were left out and suggest "Compare without run X".
+  - `overall` = mean of the shared metrics (0-1). `bad_metrics` = shared metrics below their THRESHOLDS bad value;
+    `passes` = none. **Winner** = the passing run with the highest `overall`; `null` when no run passes.
+    `best_by_metric` = the run with the highest mean per metric (the first one on a tie).
+  - `answer_model` = `config.chat_model`, `judge_model` = `config.judge_model` (`null` when absent, e.g. older or
+    retrieval-only runs); `questions` = rows; `cost_per_question` = `summary.cost_usd / questions`.
+  - Warnings: `judge_differs` (two different non-null judge models), `testset_differs` (different `testset` ids),
+    `format_differs` (different answer formats), `too_few_questions` (one per run with fewer than 5 questions).
+  - 400 with a readable `detail`: fewer than 2 or more than 10 ids, an id given twice, unknown ids, or a run that is
+    not `done` (running or failed). `GET /eval/compare` stays for two runs.
 - `DELETE /eval/runs/{run_id}`.
 
 ## Files
@@ -104,7 +144,7 @@ backend/core/eval/
   tool_metrics.py       tool selection / argument match / no-tool accuracy (pure)
   runner.py             run_eval(config) -> run; progress callback; cost from usage; agent answerer
   run_store.py          SQLite + JSON export
-  compare.py            compare(a, b) (pure)
+  compare.py            compare(a, b), compare_many(runs), test set id (pure)
 backend/tests/ test_eval_*.py   (fake LLM/embeddings; no API calls)
 frontend/src/features/dev-console/modules/evaluation/   (Test set, Runs, Compare tabs)
 ```
@@ -117,14 +157,49 @@ Logs: `get_logger("agent")` for answers, a new area `eval` if needed (add to `co
   `LLMContextPrecisionWithReference`, `LLMContextRecall`). It cannot be imported with langchain-community 0.4 as
   is (a removed Vertex module); `ragas_metrics._import_ragas` adds a stub. RAGAs does not expose judge reasoning for
   these metrics, so `judge_notes` are null (an error message when a metric failed).
-- Settings: `JUDGE_MODEL`, `CHAT_PRICE_IN/OUT`, `JUDGE_PRICE_IN/OUT` (USD per 1M tokens, defaults 0.25 / 2.00),
-  `EVAL_REASONING_EFFORT` (default `low`; halves judge cost). Cost = token usage x price (chat + judge).
+- Judge modes (`judge_mode` in the run config, recorded in the run's config, default `single`): `single`
+  (`ragas_metrics.single_call_scorer`) scores all four RAGAs metrics with ONE structured-output judge call per question.
+  The judge returns verdicts only (claims supported or not, a useful flag per numbered chunk, found or not per reference
+  sentence, and the question the answer responds to); the numbers are computed in code: faithfulness = share of
+  supported claims, context_recall = share of reference sentences found, context_precision = RAGAs average precision
+  over the useful chunks, answer_relevancy = cosine similarity of the question and the generated question embeddings.
+  `ragas` keeps stock RAGAs (k + 4 judge calls per question: faithfulness 2, relevancy 1, recall 1, precision 1 per
+  chunk). Runs saved before the switch count as `ragas`; Compare warns (`judge_mode_differs`) when the selected runs
+  used different modes, since their scores are not directly comparable.
+- Choosing RAGAs metrics (`ragas_metrics` in the run config, default null = the four standard ones; ignored without the `ragas`
+  group): a non-empty subset of faithfulness, answer_relevancy, context_precision, context_recall and the two optional
+  Generation metrics semantic_similarity and factual_correctness (opt-in, never part of the default). Only the chosen
+  metrics are scored, stored per row and summarized (the others are absent, like any unmeasured metric, so Compare shows
+  them as not comparable). `single` still makes ONE call per question but asks only for the verdicts and material the
+  chosen metrics need; stock `ragas` simply makes fewer calls. The run config records the list (null when exactly the default four).
+- Optional Generation metrics (they give the Compare page's Generation phase a radar, which needs 3+ metrics). Both read the
+  generated answer (`ANSWER_METRICS`, so the simple RAG answerer generates it) and compare it with the question's
+  `reference`; a question without a reference gets null (skipped, never 0, no call made), and the summary averages the
+  questions that had one. `semantic_similarity` = cosine similarity of the answer and reference embeddings (stock
+  `SemanticSimilarity` in `ragas` mode; no judge call in `single` mode). `factual_correctness` = F1 of claim precision
+  (share of the answer's claims the reference backs) and recall (share of the reference's claims the answer states);
+  in `single` mode the same one judge call also returns `answer_claims` and `reference_claims` (`JudgeVerdictsFull`; the
+  default four-metric call and its schema are unchanged), in `ragas` mode it is stock `FactualCorrectness` (4 calls).
+  Runs saved before they existed simply lack the keys: they load and compare as before (a metric one run lacks is not
+  in the shared pool, so a pair gets a Generation radar only when both runs have 3+ shared Generation metrics).
+  In the current test set 12 of 26 questions have a `reference` (the tool and no-tool cases do not), so these two metrics
+  average over those 12.
+- Models: the profile's LLM step (docs/agent-module.md, "Models, backups and fallback"). Answers use the
+  `eval_answer` use (model, backup, effort; default GPT-5 mini, backup Claude Haiku 5.5, low), the RAGAs judge the
+  `eval_judge` use (default Gemini 2.5 Flash, backup GPT-5 mini, low); the agent answerer's answer-check retry uses
+  `crag`. A provider error (5xx, 408, 429, timeout, connection) switches that call to the backup and logs
+  `WARN [eval] model_fallback use=.. main=.. backup=.. reason=..`. `JUDGE_MODEL`, `EVAL_REASONING_EFFORT` and the
+  `*_PRICE_*` variables are no longer read.
+- Cost = tokens x the registry price (`core/llm/registry.py`) of the model that actually made the call: simple-RAG
+  answers per row (the row's `model`), agent answers by `done.model` (the answer-check retry's share is priced at
+  that model too), query translation and judge calls by the model name their usage handlers saw (unknown names at
+  the use's main model).
 - `answerer` is `simple_rag` or `none` (retrieval + context metrics only). A generated answer is only produced when
   the `ragas` group is on. `retrieval` metrics are null only for questions with neither `expected_apis` nor
   `expected_sources` (file names, e.g. `webhooks.md`). A chunk is relevant if an expected API equals its `api_key` or is
   in its `apis_mentioned`, or if its `source` is an expected source; recall@k = share of expected items (APIs + sources) found.
 - Status thresholds (`core/eval/compare.py`): hit@k / recall / MRR / faithfulness / answer_relevancy good >= 0.8,
-  bad < 0.6; context_precision / context_recall good >= 0.7, bad < 0.5.
+  bad < 0.6; context_precision / context_recall good >= 0.7, bad < 0.5; semantic_similarity good >= 0.8, bad < 0.6; factual_correctness good >= 0.7, bad < 0.5.
 - `run_eval(..., max_cost_usd=)` stops a run and marks it failed when the estimate passes the cap.
 - Progress: `done` / `total` count steps (answer step + scoring step per question).
 
@@ -236,3 +311,35 @@ Open: ⚠️ context_precision fell because the tool-result contexts are extra, 
 context_precision/recall on chunk contexts only (faithfulness on chunks + tool results) would separate the two. Remaining
 faithfulness misses: q09 and t03 ("not in the docs" sentences have no passage to back them), q11 (owner of a missing order,
 hit@k miss). Answer relevancy is still low (RAGAs penalises "not in the docs" and cited answers, see First results).
+
+## Compare tab
+
+The tab is called "Compare". It has two views: "Compare runs · find the winner (2 to 20 runs)" and "Compare two runs in
+detail (A and B)". The first view lists "Saved runs (N), newest first" for the chosen test set (run names are
+`<answer model> · <answerer>`, with the judge as the subtitle) and, after "Compare N runs", shows:
+
+- **Rules** (`modules/evaluation/compare-rules.ts`, no backend): the frontend rescores the runs itself; the backend's `overall`,
+  `passes` and `shared_metrics` are not used. A run's usable metrics are those with a real value (null is never 0), 0-1,
+  higher is better. **S** = the metrics every run has. Metrics that only some runs have are left out for everyone, with a
+  note. Lower-is-better numbers (for example average tool calls) are shown as a separate line, never in a chart or overall.
+  Overall = equal-weight mean over the axes, always labelled "Overall over N metrics"; the winner tile says "Winner on N
+  metrics". Winner: best overall among the runs that pass every metric's minimum; ties go to fewer bad metrics, then the
+  higher minimum, then the lower cost per question. When none passes, the best overall is shown as "none passes" (no winner).
+- **Charts by number of metrics n**: the winner chart ("Overall and metrics by run", lines) is shown for 2 or more metrics; for
+  0 or 1 it is a table of each run's own values (0: all their own metrics, no winner). The detail part "Winner per phase" appears
+  for 3 or more metrics: one box per phase (Retrieval, Generation, Answer check, Tools, Other, from `phaseOf`), each by its own
+  count: radar for 3+, line chart for 2, compact table for 1. When no phase reaches 3 but S does, the short phases merge into
+  one "Mixed" radar over all of S.
+- **Winner tile** with "Winner on N metrics" and the one-line "Best: <run> · <overall>". It follows the **win type** switch in
+  the right section: *Top scorer* (best overall) or *Balanced* (best weakest metric group).
+- **Suggestion and warnings**: when S has under 3 metrics and one run is the cause, a note offers "Compare without <run> (+k
+  metrics)"; the button runs the compare again without that run. Warnings (different test sets, different judge models,
+  fewer than 10 questions in a run, plus the backend's answer-format and judging-method warnings) are a callout; they never
+  block.
+- **Right section** (shared by the winner line chart and the phase boxes): win type, why the winner won, legend with a checkbox to hide or
+  show each run (display only), All / None, sorted winner first. Its height equals the boxes' and the run rows share it.
+- **Details**: the runs by metric table, folded.
+
+The Pipeline page shows no chart: the Retrieval, Agent and Corrective RAG cards end with one line "Suggested: <run> · <overall>", the
+best passing run on that step's metrics (fed by the last 5 finished runs of the newest test set). Nothing is shown while loading,
+when no run passes, or when a phase of the step is missing in some run (for example the agent's tools metrics).

@@ -1,0 +1,16 @@
+\documentclass{article}
+\title{Design note: refund ledger}
+\begin{document}
+\maketitle
+\section{Goal}
+Every refund must be traceable. The Payments team keeps a \textbf{refund ledger} with one row per refund attempt.
+\section{Flow}
+\begin{enumerate}
+\item The Orders service or support calls \texttt{POST /v2/payments/\{paymentId\}/refunds}.
+\item Payments writes a ledger row with status \emph{pending}.
+\item The payment provider confirms; the row becomes \emph{completed} and a \texttt{refund.completed} webhook is sent.
+\end{enumerate}
+\section{Open issues}
+% internal remark
+Refunds to expired cards are not handled yet. Mobile and web show the same refund status text.
+\end{document}

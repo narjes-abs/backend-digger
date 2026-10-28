@@ -4,7 +4,6 @@ import type { Profile } from '../../../../api/dev-types'
 import type { Answerer, JudgeMode, NewRunBody } from './eval-types'
 
 export const MODES = ['semantic', 'keyword', 'hybrid']
-export const shortModel = (id: string) => id.split('/').pop() ?? id
 
 export type Part = 'answer' | 'judge'
 type Picks = Record<Part, Partial<ModelPick>>

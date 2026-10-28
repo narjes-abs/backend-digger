@@ -350,7 +350,7 @@ const VIEWS = {
   l2: () => new Set(pkgs.filter(n => n.depth >= 2).map(n => n.id)),
   all: () => new Set(),
 };
-let view = 'l2';
+let view = 'areas';
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; state.collapsed = VIEWS[view](); render(); });
 document.getElementById('fit').onclick = () => cy.fit(undefined, 30);
 const chips = document.getElementById('chips');

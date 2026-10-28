@@ -9,6 +9,11 @@ interchangeable. Version 1. Change it only by adding fields, never by renaming o
 > `design-chat-page.md` section 9). Backend models: `backend/core/contracts/chat_events.py`; TypeScript:
 > `frontend/src/api/types.ts`.
 
+> Change (2026-10-25, additive, v1 stays): structured answers. New event type `answer` (one per turn, before the
+> plain-text `token`s), new optional `done` field `answer_check`, new endpoint `POST /feedback`. The plain-text
+> `token` stream stays, so older UIs, the eval runner and the Playground keep working. Design: the chat on
+> 2026-10-25 (detailed answer shape B, self-check loop); backend models in `backend/core/contracts/chat_events.py`.
+
 ## Request
 
 ```json
@@ -30,14 +35,15 @@ Each event has the same envelope:
 
 | `type` | `data` | Used for |
 | --- | --- | --- |
-| `status` | `{ "stage": "retrieving" \| "thinking" \| "calling_tool" \| "writing", "label": "string" }` | Progress indicator |
+| `status` | `{ "stage": "retrieving" \| "thinking" \| "calling_tool" \| "writing", "label": "string", "step"?: "understand" \| "rephrase" \| "search" \| "lookup" \| "owner" \| "gaps" \| "compare" \| "check" \| "recheck" \| "write" }` | Progress indicator; `step` is a stable id the chat page words for users (`label` stays for logs and other clients) |
 | `source` | `{ "id": "string", "title": "string", "location": "string", "snippet": "string", "score": 0.0 }` | A retrieved passage shown under the answer |
 | `tool_call` | `{ "call_id": "string", "name": "string", "args": {} }` | A tool is being called |
 | `tool_result` | `{ "call_id": "string", "name": "string", "ok": true, "result": {}, "ms": 0 }` | Shown in the UI as a result card |
 | `result` | `ResultData` (see below), one per found or suggested API | A leaf in the results graph and its detail panel |
+| `answer` | `AnswerData` (see below) | The structured answer; at most one per turn, sent before the `token`s |
 | `token` | `{ "text": "string" }` | A piece of the answer text |
 | `error` | `{ "code": "string", "message": "string", "recoverable": true }` | Any failure; the stream then ends with `done` |
-| `done` | `{ "message_id": "string", "usage": { "input_tokens": 0, "output_tokens": 0 }, "follow_ups": ["string"], "coverage": [{ "source": "string", "indexed_at": "string" }] }` | End of the answer; `usage`, `follow_ups` and `coverage` are optional |
+| `done` | `{ "message_id": "string", "usage": { "input_tokens": 0, "output_tokens": 0 }, "follow_ups": ["string"], "coverage": [{ "source": "string", "indexed_at": "string" }], "answer_check": { "status": "pass \| retried \| partial \| skipped", "attempts": 1, "reasons": ["string"], "ms": 0 }, "model": "string" }` | End of the answer; `usage`, `follow_ups`, `coverage`, `answer_check` and `model` are optional. `model` (additive): registry id of the model that actually answered (the backup's after a provider fallback), for pricing; omitted when unknown |
 
 `ResultData` (`result` event):
 
@@ -53,7 +59,45 @@ Each event has the same envelope:
   "responses": [{ "status": 201, "description": "Session created", "example": {} }] }
 ```
 
-Stream order for the chat page: `status` then `result`s (one by one) then `token`s then `done`; no `result` after
+`AnswerData` (`answer` event). The model writes the fields marked (M); code fills the fields marked (C) from the
+matched `result`s, so they never contain file names and always agree with the map:
+
+```json
+{ "kind": "search | how_to | question | clarify | unrelated | no_answer",          (M)
+  "headline": "One sentence, the answer itself",                                    (M)
+  "confidence": "strong | weak",                                                    (C) weak = only weak matches
+  "numbered": false,                                                                (C) true when kind = how_to
+  "items": [{ "label": "Checkout", "api_key": "POST /v2/checkout",                  (M)
+              "detail": "pays for the cart, creates the order",                     (M)
+              "missing": false,                                                     (M) true = API does not exist yet
+              "replaced_by": "GET /v2/customers/{id}",                              (M) optional
+              "result_id": "r1",                                                    (C) id of the matching result
+              "status": "active | deprecated" }],                                   (C) from that result
+  "more_count": 0,                                                                  (C) items cut by the 5-item cap
+  "warnings": ["string"],                                                           (M) + (C) deprecated notes
+  "not_covered": ["string"],                                                        (M) + (C) parts with no evidence
+  "choices": ["string"],                                                            (M) only for kind = clarify, 2-3
+  "sources": ["swagger_postman", "docs"],                                           (C) group keys of used results
+  "feedback": true }                                                                (C) show thumbs buttons
+```
+
+`api_key` is optional (left out when an item names no API). A `result` sent in this turn may be a result from an
+earlier turn of the same session, re-sent before `answer` because an item points to it, so every `result_id` in the
+answer is on the map. A replacement named only in a deprecation note goes into the deprecated item's `replaced_by`
+(a found `api_key` or a plain `METHOD /path`), not into its own item.
+
+Rules: at most 5 `items`; deprecated items are never the ones cut (overflow becomes `more_count`, shown as "+N more
+on the map"). `unrelated` and `clarify` carry no `items` and no `sources`. No file names or paths anywhere in
+`AnswerData`; `sources` are group keys the UI turns into labels (Swagger / Postman, Docs, ...).
+
+`done.usage` counts the agent run plus the answer check's retry and rewrite calls (not the follow-up suggestions).
+`GET /feedback?rating=up|down&limit=50` returns `{ "rows": [...] }` (newest first, thumbs-down first), the same rows
+the developer console's Answer check report lists.
+
+`POST /feedback` request `{ "session_id": "string", "message_id": "string", "rating": "up | down", "comment": "string?" }`,
+response `{ "ok": true }`. The backend stores it with the turn's question, answer and result ids.
+
+Stream order for the chat page: `status` then `result`s (one by one) then `answer` then `token`s then `done`; no `result` after
 `done`. The same API found in two sources is two `result`s sharing `api_key`.
 
 ## Rules

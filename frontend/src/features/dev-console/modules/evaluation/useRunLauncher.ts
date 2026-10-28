@@ -4,7 +4,8 @@ import { getRetrievalConfig } from '../../../../api/dev-real'
 import { listRealProfiles } from '../pipeline/profile-api'
 import { startRun } from './eval-api'
 import { answererLabel } from './eval-logic'
-import { findProfile, initialLauncher, launcherReducer, pickOf, runBody, shortModel } from './run-launcher'
+import { findProfile, initialLauncher, launcherReducer, pickOf, runBody } from './run-launcher'
+import { shortModel } from '../../../../api/format'
 
 /** The "New run" form: state and rules from `launcherReducer`, loads the models and profiles, submits. */
 export function useRunLauncher(initialProfile: string, busy: boolean, onStarted: (id: string) => void) {

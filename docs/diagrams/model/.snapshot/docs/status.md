@@ -1,17 +1,27 @@
-# Status and handoff (2026-10-22)
+# Status and handoff (2026-10-26)
 
 **Backend Digger**: a RAG assistant over backend docs (and later git repos) that says which APIs a feature uses and
 which APIs a new feature needs. Also the Sprint 2 Part 5 course project (LangChain, RAG, 3+ tools).
-Code so far: demo UI on mocks (frontend), ingest module + logging (backend). Retrieval and agent not built yet.
+
+**Now (2026-10-26): whole product live on real data**, plus:
+- Structured answers (`answer` event; contract in `contract.md`), corrective RAG = weak results dropped before
+  writing + code answer check + one retry by failed phase (`agent-module.md`), thumbs feedback store.
+- Pipeline "LLM" step: model + backup + reasoning effort per use (user chat, corrective RAG, evaluation answer,
+  evaluation judge, assistant) from a 5-model registry with built-in prices; backup on provider errors, 60 s sticky
+  cooldown. `JUDGE_MODEL` and price env vars are no longer used.
+- Developer console: answer-check KPIs (Overview), Overview → Answers + feedback list, fallbacks in Logs (Errors fold),
+  Evaluation Compare "Find the winner" over 2-20 runs (`evaluation-module.md`, `design-dev-console.md`).
+- Open: guardrails upgrade (next topic), user/developer access split, 8 pending diagram items.
+The sections below are the older history.
 
 **Now (2026-10-22): ingest module + logging built and run on real embeddings** (`docs/ingest-module.md`): LangChain
 loaders -> splitter -> OpenRouter embeddings -> Chroma (`data/db/chroma/`), SQLite records (`data/db/records.sqlite`),
 logs in `data/logs/<area>.log` (same format as the console mocks). Retrieval built: semantic, keyword
 (SQLite FTS5/BM25) and hybrid (RRF), default hybrid, weak-match cut-off, exact API boost (`docs/retrieval-module.md`);
-thin FastAPI in `backend/api/app.py` (`uv run --directory backend uvicorn api.app:app --port 8000`); console Test lab
+thin FastAPI in `backend/api/app.py` (`uv run --directory backend uvicorn api.app:app --port 8000`); console Playground
 "Search compare" and Data sources "Failed and flagged files" use it. Course mapping in `project-plan.md`. Evaluation module built
 (`docs/evaluation-module.md`): test set in `data/eval/testset.json`, retrieval metrics + RAGAs (0.4.3) + simple RAG
-chain, runs and A/B compare in the console (Evaluation), trends in Reports → Quality. Agent built (`docs/agent-module.md`):
+chain, runs and A/B compare in the console (Evaluation), trends in Evaluation → Quality trends. Agent built (`docs/agent-module.md`):
 input guards, query translation, 4 tools, create_agent + SQLite checkpointer + tool budget (4), `POST /chat` SSE; chat
 page runs on real data with `VITE_API_MODE=real` (preview config `chat-page-real` + `backend-api`). Next: tool-call
 evaluation (expected-tool test set) in the Evaluation module, then A/B simple RAG vs agent.
@@ -20,7 +30,7 @@ evaluation (expected-tool test set) in the Evaluation module, then A/B simple RA
 `frontend/` on mock data: run `npm run dev --prefix frontend`, open `http://localhost:5173/?scenario=normal|many|suggest|nothing`.
 Developer console demo also built (spec `docs/design-dev-console.md`): `http://localhost:5173/dev` with 6 modules
 (overview, data sources & ingest, pipeline config, test lab, reports, logs + raw log viewer), mock data in
-`mocks/dev/` and `mocks/logs/`. Colours: `frontend/src/styles/tokens.css` (themes glass-dark, glass-light). Diagrams page at `/dev/diagrams` shows `docs/diagrams/views/`. Next: owner reviews the demo; then add the
+`mocks/dev/` and `mocks/logs/`. Colours: `frontend/src/design-system/tokens.css` (themes glass-dark, glass-light). Diagrams page at `/dev/diagrams` shows `docs/diagrams/views/`. Next: owner reviews the demo; then add the
 `result` event, `focus_id`, `follow_ups`, `coverage` to `contract.md` (spec §9), and pick what moves to later slices.
 
 Session rules (also in `CLAUDE.md`): subagents by default; before implementing, present tools, time, cost and
@@ -56,7 +66,7 @@ changed files, and wait for a yes.
 ## Open questions for system design
 
 - Domain / first knowledge base (stage 0). Suggestion: public API docs + OpenAPI spec.
-- Mentor: does React count instead of Streamlit?
+- Decided (owner): React + Vite with a FastAPI backend instead of Streamlit or Next.js; the README says so.
 - PDF extraction, LaTeX markup, which JSON fields are text.
 - Guards as their own area (current) or inside the agent; the retry loop only exists from S4.
 - Graph-library choice for the product's own graph view (see `docs/design-graph-view.md`).

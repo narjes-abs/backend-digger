@@ -1,0 +1,11 @@
+Acme Shop - who owns what
+
+Storefront team: web and mobile checkout, carts, shipping options. Lead: see wiki. Channel #storefront.
+Payments team: payments, saved cards, refunds, payment provider integration. Channel #payments.
+Fulfilment team: orders, tracking, warehouse integration. Channel #fulfilment.
+Identity team: login, tokens, customer profiles. Channel #identity.
+Platform team: webhooks, API gateway, rate limits. Channel #platform.
+
+Platforms: the web shop is built by Storefront-Web, the iOS and Android apps by Storefront-Mobile.
+Both use the public v2 API; there are no private endpoints for mobile.
+On call for payment incidents: Payments team. For missing orders: Fulfilment team.

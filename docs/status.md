@@ -66,7 +66,7 @@ changed files, and wait for a yes.
 ## Open questions for system design
 
 - Domain / first knowledge base (stage 0). Suggestion: public API docs + OpenAPI spec.
-- Mentor: does React count instead of Streamlit?
+- Decided (owner): React + Vite with a FastAPI backend instead of Streamlit or Next.js; the README says so.
 - PDF extraction, LaTeX markup, which JSON fields are text.
 - Guards as their own area (current) or inside the agent; the retry loop only exists from S4.
 - Graph-library choice for the product's own graph view (see `docs/design-graph-view.md`).

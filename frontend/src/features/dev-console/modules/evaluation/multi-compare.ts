@@ -1,5 +1,5 @@
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
-import { formatRatio } from '../../../../api/format'
+import { formatRatio, shortModel } from '../../../../api/format'
 import { metricLabel, problemLevel } from './metric-catalog'
 
 export const MIN_RUNS = 2
@@ -44,11 +44,6 @@ export function toggleId(ids: string[], id: string): string[] {
 }
 
 export const runName = (r: Pick<ManyRun, 'label' | 'run_id'>): string => r.label || r.run_id
-/** Chart name of a model: "openai/gpt-5-mini" -> "gpt-5-mini"; the selector keeps its prefix: "jev/openai/gpt-5-mini" -> "jev/gpt-5-mini". */
-export function shortModel(id: string): string {
-  const [head, ...rest] = id.split('/')
-  return head === 'jev' && rest.length ? `jev/${shortModel(rest.join('/'))}` : id.split('/').pop() || id
-}
 const JUDGE_MODE: Record<string, string> = { single: 'sgl' }
 /** Subtitle of a run's row, abbreviated: "J: sgl · gpt-5-mini" (J = judge, then judge mode and short judge model; "sgl" = single-call judge). */
 export const runJudge = (r: Pick<ManyRun, 'judge_model' | 'judge_mode'>): string =>

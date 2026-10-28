@@ -1,0 +1,17 @@
+ACME SHOP - ORDERS SERVICE
+
+Owner team: Fulfilment (channel #fulfilment)
+
+The Orders service stores every order created by checkout.
+
+Endpoints
+  GET  /v2/orders                  list orders; filter by customerId, status, createdFrom, createdTo
+  GET  /v2/orders/{orderId}        one order with lines, totals, shipping address and payment status
+  POST /v2/orders/{orderId}/cancel cancel an order that has not shipped yet
+  GET  /v2/orders/{orderId}/tracking  shipment tracking events
+
+Order status values: created, paid, packed, shipped, delivered, cancelled, refunded.
+
+Cancelling a paid order starts a refund automatically by calling the Payments service.
+Orders older than 90 days are served from the archive and may be slower on the web app.
+The mobile app shows the last 20 orders only and loads more with the `cursor` parameter.

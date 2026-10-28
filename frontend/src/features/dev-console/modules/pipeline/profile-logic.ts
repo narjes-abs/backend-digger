@@ -1,3 +1,4 @@
+import { shortModel } from '../../../../api/format'
 import type { Profile, SettingSchema, SettingValue, StepSchema } from '../../../../api/dev-types'
 
 /** A free profile name based on `base`: "base", then "base 2", "base 3" ... (case-insensitive). */
@@ -44,11 +45,8 @@ export const MODES = Object.keys(MODE_FLAGS) as SearchMode[]
 const num = (v: SettingValue | undefined) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '?')
 const str = (v: SettingValue | undefined) => (typeof v === 'string' && v ? v : '?')
 
-/** "openai/text-embedding-3-small" becomes "text-embedding-3-small". */
-export function shortModel(id: SettingValue | undefined): string {
-  const s = str(id)
-  return s.includes('/') ? s.slice(s.lastIndexOf('/') + 1) : s
-}
+/** "openai/text-embedding-3-small" becomes "text-embedding-3-small"; "?" when unset. */
+export const shortModelValue = (id: SettingValue | undefined): string => shortModel(str(id).replace(/^jev\//, ''))
 
 /** Display text for a value in diffs and lists; long text is cut (the full value belongs in a tooltip). */
 export function showValue(v: SettingValue | undefined): string {
@@ -76,10 +74,10 @@ export function flowSteps(v: Values): FlowStep[] {
   return [
     { id: 'load', label: 'Load', value: 'sources', href: '/dev/ingest' },
     { id: 'chunking', label: 'Chunk', value: `${num(v.chunk_size)}/${num(v.chunk_overlap)}`, card: 'chunking' },
-    { id: 'embedding', label: 'Embed', value: shortModel(v.embedding_model), card: 'embedding' },
+    { id: 'embedding', label: 'Embed', value: shortModelValue(v.embedding_model), card: 'embedding' },
     { id: 'store', label: 'Store', value: 'vectors + BM25', href: '/dev/ingest' },
     { id: 'retrieval', label: 'Retrieve', value: `${str(v.retrieval_default_mode)} · k ${num(v.retrieval_k)}`, card: 'retrieval' },
-    { id: 'generation', label: 'Generate', value: `${shortModel(v.chat_model)}${effort}`, card: 'generation' },
+    { id: 'generation', label: 'Generate', value: `${shortModelValue(v.chat_model)}${effort}`, card: 'generation' },
     { id: 'agent', label: 'Agent', value: `${num(v.agent_max_tool_calls)} calls max`, card: 'agent' },
     { id: 'guards', label: 'Guards', value: `${num(v.max_question_chars)} chars`, card: 'guards' },
   ]

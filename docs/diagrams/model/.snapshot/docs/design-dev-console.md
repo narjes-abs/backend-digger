@@ -42,20 +42,32 @@ raw scores, logs) stay folded behind "Show details" / drill-down links, never hi
 
 ## 4. Modules (all six in the demo) **[owner: demo all]**
 
-Plus **4.7 Diagrams** (added after the demo, owner request) and **4.8 Evaluation** (owner decision 2026-10-22; sits after Test lab in the rail).
+Plus **4.7 Diagrams** (added after the demo, owner request) and **4.8 Evaluation** (owner decision 2026-10-22; sits after Playground in the rail).
 
 ### 4.1 Overview
+Split by time scope (2026-10-28, the former Reports tab merged in as "System health"): **Overview** = now plus trends over a chosen
+range, **Logs** = single events and error aggregates, **Data sources** = sources and their age. Four sub-tabs
+(`?tab=now|usage|answers|gaps`, default Now; the 24 h / 7 d / 30 d picker `?range=` shows on all but Now). Old `/dev/reports` links
+redirect: usage, answers and gaps to the same Overview tab, errors to Logs, freshness to Data sources.
+- **Now** (below): briefing, key numbers (3 + 3), error line, questions per day, last index run.
+- **Usage**, **Answers** (answer check), **API gaps**: see 4.5.
 - **Briefing** (3-5 lines, generated text in mocks): e.g. "Index healthy. 2 sources stale (> 7 days). 3 files
   failed in the last run. Top missing API: refund with saved card."
 - **KPI tiles**: documents, chunks, sources, answers with a source (%), median answer time, cost this week.
-- **Charts**: questions per day (14 days), last index run as a stage strip, errors by area.
+- **Charts**: questions per day (14 days), last index run as a verdict line (stages folded, opened when one failed or is running). One line gives the error and warning count of the last 7 days with a link to Logs (the "Errors by area" chart is gone; Logs owns errors).
 - **Needs attention** list: each item links to the module that fixes it.
 - **Real data** (`GET /analytics/overview`, `core/analytics/`): KPIs come from the records store, the agent log and eval runs; the briefing is rule-based (no LLM), 3-5 lines, each with a module link and a raw-log link; needs-attention is the same findings as a list; KPI tiles link to their module and log. Falls back to the mock when the backend is offline.
+- **Answer KPIs** (2026-10-25, appended after the six above, from the feedback store): "Passed first try",
+  "Needed a retry", "Partial answers" (percent of checked chat turns, 7 days; checked = check status pass, retried
+  or partial) and "Helpful (thumbs up)" (percent up of all ratings, hint "N ratings"). Each carries
+  `compare: { prev, better: higher | lower, unit: pp }` against the 7 days before (left out when either week has no
+  data; no data at all shows "-"). Evaluation sessions are left out.
 
 ### 4.2 Data sources & ingest
-- **Sources list**: kind (file upload, Swagger/Postman URL, git repo **[later: real git]**), name, documents,
+- **Sources list** (the right card of the Overview's last row, beside Add data): kind (file upload, Swagger/Postman URL, git repo **[later: real git]**), name, documents,
   last indexed, status; actions: re-index, pause, remove (confirm dialog).
 - **Add data**: drop files (json, latex, text, pdf), or add a Swagger/Postman URL.
+  Real mode also has a 'Slow motion' checkbox (here and in the Re-index confirm; not saved): a real upload or re-index waits 1.2 s between progress events (`?slow=true` on upload, `slow` in the re-index body; `step_delay_s` in `run_ingest`) so the orb, run panel and map can be watched. No extra cost.
 - **Run progress** per file and stage (received, loading, chunking, embedding, writing_vectors, saving) exactly as
   in `contract.md` "How the add-data panel shows progress"; failed stage shows reason + Retry; one bad file never
   stops the rest. Mock: a scripted run with one failure.
@@ -68,23 +80,46 @@ Plus **4.7 Diagrams** (added after the demo, owner request) and **4.8 Evaluation
   weight), Generation (model, temperature, max tokens, system prompt), Guards (input checks, prompt-injection
   filter, max length), Tools (on/off per tool).
 - Each card shows which **slice** it belongs to (S1-S6) and greys out settings of later slices with a tag.
+- **LLM step** (replaces Generation; step id stays `generation`, label "LLM"): a **"Use for"** selector
+  (`group_selector`: User chat, Corrective RAG, Evaluation answer, Evaluation judge, Assistant) shows the three
+  settings of that use (settings carry `group`; settings without `group` always show): **Model** and **Backup model**
+  (selects over the 5 registry models, price in the label "GPT-5 mini ($0.25 / $2.00 per 1M)") and **Reasoning
+  effort**. The backup is used only when the model's provider fails (down, timeout, rate limit); saving a backup equal
+  to its model is refused with a clear message. Prices come only from the registry (`GET /retrieval/config` returns
+  `models: [{id, label, price_in, price_out}]`, also under `prices.models`; the flat price fields stay for older
+  clients); Playground and Overview > Usage price each turn by the model that answered (`done.model`, turn line `model=`).
 - **Profiles**: named sets of settings ("default", "hybrid-test"); switch, duplicate, rename; **diff** vs another
   profile; "unsaved changes" bar with Save / Discard.
 - **Test this profile**: runs the test set (4.4) against it.
 
-### 4.4 Test lab
+### 4.4 Playground (module id `testlab`, route `/dev/testlab`)
+One page, no tabs. A **Profile / Custom** choice (`Segmented`, `?mode=profile|custom`; the old `?tab=search` link opens Custom) sits at the top. Only the chosen mode is shown; the other is hidden (kept mounted, so its question and results stay) until chosen. **Profile** = the playground below, **Custom** = the search compare below.
 - **Playground**: chat on a chosen profile with a **debug trace** per answer: retrieved chunks (score, source),
-  tool calls (args, result, ms), prompt size, tokens, latency per stage.
-- Scored test-set runs moved to **Evaluation** (4.8). Test lab is "try it": Playground and Search compare only. The old mock Test set tab is gone (its mock data files stay).
-- **Search compare** tab (real API, `POST /retrieval/search`): question + mode toggles (semantic, keyword, hybrid) + k + filters; summary row first with a highlighted **Best for this question** badge (rule: highest top-hit score among non-weak hits, tie goes to the fastest), one column per mode with score bars, overlap and exact/weak badges; details and the raw report folded.
+  tool calls (args, result, ms), prompt size, tokens, latency per stage. The answer is shown like in the user chat
+  (the structured `answer` event through the chat's `AnswerBubble`, read-only; plain text when there is none; the
+  offline sample has the same shape) and, while it loads, with the chat's progress lines (`ProgressLines`). The trace
+  is a dense grid: Timeline (stage labels wrap, answer check in its head), Tool calls, then Retrieved sources and
+  Results side by side as fixed-height scroll lists.
+- Scored test-set runs moved to **Evaluation** (4.8). The Playground is "try it": Profile and Custom modes only. The old mock Test set tab is gone (its mock data files stay).
+- **Custom** mode (formerly the Search compare tab; real API, `POST /retrieval/search`): question + one search mode at a time (semantic, keyword or hybrid; the same pill choice as the Pipeline retrieval mode) + k + filters (folded as "Filters (n active)"). Result: a one-line summary (mode, hits, top score, top source, time), the "no good match" callout when it applies, then the hits in one `ScrollList` (rank, score bar, source with a map link and a folded Details row, and exact / weak / hybrid-contribution tags); the raw report is folded. The old best-mode badge, summary table and overlap line are gone, since there is only one mode per search. The Playground trace shows time, tools, sources, tokens and cost once (in the fold title); empty source and result tiles are hidden.
 
-### 4.5 Reports
-- Tabs: **Usage** (questions per day, tokens, cost), **Quality** (answers with source, hit rate over runs, thumbs
-  **[later]**), **Freshness** (age per source), **Errors** (by area and code), **API gaps** (APIs needed vs existing,
-  most asked missing).
+### 4.5 Usage, answers and API gaps (Overview tabs; formerly the Reports module)
+- Overview sub-tabs: **Usage** (questions per day, tokens, cost, tool calls), **Answers** (answer check), **API gaps** (APIs needed vs existing,
+  most asked missing). The other two Reports tabs moved: **Errors** (by code, over time, backup-model use) is the fold "Errors by code and over time"
+  under the area chart in Logs; **Freshness** is the age per source chart inside the "Per source" fold of Data sources (stale and last indexed were already there).
 - Each tab: a briefing line, 1-3 charts, a table, "Open raw log".
 - Time range picker: 24 h, 7 d, 30 d.
-- **Real data** (`GET /analytics/reports/{usage|freshness|errors|gaps}?range=`): each tab opens with summary tiles and a best/worst line by metric, then charts; tables are folded; every number links to its module or raw log line. Usage counts chat turns from `agent.log` (evaluation sessions are shown apart), API gaps join `suggest_missing_api` calls to the retrieval-log search of the same instant plus eval-run rows. Quality stays on eval runs; the mock is the offline fallback.
+- **Real data** (`GET /analytics/reports/{usage|freshness|errors|gaps}?range=`): each tab opens with summary tiles and a best/worst line by metric, then charts; tables are folded; every number links to its module or raw log line. Usage counts chat turns from `agent.log` (evaluation sessions are shown apart; cost per turn by its `model=`, older lines at the chat model's price), the errors slice adds `fallbacks: {count, by_use: [{use, count}], last_log}` from the `model_fallback` WARN lines (calls answered by a backup model; `last_log` points at the agent log when there are none), API gaps join `suggest_missing_api` calls to the retrieval-log search of the same instant plus eval-run rows. Quality trends moved to Evaluation.
+- **Answers tab** (2026-10-25, `GET /analytics/reports/answers?range=`, `core/analytics/answers.py`, data from the
+  feedback store `<db_dir>/feedback.sqlite`, not logs): `totals` and `previous` (same keys over the previous equal
+  window: turns, checked, pass_first, retried, partial, skipped, thumbs_up, thumbs_down, avg_extra_ms = mean
+  check + retry ms of retried turns), `rates` / `previous_rates` (percent, 0.0 when empty), `points` per bucket (same
+  buckets and `label` format as the other tabs), `reasons` (count per check reason with its phase: generation,
+  retrieval or other, and a raw-log link around its latest turn), `feedback` (the newest 50 ratings in range,
+  thumbs-down first: question, headline, check status, reasons, APIs named, comment, log link), plus the usual
+  `briefing`. Evaluation sessions are left out. `GET /feedback?rating=up|down&limit=1-500` (default 50) returns
+  `{ rows }` of the same row shape over all time: the newest `limit` chat ratings, thumbs-down first, each group
+  newest first. A message rated more than once counts with its latest rating in the totals and the KPI.
 
 ### 4.6 Logs
 - **Areas**: ingest, retrieval, agent, api, guards, eval. Per area: briefing line, events-per-hour chart with error
@@ -109,7 +144,7 @@ examples in `modules/logs/query-cases.json`; the same table is in the "? Syntax"
 | `a b`, `a AND b` | both; implicit AND binds tighter than OR, so `a OR b c` is `a OR (b c)` | `tool:search* ms>500` |
 | `level:` | `debug` `info` `warn` `error`; comparisons use that order | `level>=warn` |
 | `area:` | the log area; with "All areas" ticked (`GET /logs/search`) it filters which areas answer | `area:api` |
-| `time:` | `-15m` `-1h` `-7d` `now` `today` `yesterday` or an ISO date or time (UTC). `time>-1h` is after that moment; `time:today` and `time:2026-10-25` are that day; `time:-1h` means since | `time>-1h` |
+| `time:` | `-15m` `-1h` `-7d` `now` `today` `yesterday` or an ISO date or time (your local time zone unless it ends in `Z` or an offset). `time>-1h` is after that moment; `time:today` and `time:2026-10-25` are that day; `time:-1h` means since | `time>-1h` |
 | `line` | line number in the file (a number) | `line>500` |
 | `\` | escapes the next character (a literal `*`, `(`, `"`) | `path:a\*b` |
 
@@ -139,15 +174,17 @@ x to remove it; text and chips are always the same thing), syntax errors underli
   `./scripts/build_views.sh` (the owner asks Claude). Each file shows when it was last built.
 
 ### 4.8 Evaluation **[owner]** (real API, spec in `evaluation-module.md`)
-- "Measure it" next to Test lab's "try it". Tabs: **Test set** (edit questions inline and save, add/remove rows, JSON import/export, reference answer folded), **Runs** (new run form with a cost hint, live progress bar, runs list, run detail), **Compare (A/B)**.
+- "Measure it" next to the Playground's "try it". Tabs: **Test set** (edit questions inline and save, add/remove rows, JSON import/export, reference answer folded), **Runs** (new run form with a cost hint, live progress bar, runs list, run detail), **Compare (A/B)**.
 - Analytics principle applied: a run opens with **summary tiles** per metric group, colour-coded good / warn / bad against the targets shown under each value, then cost, tokens and average time, then the **Weakest questions** and a question x metric heat table; answers, retrieved chunks with scores and judge notes stay folded behind "Show details". Compare opens with a one-line verdict, a table per metric group (A, B, signed delta coloured by direction, winner badge), a paired bar chart per group, and "Questions that flipped" folded.
 - A metric that was not measured shows "–" with the tooltip "not measured in this run", never 0. Offline backend shows the standard offline notice. The agent answerer and the tools group are enabled; the tools group is only selectable with the agent answerer (picking the agent adds it, picking simple_rag removes it). The Test set table has an "Expected tools" column with a folded JSON editor (empty = not checked, `[]` = no tool expected); the run detail shows Tools tiles (selection, argument match, no-tool cases, avg calls) and, per question under "Show details", a folded "Tool calls" block with called against expected.
-- Reports → Quality draws a trend line per RAGAs metric and hit@k over runs with the target line and the best run marked; it falls back to the mock content when the backend is offline or has no finished run.
+- Evaluation → Runs has a "Quality trends" fold under the runs list: a trend line per RAGAs metric and hit@k over finished runs with the target line and the best run marked.
 
-### 4.9 Vector map **[owner]** (real API: `/vectors/map`, `/vectors/query`, `/vectors/chunk`)
-- Every chunk as a dot on a 2D PCA projection (numpy, computed server-side, cached by vector count + newest `indexed_at`). Summary first: chunks, sources, near-duplicate pairs (cosine >= 0.97), stale share (> 7 days), and the note "the two axes explain N% of the variance" so distances are not over-read.
-- Colour by source / team / type / status with a legend and counts (top six groups get chart tones, the rest fold into "other"); stale dots are greyed, near-duplicates circled and joined by a dashed line. Wheel / buttons zoom, drag pans, hover shows a tooltip.
-- Click a dot: side panel with the chunk text, tags, near-duplicate partners and folded details. Query box: the question appears as a star with lines and scores to its top-k (mode selectable). `?focus=<chunk id>` selects and centres a dot; Test lab > Search compare hits link there ("Show on vector map"). On a phone the chunk list sits under the map.
+### 4.9 Map in Data sources **[owner]** (real API: `/vectors/map`, `/vectors/query`, `/vectors/chunk`)
+- The former Vector map module is now part of the Overview of Data sources (`/dev/ingest`, no separate tab; `?tab=map` opens the Overview); the old `/dev/vectors` route redirects to `/dev/ingest` and keeps `?focus=<chunk id>` (the dot is selected and scrolled into view), and legacy `vectors` links (backend assistant) open Data sources. Overview order: Summary (with the near-duplicates tile), the map card with the chunk detail beside it, then Run progress (full width), then Add data (left, 6 of 12 columns) beside the Sources card (right, 6 of 12, compact height) with the per-source table (Per source, Re-index all, per-source Re-index). The Documents tab holds the Documents list and the Feeds only. Stacked below 880 px.
+- A node-growth diagram of documents and their chunks on the 2D PCA projection, with two lenses: Document (one colour per file; not the same as the backend source counted in Summary) and Health (near-duplicates circled, stale greyed). Click a dot for the chunk text, tags and near-duplicate partners. It shows the current state and keeps updating while an ingest runs: the map is refetched on events that change the chunk count (at most once per 2 s, plus once when the run ends and after Remove duplicate), new chunks are ringed for a few seconds, a status line reads 'Ingesting: n new chunks so far' or 'Up to date: N chunks', and nodes glide to their new positions (PCA is recomputed by the backend). Playground hits link here ("Show on map").
+- Two viewer toggles in the toolbar next to the lens (never saved): Connections (Off / Selected / All) draws nearest-neighbour links from `neighbours` of `/vectors/map` (a missing list counts as empty), line strength from the cosine, near-duplicates (cosine 0.97 and up) stay yellow dashed, dots grow with their link count, and the detail panel lists 'Connected chunks' with the cosine; the time range is no longer a map control: it sits in the page header (below). The map status line follows it ('Showing n of N chunks, added in the last 7 days') and a selected chunk that drops out is deselected.
+- Time range (page header, All / 24 h / 7 d / 30 d, `?range=`, default All, kept across tabs, never saved) applies to the whole Data sources page by last indexed time (document `updated_at`, chunk `indexed_at`, feed `started_at`, failed or flagged row time): Summary tiles, near-duplicate pairs, Sources, Documents, Feeds (Load more still pages), Failed and flagged files and the map. A line under the subtitle reads 'Showing the last 7 days: n of N documents' with Show all; empty lists say 'Nothing in this range'. The run progress card is not filtered; it shows 'Last run' with its start time and, for a real run, 'See in Feeds' (Documents tab, range All, scrolls to and opens that run's feed). Code: `ingest-range.ts`.
+- Code: `modules/ingest/map/` (`MapDiagram.tsx`, `map-live.ts`, `vectors-logic.ts`, `map-links.ts`, `map-filter.ts`)..
 
 ## 5. Data for the demo **[call]**
 
@@ -170,7 +207,7 @@ x to remove it; text and chips are always the same thing), syntax errors underli
 
 ## 8. Builder answers **[call]**
 
-- **What exists:** the chat page is built in `frontend/` (Vite + React + TS): `src/styles/tokens.css` (themes via
+- **What exists:** the chat page is built in `frontend/` (Vite + React + TS): `src/design-system/tokens.css` (themes via
   `data-theme` on `<html>`, values `midnight` and `reference`), `src/api/types.ts` and `client.ts` (mock/real
   switch via `VITE_API_MODE`), `src/features/chat-page/`. Reuse the tokens and theme switch; do not change chat files
   except adding the "Developer console" link in its top bar.
@@ -189,6 +226,27 @@ x to remove it; text and chips are always the same thing), syntax errors underli
   modules whose real backend lands later; the demo still shows them on mocks.
 - **Test results:** canned per profile (`default`, `hybrid-test`), so switching profile visibly changes hit rate
   and scores. Profile diff compares setting values by key.
+
+## 9. Layout preference: puzzle grid **[owner]**
+
+Forms and detail pages are laid out as a **puzzle grid** (bento): tiles of different sizes, vertical and
+horizontal, that fit together without empty gaps. They do not have to be equal. Rules:
+
+- **One tile per concern** (setup, answerer, each model, metrics, judge method), each with a short title. A
+  summary tile on the right ("who does what", cost, the main action) spans the full height.
+- **Place by a 12 column grid inside a container query** (`container-type: inline-size`, wide layout from about
+  880 px). Below that, tiles stack in reading order: setup, choices, summary last.
+- **Choices that need space become dropdowns with checkboxes** (metrics), not rows of chips. A single choice out of
+  few is a radio row (retrieval mode, judge method). A single choice out of many is a select.
+- **The description follows the selection**: a short text under the control describes the selected option only,
+  and changes when the choice changes. Several selected items are described as an itemised list.
+- **Itemised lists** use one style: dot, bold title, muted text. Calls are listed as what, how many per question,
+  who does it (free code or which LLM).
+- **Attention notes** (settings that do not apply, cost warnings) are a callout with a coloured left bar and no
+  bullet, at the bottom of the summary tile.
+- No colour literals; use the tokens. Check at 1500 px and at the narrow pane width before calling a page done.
+
+**To do:** redesign the other pages to this preference, one at a time (`spec-todo.md`, item 4).
 
 ## 7. Later **[later]**
 

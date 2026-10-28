@@ -121,7 +121,7 @@ APIs it would sit next to. **[call]**
 
 ## 7. Colours and themes **[owner: standard palette, swappable]**
 
-- All colours live in one file, `frontend/src/styles/tokens.css`, as **semantic tokens** (e.g. `--surface`,
+- All colours live in one file, `frontend/src/design-system/tokens.css`, as **semantic tokens** (e.g. `--surface`,
   `--surface-glass`, `--line`, `--text`, `--text-muted`, `--accent`, `--brain`, `--brain-glow`, `--ok`,
   `--warn`, `--bad`, `--group-swagger`, `--group-git`, `--group-docs`, `--group-suggested`). Components use
   tokens only; no colour literals anywhere else.
@@ -189,7 +189,7 @@ Focused follow-ups: each scenario includes one canned reply for a focused questi
   temp folder and copy in). No CSS framework, no graph library: hand-placed SVG with computed positions. The
   graph library choice stays open (`design-graph-view.md`). **[call]**
 - Structure: `src/api/` (client with mock/real switch; mock replays a scenario with small delays),
-  `src/features/chat-page/` (page, graph canvas, right panel, chat), `src/components/`, `src/styles/tokens.css`.
+  `src/features/chat-page/` (page, graph canvas, right panel, chat), `src/components/`, `src/design-system/tokens.css`.
 - Shared types: Claude writes `src/api/types.ts` (contract shapes) during setup, before the agents start;
   neither agent changes it. **[call]**
 - Pure logic (grouping, max-5 fold, ordering, hide-suggested rule) in one small module with unit tests (Vitest).

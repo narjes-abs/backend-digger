@@ -1,0 +1,73 @@
+{
+  "info": {
+    "name": "Acme Shop - support collection",
+    "description": "Requests the support team uses to look into customer problems."
+  },
+  "item": [
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Find orders of a customer",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v2/orders?customerId=123"
+            },
+            "description": "Look up recent orders when a customer writes in."
+          }
+        },
+        {
+          "name": "Cancel order",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/v2/orders/1001/cancel"
+            },
+            "description": "Cancels an unshipped order and starts the refund."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Get payment",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v2/payments/pay_1"
+            },
+            "description": "Check whether a payment is paid or failed."
+          }
+        },
+        {
+          "name": "Refund payment",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/v2/payments/pay_1/refunds"
+            },
+            "description": "Manual refund by support. Needs the support role."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "Get customer",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v2/customers/123"
+            },
+            "description": "Profile and default address."
+          }
+        }
+      ]
+    }
+  ]
+}

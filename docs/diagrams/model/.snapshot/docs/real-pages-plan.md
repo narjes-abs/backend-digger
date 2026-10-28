@@ -11,7 +11,7 @@ analytics principle (`design-dev-console.md`): summary first, best by metric nam
 | Data sources | partly real (feeds, failed) | real upload + live ingest progress (SSE), sources and documents from records, re-index / remove | 1 |
 | Vector map (new) | - | 2D projection of all chunks, colour by source/team/type, click → chunk, query star + top-k lines, stale/duplicate marks | 1 |
 | Overview | mock | real KPIs + rule-based briefing from records, eval runs, logs | 2 |
-| Reports | mock (Quality real) | Usage (questions, tokens, cost from agent.log), Freshness, Errors, API gaps (no-answer + suggested APIs) | 2 |
+| Overview tabs (was Reports) | mock (Quality real) | Usage (questions, tokens, cost from agent.log), Answers, API gaps (no-answer + suggested APIs); Errors is a fold in Logs, Freshness lives in Data sources | 2 |
 | Pipeline config | mock | real settings as profiles (SQLite), active profile used by search, agent and eval; A/B of profiles | 2 |
 | Test lab Playground | mock | real chat with debug trace (tool calls, sources, tokens, ms) on a chosen profile | 3 |
 

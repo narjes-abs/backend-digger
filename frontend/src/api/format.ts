@@ -36,3 +36,9 @@ export function formatScore(v: number | null | undefined, unknown = '–'): stri
 export function formatCount(n: number): string {
   return n.toLocaleString('en-US')
 }
+
+/** Chart name of a model: "openai/gpt-5-mini" -> "gpt-5-mini"; the selector keeps its prefix: "jev/openai/gpt-5-mini" -> "jev/gpt-5-mini". */
+export function shortModel(id: string): string {
+  const [head, ...rest] = id.split('/')
+  return head === 'jev' && rest.length ? `jev/${shortModel(rest.join('/'))}` : id.split('/').pop() || id
+}

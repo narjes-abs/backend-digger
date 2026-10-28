@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Profile } from '../../../../api/dev-types'
-import { activeModes, backupErrors, changedByGroup, copyName, defaultGroup, visibleSettings, differences, flowSteps, latestRunFor, modeErrors, newProfileId, pickMode, renameError, shortModel, showValue, toggleMode, uniqueName } from './profile-logic'
+import { activeModes, backupErrors, changedByGroup, copyName, defaultGroup, visibleSettings, differences, flowSteps, latestRunFor, modeErrors, newProfileId, pickMode, renameError, shortModelValue as shortModel, showValue, toggleMode, uniqueName } from './profile-logic'
 
 const p = (id: string, name: string): Profile => ({ id, name, values: {}, updated_at: '2026-10-20T09:00:00Z' })
 

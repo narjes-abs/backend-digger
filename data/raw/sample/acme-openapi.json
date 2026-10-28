@@ -1,0 +1,59 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Acme Shop API",
+    "version": "2.4.0",
+    "description": "Public API of the fictional Acme Shop."
+  },
+  "paths": {
+    "/v2/carts": {
+      "post": {
+        "summary": "Create a cart",
+        "description": "Creates an empty cart for a guest or signed-in customer. Used by checkout on web and mobile."
+      }
+    },
+    "/v2/checkout": {
+      "post": {
+        "summary": "Checkout a cart",
+        "description": "Pays for the cart and creates the order. Calls the payments service and the orders service. Requires an Idempotency-Key header."
+      }
+    },
+    "/v2/payments": {
+      "post": {
+        "summary": "Create a payment",
+        "description": "Charges a payment method for a cart amount. Returns pending, requires_action, paid or failed."
+      }
+    },
+    "/v2/payments/{paymentId}/refunds": {
+      "post": {
+        "summary": "Refund a payment",
+        "description": "Refunds all or part of a payment. Refunds to a saved card: see payments team."
+      }
+    },
+    "/v2/orders/{orderId}": {
+      "get": {
+        "summary": "Get one order",
+        "description": "Returns order lines, totals, shipping address and payment status."
+      }
+    },
+    "/v2/customers/{customerId}/payment-methods": {
+      "get": {
+        "summary": "List saved cards",
+        "description": "Lists saved payment methods of a customer: brand, last four digits, expiry."
+      }
+    },
+    "/v2/auth/login": {
+      "post": {
+        "summary": "Log in",
+        "description": "Returns an access token and a refresh token."
+      }
+    },
+    "/v1/users/{id}": {
+      "get": {
+        "summary": "Get user (deprecated)",
+        "description": "Deprecated since 2026-03. Use GET /v2/customers/{customerId} instead.",
+        "deprecated": true
+      }
+    }
+  }
+}

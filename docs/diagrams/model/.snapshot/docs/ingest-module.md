@@ -171,7 +171,7 @@ unchanged and skipped). Built in `core/ingest/feeds.py` from `ingest_runs`, `ing
 ## Error codes
 
 `unsupported_type`, `empty_file`, `parse_failed`, `pdf_no_text`, `pdf_encrypted`, `embedding_failed`,
-`write_failed`, `flagged_content`.
+`write_failed`, `flagged_content`, `unexpected` (any other crash while a file was processed; the message names the exception type).
 
 ## Live endpoints (`backend/api/routers/ingest_live.py`)
 
@@ -190,3 +190,30 @@ originals, removal).
 - `POST /ingest/reindex` `{doc_ids?, files?, force?}` (nothing selected = all): re-runs the kept originals under the
   same names; one run per source; answers `{run_id, run_ids, files, skipped}`.
 - `DELETE /ingest/documents/{doc_id}`: removes vectors, keyword rows and the record; originals stay.
+
+## Feed mock (`backend/mockgen/`, `backend/api/routers/mockgen.py`)
+
+Generates a messy, fake documentation corpus plus an expectations file, to feed the importer and measure retrieval.
+Output lands in `data/mock/<YYYYmmdd-HHMMSS>/` (git-ignored; under `DATA_DIR`).
+
+- **Prompt:** one `prompts/*.md` file is picked at random per run (`messy-corpus.md` is the owner's prompt, verbatim).
+  It is the system prompt; each call adds a per-run instruction (formats, defect cases, file names).
+- **LLM:** the app's OpenRouter chat model (`core/agent/model.py`), one call per team (6, in parallel, 1 retry on a bad
+  reply), reply `{"files":[{name, content, apis}]}`. Every generated `.json`/`.yaml` is parsed; if one is invalid the
+  team's call is repeated once, and a file still invalid is kept but listed in EXPECTED/manifest as an unintended
+  defect (`invalid_json`/`invalid_yaml`, "model output invalid, not injected"), left out of the API count and never
+  used as the source of a file-level defect. Injectable: `generate(chance, llm=fn(system, instruction) -> str)`.
+- **Formats:** at least 4 of json, txt, tex, md, pdf, swagger yaml, swagger json, postman v2.1 per run, 6-12 files.
+  PDFs are written by a small built-in writer (`pdf.py`). `.yaml` files are written but the importer skips them.
+- **`buggy_chance` (0-100):** each defect case is rolled independently. Content defects (conflicts, deprecation,
+  naming drift, missing pieces, fake PII/keys, prompt-injection text, ...) are requested from the LLM, unlabelled.
+  File-level defects are made in Python as extra files derived from generated ones, and verified before they count:
+  truncated JSON, empty file, wrong encoding (latin-1 / utf-16), invalid YAML, corrupt PDF (bad xref), exact
+  duplicate, near-duplicate, tiny fragment. 0 = clean corpus, 100 = every case that has a matching file.
+- **`EXPECTED.txt` + `manifest.json`:** files per format, distinct APIs (method + path; swagger and postman are parsed,
+  other files use the LLM's manifest; defect copies are left out), duplicates (exact: by bytes, near), file defects by
+  type, content defects requested (not verifiable), and the files the importer skips (unsupported extension).
+- **Endpoints:** `POST /ingest/mock` `{buggy_chance}` (0-100, else 422) -> `{folder, prompt, files: [{name, kind,
+  supported}], expected, counts}` (takes 1-3 minutes; 502 when no team returned usable files). `GET /ingest/mock/file
+  ?folder=<timestamp>&name=<file>` -> raw bytes; the folder must match the timestamp pattern and the name must be a plain
+  file name (422 otherwise, 404 when missing). `supported` = the extension is in `LOADERS`.

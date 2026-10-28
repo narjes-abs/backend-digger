@@ -34,7 +34,7 @@ Status per value: `good` / `warn` / `bad` by these targets (retrieval: hit@k >= 
 
 ## Test set
 
-`data/eval/testset.json` (owner edits; git-ignored with `data/`): list of
+`data/eval/testset.json` (owner edits; tracked in git so every clone has the same test set): list of
 `{ "id", "question", "expected_apis": [], "expected_sources": [], "reference": "", "expected_tool": null, "expected_tools": null, "tags": [] }`.
 Starter set: 12 questions on `data/raw/sample` (incl. one with no answer in the corpus, e.g. "E-4012") plus 14 tool cases
 (`t01`..`t14`, tag `tools`).
