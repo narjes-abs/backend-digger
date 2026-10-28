@@ -3,7 +3,7 @@ import { usePageContext } from '../../assistant/page-context'
 import { useSearchParams } from 'react-router-dom'
 import { LOG_RANGE_LABEL, type LogRun, type LogRange, type LogStats, type RealLogArea } from '../../../../api/dev-real'
 import type { LogArea, LogLevel } from '../../../../api/dev-types'
-import { formatDateTime } from '../../../../api/dev-logic'
+import { bucketLabel, formatDateTime } from '../../../../api/dev-logic'
 import { AsyncView, BackendOffline, ModulePage, RawLogLink } from '../../components'
 import { useAsync } from '../../hooks'
 import { formatShare } from '../../../../api/format'
@@ -36,7 +36,7 @@ function SummaryCards({ all, area, pick, runs }: { all: LogStats[]; area: RealLo
               <StatusTag tone={s.counts.ERROR > 0 ? 'bad' : undefined}>{s.counts.ERROR} {s.counts.ERROR === 1 ? 'error' : 'errors'}</StatusTag>
             </span>
             <Sparkline values={s.buckets.map((b) => b.info + b.warn + b.error)} ariaLabel={`${s.area}: events per ${unit}`} tone={s.counts.ERROR > 0 ? 'bad' : 1} />
-            <span className="logs-card__nums"><span><b>{s.total}</b> events</span><span><b>{formatShare(s.problem_share)}</b> warn/err</span>{s.busiest && <span>busiest {unit} <b>{s.busiest.label}</b></span>}</span>
+            <span className="logs-card__nums"><span><b>{s.total}</b> events</span><span><b>{formatShare(s.problem_share)}</b> warn/err</span>{s.busiest && <span>busiest {unit} <b>{bucketLabel(s.busiest.t, unit)}</b></span>}</span>
           </button>
         ))}
       </div>
@@ -69,7 +69,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
       </div>
       <ScrollList label="Log entries" busy={busy} resetKey={`${area}|${q}|${all}|${tick}`} moreCount={error ? 0 : Math.max(0, Math.min(pageSize, total - rows.length))} onMore={more}>
         <table className="dc-table logs-table" data-assist-id="logs-table">
-          <thead><tr><th scope="col">Time (UTC)</th>{all && <th scope="col">Area</th>}<th scope="col">Level</th><th scope="col">Run</th><th scope="col">Message</th><th scope="col">Raw</th></tr></thead>
+          <thead><tr><th scope="col">Time</th>{all && <th scope="col">Area</th>}<th scope="col">Level</th><th scope="col">Run</th><th scope="col">Message</th><th scope="col">Raw</th></tr></thead>
           <tbody>
             {loading ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
               <tr key={i} className="logs-skel-row" aria-hidden="true">

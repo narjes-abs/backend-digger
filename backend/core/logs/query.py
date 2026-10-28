@@ -250,17 +250,56 @@ def parse_query(text: str) -> Node | None:
 
 # ---------------------------------------------------------------- evaluation
 
-def _glob(pattern: str) -> str:
-    out, i = [], 0
+def _glob_parts(pattern: str) -> list[str]:
+    """A wildcard value -> its lower-cased literal pieces between unescaped stars (empty pieces kept, so a leading
+    or trailing star and repeated stars show up as empty strings)."""
+    pieces, cur, i = [], [], 0
     while i < len(pattern):
         c = pattern[i]
         if c == "\\" and i + 1 < len(pattern):
-            out.append(re.escape(pattern[i + 1]))
+            cur.append(pattern[i + 1])
             i += 2
-        else:
-            out.append(".*" if c == "*" else re.escape(c))
+        elif c == "*":
+            pieces.append("".join(cur))
+            cur = []
             i += 1
-    return "".join(out)
+        else:
+            cur.append(c)
+            i += 1
+    pieces.append("".join(cur))
+    return [p.lower() for p in pieces]
+
+
+def _glob_matcher(pattern: str, *, full: bool) -> Callable[[str], bool]:
+    """Case-insensitive wildcard match in linear time: the literal pieces must appear in order (`full`: the whole
+    text, so the first piece is a prefix and the last a suffix unless the pattern starts or ends with `*`). A regex
+    with one `.*` per star backtracks without bound on long texts."""
+    raw = _glob_parts(pattern)
+    pieces, lead, trail = [p for p in raw if p], raw[0] == "" and len(raw) > 1, raw[-1] == "" and len(raw) > 1
+    if len(raw) == 1:
+        whole = raw[0]
+        return (lambda text: text.lower() == whole) if full else (lambda text: whole in text.lower())
+
+    def match(text: str) -> bool:
+        low = text.lower()
+        pos, end = 0, len(low)
+        rest = pieces
+        if full and rest and not lead:
+            if not low.startswith(rest[0]):
+                return False
+            pos, rest = len(rest[0]), rest[1:]
+        if full and rest and not trail:
+            if not low.endswith(rest[-1]) or end - len(rest[-1]) < pos:
+                return False
+            end, rest = end - len(rest[-1]), rest[:-1]
+        for piece in rest:
+            at = low.find(piece, pos, end)
+            if at < 0:
+                return False
+            pos = at + len(piece)
+        return True
+
+    return match
 
 
 @dataclass(frozen=True)
@@ -294,16 +333,21 @@ def parse_time_spec(value: str) -> TimeSpec | None:
         return Ago(timedelta(0))
     if value in ("today", "yesterday"):
         return Day(int(value == "yesterday"))
-    if m := _REL_TIME.match(value):
-        return Ago(_UNIT[m.group(2)] * int(m.group(1)))
-    if m := _ISO_TIME.match(value):
-        when = parse_time(value)
-        if when is None:
-            return None
-        if m.group(2) is None:
-            return Span(when, when + timedelta(days=1))
-        size = timedelta(minutes=1) if m.group(3) is None else timedelta(milliseconds=1) if "." in m.group(3) else timedelta(seconds=1)
-        return Span(when, when + size)
+    try:
+        if m := _REL_TIME.match(value):
+            delta = _UNIT[m.group(2)] * int(m.group(1))
+            datetime.now(UTC) - delta
+            return Ago(delta)
+        if m := _ISO_TIME.match(value):
+            when = parse_time(value)
+            if when is None:
+                return None
+            if m.group(2) is None:
+                return Span(when, when + timedelta(days=1))
+            size = timedelta(minutes=1) if m.group(3) is None else timedelta(milliseconds=1) if "." in m.group(3) else timedelta(seconds=1)
+            return Span(when, when + size)
+    except OverflowError:
+        return None
     return None
 
 
@@ -338,7 +382,7 @@ def _time_predicate(op: str, spec: TimeSpec, now: datetime) -> Predicate:
 def _field_predicate(node: Node, now: datetime) -> Predicate:
     name, op, value, wild = node["f"], node["op"], node["v"], node["wild"]
     lname = name.lower()
-    rx = re.compile(_glob(value), re.IGNORECASE | re.DOTALL) if wild else None
+    rx = _glob_matcher(value, full=True) if wild else None
     negate = op == "!="
     equal = op in (":", "=", "!=")
 
@@ -351,14 +395,14 @@ def _field_predicate(node: Node, now: datetime) -> Predicate:
         return _time_predicate(op, spec, now)
     if lname == "level":
         if rx is not None:
-            return wrap(lambda e: bool(rx.fullmatch(e["level"].lower())))
+            return wrap(lambda e: rx(e["level"]))
         want = LEVEL_RANK[_norm_level(value)]
         rank = lambda e: LEVEL_RANK.get(e["level"], -1)
         cmp = {">": lambda r: r > want, ">=": lambda r: r >= want, "<": lambda r: r < want, "<=": lambda r: r <= want}
         return wrap(lambda e: rank(e) == want) if equal else (lambda e: cmp[op](rank(e)))
     if lname == "area":
         if rx is not None:
-            return wrap(lambda e: bool(rx.fullmatch(e["area"])))
+            return wrap(lambda e: rx(e["area"]))
         return wrap(lambda e: e["area"].lower() == value.lower())
 
     def lookup(e: Entry) -> str | None:
@@ -372,7 +416,7 @@ def _field_predicate(node: Node, now: datetime) -> Predicate:
             if got is None:
                 return False
             if rx is not None:
-                return bool(rx.fullmatch(got))
+                return rx(got)
             if _NUMBER.match(got) and _NUMBER.match(value):
                 return float(got) == float(value)
             return got.lower() == value.lower()
@@ -406,8 +450,8 @@ def compile_query(node: Node | None, now: datetime | None = None) -> Predicate:
             return _field_predicate(n, when)
         needle = n["v"]
         if n["wild"]:
-            rx = re.compile(_glob(needle), re.IGNORECASE | re.DOTALL)
-            return lambda e: rx.search(e["message"]) is not None
+            rx = _glob_matcher(needle, full=False)
+            return lambda e: rx(e["message"])
         low = needle.lower()
         return lambda e: low in e["message"].lower()
 

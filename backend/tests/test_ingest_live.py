@@ -194,3 +194,50 @@ def test_reindex_slow_flag_sets_step_delay(client, monkeypatch):
     assert r.status_code == 202
     events_of(client, r.json()["run_id"])
     assert jobs[-1].step_delay_s == 1.2 and set(sleeps) == {1.2}
+
+
+def test_delete_is_refused_while_the_document_is_being_indexed(client):
+    from core.ingest.live import LiveRun
+
+    run_id = upload(client, [("orders.md", MD)])
+    events_of(client, run_id)
+    doc_id = make_doc_id("orders.md")
+    live = LiveRuns()
+    live._add(LiveRun("busy-run", ["orders.md"]))  # a run that has not finished
+    client.app.state.live_runs = live
+    r = client.delete(f"/ingest/documents/{doc_id}")
+    assert r.status_code == 409 and "orders.md" in r.json()["detail"]
+    assert [d["name"] for d in client.get("/ingest/documents").json()] == ["orders.md"]
+    live._runs["busy-run"].finished = True
+    assert client.delete(f"/ingest/documents/{doc_id}").status_code == 200
+
+
+def test_startup_fails_stale_ingest_runs_and_removes_staging(tmp_data_dir, monkeypatch):
+    from api.app import create_app
+
+    for key, sub in (("DB_DIR", "db"), ("LOGS_DIR", "logs"), ("FAILED_DIR", "failed"), ("RAW_DIR", "raw")):
+        monkeypatch.setenv(key, str(tmp_data_dir / sub))
+    monkeypatch.setenv("DATA_DIR", str(tmp_data_dir))
+    monkeypatch.setenv("RETRIEVAL_FAKE", "1")
+    reset_loggers()
+    with TestClient(create_app()) as first:
+        rec = first.app.state.records
+        rec.insert("ingest_runs", {"run_id": "stale1", "name": "Uploaded files", "started_at": "t", "files": 1, "status": "running"})
+        rec.insert("ingest_runs", {"run_id": "ok1", "name": "Uploaded files", "started_at": "t", "files": 1, "status": "done"})
+        for stage, status in (("received", "done"), ("loading", "running")):
+            rec.upsert("ingest_stages", {"run_id": "stale1", "file": "a.md", "stage": stage, "status": status, "updated_at": "t"})
+    for run_id in ("stale1", "ok1"):
+        d = tmp_data_dir / "uploads" / run_id
+        d.mkdir(parents=True)
+        (d / "a.md").write_text("x")
+
+    with TestClient(create_app()) as c:
+        rec = c.app.state.records
+        assert rec.get("ingest_runs", "stale1")["status"] == "failed"
+        assert rec.get("ingest_runs", "ok1")["status"] == "done"
+        stages = {s["stage"]: s["status"] for s in rec.query("ingest_stages", {"run_id": "stale1"})}
+        assert stages == {"received": "done", "loading": "failed"}
+        assert [e["data"]["code"] for e in events_of(c, "stale1") if e["type"] == "ingest_error"] == ["interrupted"]
+    assert not (tmp_data_dir / "uploads" / "stale1").exists()
+    assert (tmp_data_dir / "uploads" / "ok1").exists()
+    reset_loggers()

@@ -43,7 +43,12 @@ export const removeDocument = (id: string) => request<{ deleted: string; chunks:
 export const getFeeds = (limit: number, offset: number) => request<Feed[]>(`/ingest/feeds?limit=${limit}&offset=${offset}`)
 export const getRuns = () => request<Array<{ run_id: string; started_at: string; status: string; name?: string }>>('/ingest/runs')
 
-/** The events of one run, from its start; ends after `ingest_done`. Throws when the stream cannot be opened. */
+const CONNECTION_LOST = 'Connection lost while following the run. It may still be running on the backend. Reload the page to check.'
+
+/**
+ * The events of one run, from its start; ends after `ingest_done`. Throws when the stream cannot be opened.
+ * A stream that closes without `ingest_done` is a lost connection when the run is still listed as running; a replay of a finished run ends normally.
+ */
 export async function* streamRunEvents(runId: string, signal?: AbortSignal): AsyncGenerator<IngestEvent> {
   let res: Response
   try {
@@ -68,8 +73,22 @@ export async function* streamRunEvents(runId: string, signal?: AbortSignal): Asy
         if (ev.type === 'ingest_done') return
       }
     }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new Error(CONNECTION_LOST)
   } finally {
     void reader.cancel().catch(() => undefined)
+  }
+  if (!(await runIsFinished(runId))) throw new Error(CONNECTION_LOST)
+}
+
+/** True only when the backend lists the run and it is no longer running (a replay); an unreachable backend counts as not finished. */
+async function runIsFinished(runId: string): Promise<boolean> {
+  try {
+    const run = (await getRuns()).find((r) => r.run_id === runId)
+    return !!run && run.status !== 'running'
+  } catch {
+    return false
   }
 }
 

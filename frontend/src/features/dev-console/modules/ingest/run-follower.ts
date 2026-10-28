@@ -136,20 +136,23 @@ export class RunFollower {
     this.followed = true
     this.dispatch({ type: 'start', run: initial })
     let error: string | undefined
-    try {
-      for (const id of runIds) {
+    for (const id of runIds) {
+      try {
         for await (const event of this.deps.streamEvents(id, ac.signal)) {
           if (ac.signal.aborted) break // events already parsed when a newer follow took over
           this.dispatch({ type: 'event', event, at: new Date(this.clock.now()).toISOString() })
           if (changesChunks(event)) this.mapOnEvent()
         }
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') break
+        error ??= e instanceof Error ? e.message : 'The run stopped unexpectedly.'
       }
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) error = e instanceof Error ? e.message : 'The run stopped unexpectedly.'
+      if (ac.signal.aborted) break
     }
     const current = this.abort === ac
     if (current) {
-      this.dispatch({ type: 'end' })
+      // a failed follow keeps the run locked: the backend may still be writing
+      if (!error) this.dispatch({ type: 'end' })
       this.clearMapTimer()
       if (this.mapWanted) void this.loadMap() // one final refetch when the run ends
     }

@@ -11,6 +11,7 @@ from core.ingest.catalog import DEFAULT_SOURCE, find_original, valid_doc_id
 from core.ingest.live import Job
 from core.ingest.loaders._common import make_doc_id
 from core.storage import SQLiteRecordStore
+from core.timeutil import now_ms as _now
 
 NO_ORIGINAL = "No original file is kept for the selected documents, so they cannot be re-indexed."
 
@@ -39,6 +40,23 @@ def discard_jobs(jobs: list[Job]) -> None:
 def staging_dir(run_id: str) -> Path:
     """Where a run's files wait to be ingested (uploads and re-index copies alike)."""
     return get_settings().data_dir / "uploads" / run_id
+
+
+def fail_stale_runs(records: SQLiteRecordStore, active_run_ids: set[str] = frozenset()) -> int:
+    """Mark runs left 'running' by a stopped process (and their running stages) as failed and remove their staging folders.
+
+    Call at startup. Runs in `active_run_ids` belong to this process and are left alone. Returns the number of runs failed.
+    """
+    stale = [r["run_id"] for r in records.query("ingest_runs", {"status": "running"}) if r["run_id"] not in active_run_ids]
+    for run_id in stale:
+        now = _now()
+        for st in records.query("ingest_stages", {"run_id": run_id, "status": "running"}):
+            records.update("ingest_stages", (run_id, st["file"], st["stage"]), {"status": "failed", "updated_at": now})
+        records.update("ingest_runs", run_id, {"status": "failed", "finished_at": now})
+        records.insert("ingest_errors", {"run_id": run_id, "file": "", "code": "interrupted", "at": now,
+                                         "message": "The run was interrupted (the backend restarted)."})
+        shutil.rmtree(staging_dir(run_id), ignore_errors=True)
+    return len(stale)
 
 
 def plan_reindex(records: SQLiteRecordStore, doc_ids: list[str] | None, files: list[str] | None,

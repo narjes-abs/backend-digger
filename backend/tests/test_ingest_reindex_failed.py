@@ -79,3 +79,33 @@ def test_files_in_stays_inside_failed_dir(tmp_data_dir):
     failed = tmp_data_dir / "failed"
     failed.mkdir()
     assert files_in(tmp_data_dir, failed, "secret") == [] and files_in(tmp_data_dir, failed, None) == []
+
+
+def test_list_failed_messages_hide_absolute_paths(records):
+    records.insert("ingest_errors", {"run_id": "r1", "file": "a.txt", "code": "parse_failed", "stage": "loading",
+                                     "at": "2026-01-01T00:00:00.000Z", "failed_dir": None,
+                                     "message": "cannot read file: Error loading /home/you/proj/data/uploads/r1/a.txt"})
+    (err,) = list_failed(records)["errors"]
+    assert err["message"] == "cannot read file: Error loading a.txt"
+
+
+def test_list_failed_errors_carry_their_log_line(records, monkeypatch):
+    records.insert("ingest_errors", {"run_id": "r1", "file": "a.txt", "code": "x", "stage": "loading",
+                                     "at": "2026-01-01T00:00:00.000Z", "failed_dir": None, "message": "m"})
+    records.insert("ingest_errors", {"run_id": "r2", "file": "b.txt", "code": "x", "stage": "loading",
+                                     "at": "2026-01-02T00:00:00.000Z", "failed_dir": None, "message": "m"})
+    monkeypatch.setattr("core.ingest.failed.file_entries", lambda: {("r1", "a.txt"): {"line": 42, "phase": "Loading"}})
+    by_file = {e["file"]: e for e in list_failed(records)["errors"]}
+    assert (by_file["a.txt"]["log_line"], by_file["a.txt"]["phase"]) == (42, "Loading")
+    assert by_file["b.txt"]["log_line"] is None
+
+
+def test_failed_document_carries_the_time_of_its_failure(records):
+    from core.ingest.catalog import list_documents
+    records.insert("documents", {"doc_id": "d1", "source": "a.txt", "status": "failed", "last_run_id": "r2", "error_code": "x"})
+    records.insert("documents", {"doc_id": "d2", "source": "b.txt", "status": "indexed", "last_run_id": "r2", "indexed_at": "2026-01-01T00:00:00.000Z"})
+    for run, at in (("r1", "2026-01-01T00:00:00.000Z"), ("r2", "2026-01-03T00:00:00.000Z")):
+        records.insert("ingest_errors", {"run_id": run, "file": "a.txt", "code": "x", "stage": "loading", "at": at, "failed_dir": None, "message": "m"})
+    docs = {d["name"]: d for d in list_documents(records)}
+    assert docs["a.txt"]["failed_at"] == "2026-01-03T00:00:00.000Z"
+    assert docs["b.txt"]["failed_at"] is None

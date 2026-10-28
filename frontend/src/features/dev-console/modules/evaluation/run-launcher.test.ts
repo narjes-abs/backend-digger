@@ -30,6 +30,13 @@ describe('launcher reducer', () => {
     expect(run([{ type: 'pick', part: 'judge', field: 'model', value: 'c' }], base).picked.judge).toEqual({ model: 'c' })
   })
 
+  it('sends max_cost_usd only when a positive cap is typed', () => {
+    expect(runBody(initialLauncher(), undefined)).not.toHaveProperty('max_cost_usd')
+    expect(runBody(run([{ type: 'maxCost', value: 1.5 }]), undefined).max_cost_usd).toBe(1.5)
+    expect(runBody(run([{ type: 'maxCost', value: 1.5 }, { type: 'maxCost', value: NaN }]), undefined)).not.toHaveProperty('max_cost_usd')
+    expect(runBody(run([{ type: 'maxCost', value: 0 }]), undefined)).not.toHaveProperty('max_cost_usd')
+  })
+
   it('the picked fields win over the backend defaults', () => {
     const s = run([{ type: 'config', models, defaults: { answer: pick, judge: pick } }, { type: 'pick', part: 'answer', field: 'effort', value: 'high' }])
     const body = runBody(s, undefined)

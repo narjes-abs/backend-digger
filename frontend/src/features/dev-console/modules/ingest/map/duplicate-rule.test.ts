@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VectorPoint } from '../../../../../api/dev-real'
-import { duplicateDocs } from './duplicate-rule'
+import { duplicateDocs, uniqueChunks } from './duplicate-rule'
 
 const pt = (id: string, source: string | null): VectorPoint => ({
   id, x: 0, y: 0, source, type: null, team: null, status: null, api_key: null, indexed_at: null, snippet: '',
@@ -33,5 +33,12 @@ describe('duplicateDocs', () => {
     expect(duplicateDocs(points, [{ a: 'x1', b: 'a1' }, { a: 'z1', b: 'a1' }], docs)).toEqual([])
     const twin = [{ id: 'd1', name: 'a.md' }, { id: 'd9', name: 'a.md' }, { id: 'd2', name: 'b.md' }]
     expect(duplicateDocs([pt('a1', 'a.md'), pt('b1', 'b.md')], [{ a: 'a1', b: 'b1' }], twin).map((d) => d.docName)).toEqual([]) // a.md is ambiguous, so nothing is offered
+  })
+})
+
+describe('uniqueChunks', () => {
+  it('counts the chunks that would be lost', () => {
+    expect(uniqueChunks({ docId: 'a', docName: 'a', of: 'b', chunks: 10, dupShare: 0.8 })).toBe(2)
+    expect(uniqueChunks({ docId: 'a', docName: 'a', of: 'b', chunks: 4, dupShare: 1 })).toBe(0)
   })
 })

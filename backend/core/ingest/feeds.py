@@ -7,6 +7,7 @@ quarantine) and the line of the ingest log that reports the file. The API only p
 from typing import Any
 
 from core.config import get_settings
+from core.ingest.errors import path_safe
 from core.ingest.quarantine import safe_name
 from core.ingest.raw_store import DEFAULT_CATEGORY, raw_path, raw_relative
 from core.logs.reader import find_entries
@@ -15,14 +16,19 @@ from core.storage import SQLiteRecordStore
 _ORDER = {"failed": 0, "flagged": 1, "indexed": 2}
 
 
-def log_lines() -> dict[tuple[str, str], int]:
-    """(run_id, file name) -> line of the `file failed` / `file done` entry in ingest.log, numbered as the Logs view does."""
-    found: dict[tuple[str, str], int] = {}
+def file_entries() -> dict[tuple[str, str], dict[str, Any]]:
+    """(run_id, file name) -> {line, phase} of the `file failed` / `file done` entry in ingest.log, numbered as the Logs view does."""
+    found: dict[tuple[str, str], dict[str, Any]] = {}
     for e in find_entries("ingest", ("file failed", "file done")):
         run_id, name = e["fields"].get("run_id"), e["fields"].get("file")
         if run_id and name is not None:
-            found.setdefault((run_id, name), e["line"])
+            found.setdefault((run_id, name), {"line": e["line"], "phase": e["fields"].get("phase", "")})
     return found
+
+
+def log_lines() -> dict[tuple[str, str], int]:
+    """(run_id, file name) -> line of the `file failed` / `file done` entry in ingest.log."""
+    return {key: v["line"] for key, v in file_entries().items()}
 
 
 def _quarantine_dir(run_id: str, name: str, recorded: str | None) -> str | None:
@@ -57,7 +63,7 @@ def _file_records(records: SQLiteRecordStore, run: dict[str, Any], lines: dict[t
             "category": DEFAULT_CATEGORY,
             "status": status,
             "chunks": chunks,
-            "error": {"stage": err.get("stage"), "code": err["code"], "message": err["message"]} if err else None,
+            "error": {"stage": err.get("stage"), "code": err["code"], "message": path_safe(err["message"])} if err else None,
             "raw_path": raw_relative(run_id, name) if has_raw else None,
             "failed_dir": _quarantine_dir(run_id, name, err.get("failed_dir") if err else None)
             if status != "indexed" else None,

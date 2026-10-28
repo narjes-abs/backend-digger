@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docsInRange, emptyText, failedInRange, feedsInRange, parseRange, rangeLine, sourcesInRange } from './ingest-range'
+import { docTime, docsInRange, emptyText, failedInRange, feedsInRange, parseRange, rangeLine, sourcesInRange } from './ingest-range'
 import type { LiveDocument, LiveSource } from '../../../../api/ingest-types'
 import type { Feed } from '../../../../api/dev-types'
 import type { IngestFailed } from '../../../../api/dev-real'
@@ -22,6 +22,12 @@ describe('page time range', () => {
     expect(docsInRange(docs, '24h', NOW).map((d) => d.id)).toEqual(['a'])
     expect(docsInRange(docs, '7d', NOW).map((d) => d.id)).toEqual(['a', 'b'])
     expect(docsInRange(docs, 'all', NOW)).toHaveLength(4)
+  })
+  it('counts a failed file by its failure time, like the Failures tab', () => {
+    const docs = [doc('f', null, { status: 'failed', failed_at: ago(2) }), doc('g', null, { status: 'failed', failed_at: ago(100) }), doc('h', 1, { status: 'failed', failed_at: ago(2) })]
+    expect(docsInRange(docs, '24h', NOW).map((d) => d.id)).toEqual(['f', 'h'])
+    expect(docsInRange(docs, '7d', NOW).map((d) => d.id)).toEqual(['f', 'g', 'h'])
+    expect(docTime(doc('i', 5, { failed_at: ago(1) }))).toBe(ago(5))
   })
   it('recomputes sources from in-range documents and drops empty ones', () => {
     const docs = docsInRange([doc('a', 1), doc('b', 30, { status: 'failed' }), doc('c', 1, { source_id: 's2' }), doc('d', 500, { source_id: 's3' })], '7d', NOW)

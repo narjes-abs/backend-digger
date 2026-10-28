@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { formatCost, formatMs, formatScore } from '../../../../api/format'
 import type { ModelPick, RegistryModel } from '../../../../api/dev-real'
-import { BarChart, CheckChip, ConfirmDialog, Fold, ScrollList, useShown } from '../../../../design-system'
+import { BarChart, CheckChip, ConfirmDialog, Fold, NumberField, ScrollList, useShown } from '../../../../design-system'
 import { QualityTrends } from './QualityTrends'
 import { getRun } from './eval-api'
 import { MODES, shortModel } from './run-launcher'
@@ -177,6 +177,10 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
               ))}
             </div>
           </fieldset>
+          <label className="dc-field">Max cost (USD)
+            <NumberField value={state.maxCostUsd} onChange={(value) => dispatch({ type: 'maxCost', value })} min={0} step={0.1} placeholder="Default" aria-label="Max cost (USD)" />
+            <span className="dc-faint">Stops the run when the spend reaches this. Empty uses the default cap.</span>
+          </label>
         </div>
 
         <fieldset className="eval-fieldset-tile eval-fieldset-tile--answerer">

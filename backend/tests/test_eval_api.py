@@ -81,3 +81,17 @@ def test_tools_group_needs_the_agent_answerer(client):
     assert client.post("/eval/runs", json={"answerer": "agent", "groups": ["tools"], "max_cost_usd": 0}).status_code == 422
     ts = client.get("/eval/testset").json()
     assert ts[0]["expected_tools"] == []  # [] survives the round trip
+
+
+def test_run_without_a_cap_gets_the_server_default(client, monkeypatch):
+    import api.app as app_module
+
+    seen = []
+    monkeypatch.setattr(app_module, "start_run", lambda *a, **k: seen.append(k["max_cost_usd"]) or "run-x")
+    client.put("/eval/testset", json=[{"id": "q1", "question": "Checkout?", "reference": "x"}])
+    monkeypatch.setenv("EVAL_MAX_COST_USD", "1.5")
+    assert client.post("/eval/runs", json={"answerer": "none", "groups": ["retrieval"]}).status_code == 200
+    assert client.post("/eval/runs", json={"answerer": "none", "groups": ["retrieval"], "max_cost_usd": 0.5}).status_code == 200
+    monkeypatch.setenv("EVAL_MAX_COST_USD", "none")
+    assert client.post("/eval/runs", json={"answerer": "none", "groups": ["retrieval"]}).status_code == 200
+    assert seen == [1.5, 0.5, None]

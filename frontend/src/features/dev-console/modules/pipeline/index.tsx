@@ -5,7 +5,7 @@ import { backendLive, backendOfflineFallback } from '../../../../api/backend-sta
 import { useBackendStatus } from '../../useBackendStatus'
 import type { PipelineSchema, Profile } from '../../../../api/dev-types'
 import { Callout, ConfirmDialog, DeleteLink, SchemaForm, Tile, TileGrid, applyDefaults, diffValues, isSliceLocked } from '../../../../design-system'
-import { formatAgo } from '../../../../api/dev-logic'
+import { clockFor, formatAgo } from '../../../../api/dev-logic'
 import { usePageContext } from '../../assistant/page-context'
 import { useDevClient } from '../../context'
 import { useAsync } from '../../hooks'
@@ -130,7 +130,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
       ) : (
         <p className="dc-faint pipeline-saved">
           {selected.active && <span className="dc-tag dc-tag--ok" style={{ marginRight: 6 }}>active</span>}
-          {`Profile "${selected.name}" last saved ${formatAgo(selected.updated_at)}.`}
+          {`Profile "${selected.name}" last saved ${formatAgo(selected.updated_at, clockFor(api.real))}.`}
         </p>
       )
 

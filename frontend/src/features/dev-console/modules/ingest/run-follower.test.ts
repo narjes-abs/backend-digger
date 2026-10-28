@@ -90,6 +90,17 @@ describe('RunFollower.follow', () => {
     expect(await out2).toEqual({ current: false, error: undefined })
   })
 
+  it('a lost connection keeps the run locked and still follows the remaining runs', async () => {
+    const { f, run } = setup()
+    const out = f.follow(['r1', 'r2'], newRunRecord('r1', 'x', []))
+    run('r1').fail(new Error('Connection lost'))
+    run('r2').push(progress('b.json', 'chunking'), done)
+    run('r2').end()
+    expect(await out).toEqual({ current: true, error: 'Connection lost' })
+    expect(f.getState().running).toBe(true)
+    expect(f.getState().run?.files.map((x) => x.file)).toEqual(['b.json'])
+  })
+
   it('a newer follow takes over: the old one stops quietly and its late events are dropped', async () => {
     const { f, run } = setup()
     const first = f.follow(['r1'], newRunRecord('r1', 'x', []))

@@ -1,3 +1,4 @@
+import { clockFor } from '../../../../api/dev-logic'
 import './overview.css'
 import { usePageContext } from '../../assistant/page-context'
 import { useSearchParams } from 'react-router-dom'
@@ -42,7 +43,7 @@ function AnswersTab({ range }: { range: LogRange }) {
   return (
     <>
       {!live.data && <p className="dc-card dc-empty overview-demo" role="status">Showing demo data. {live.reason}</p>}
-      <Answers a={live.data ?? mockAnswersReport(range)} range={label} now={live.data ? new Date() : undefined} />
+      <Answers a={live.data ?? mockAnswersReport(range)} range={label} now={clockFor(!!live.data)} />
     </>
   )
 }
@@ -98,7 +99,7 @@ export default function Module() {
         )}
         {tab === 'gaps' && (
           <ReportSlice tab="gaps" range={range}>
-            {(g, live) => <><TabBriefing line={g.briefing} /><Gaps g={g} now={live ? new Date() : undefined} /></>}
+            {(g, live) => <><TabBriefing line={g.briefing} /><Gaps g={g} now={clockFor(live)} /></>}
           </ReportSlice>
         )}
       </div>

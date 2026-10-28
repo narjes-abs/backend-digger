@@ -122,6 +122,8 @@ export interface NewRunBody {
   /** only when the choice is not the default four (a subset, or with the optional semantic_similarity / factual_correctness) */
   ragas_metrics?: string[]
   profile_id?: string
+  /** spend cap in USD; the backend applies its default when left out */
+  max_cost_usd?: number
 }
 
 export interface CompareMetric { group: string; name: string; a: number | null; b: number | null; delta: number | null; better: 'a' | 'b' | 'tie' | null }

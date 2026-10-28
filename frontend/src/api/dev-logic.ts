@@ -24,8 +24,13 @@ export function mockNow(): Date {
   return new Date(Date.parse(MOCK_NOW) + (Date.now() - loadedAt))
 }
 
-/** "3 h ago", "2 d ago" relative to the mock clock. */
-export function formatAgo(iso: string, now: Date = mockNow()): string {
+/** The one clock choice: real data reads the real clock, demo data the mock clock. */
+export function clockFor(live: boolean): Date {
+  return live ? new Date() : mockNow()
+}
+
+/** "3 h ago", "2 d ago" relative to `now`: the real clock unless the caller (mock mode) passes `mockNow()`. */
+export function formatAgo(iso: string, now: Date = new Date()): string {
   const s = Math.max(0, (now.getTime() - Date.parse(iso)) / 1000)
   if (s < 90) return 'just now'
   if (s < 3600 * 1.5) return `${Math.round(s / 60)} min ago`
@@ -39,6 +44,13 @@ export function formatDateTime(iso: string): string {
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getDate()} ${mon} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** Bucket start: "17:00" for an hour bucket (viewer's zone), "10-22" for a day bucket (UTC date, the way the backend cuts days, so every tab agrees). */
+export function bucketLabel(iso: string, unit: 'hour' | 'day'): string {
+  const d = new Date(iso)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return unit === 'hour' ? `${p(d.getHours())}:00` : `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`
 }
 
 // ---------- test runs ----------

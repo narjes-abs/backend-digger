@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IngestEvent, TestRow } from './dev-types'
-import { applyIngestEvent, formatAgo, formatDateTime, markInterrupted, newRunRecord, parseLog, perHour, rawLogPath, summarizeRun, targetLine } from './dev-logic'
+import { applyIngestEvent, bucketLabel, formatAgo, formatDateTime, markInterrupted, newRunRecord, parseLog, perHour, rawLogPath, summarizeRun, targetLine } from './dev-logic'
 
 const ev = (type: IngestEvent['type'], data: unknown, seq = 0) => ({ v: 1, session_id: 's', seq, type, data }) as IngestEvent
 
@@ -91,6 +91,27 @@ describe('time formatting', () => {
     expect(formatAgo('2026-10-20T03:00:00Z', now)).toBe('6 h ago')
     expect(formatAgo('2026-10-11T09:00:00Z', now)).toBe('9 d ago')
   })
+  it('defaults to the real clock, not the mock clock', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-28T20:00:00Z'))
+    expect(formatAgo('2026-10-26T13:54:00Z')).toBe('2 d ago')
+    expect(formatAgo('2026-10-28T16:50:00Z')).toBe('3 h ago')
+  })
+  it('labels hour buckets in the viewer\'s zone and day buckets by UTC date', () => {
+    const tz = process.env.TZ
+    try {
+      process.env.TZ = 'UTC'
+      expect(bucketLabel('2026-10-28T16:00:00Z', 'hour')).toBe('16:00')
+      expect(bucketLabel('2026-10-22T00:00:00Z', 'day')).toBe('10-22')
+      process.env.TZ = 'Europe/Berlin'
+      expect(bucketLabel('2026-10-28T16:00:00Z', 'hour')).toBe('17:00')
+      expect(bucketLabel('2026-10-22T23:00:00Z', 'day')).toBe('10-22')
+      process.env.TZ = 'America/New_York'
+      expect(bucketLabel('2026-10-28T00:00:00Z', 'day')).toBe('10-28')
+    } finally {
+      process.env.TZ = tz
+    }
+  })
   it('formats dates in the viewer\'s local time zone', () => {
     const tz = process.env.TZ
     try {
@@ -105,3 +126,5 @@ describe('time formatting', () => {
     }
   })
 })
+
+afterEach(() => { vi.useRealTimers() })

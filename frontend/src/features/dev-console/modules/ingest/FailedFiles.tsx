@@ -3,8 +3,9 @@ import { failedFileUrl, getIngestFailed } from '../../../../api/dev-real'
 import { useBackendStatus } from '../../useBackendStatus'
 import type { IngestFailed } from '../../../../api/dev-real'
 import { formatDateTime } from '../../../../api/dev-logic'
-import { BarChart, MetricRow, MetricTile, RunLabel, ScrollList, useShown } from '../../../../design-system'
-import { BackendOffline } from '../../components'
+import { actionLinkClass, BarChart, MetricRow, MetricTile, RowActions, RunLabel, ScrollList, useShown } from '../../../../design-system'
+import { BackendOffline, RawLogLink } from '../../components'
+import { errorLineLog } from './logrefs'
 import { emptyText, failedInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
 import { countByCode, failedRows, failureTotals, groupByFile } from './failed-logic'
@@ -83,16 +84,17 @@ function Row({ row, note, toggle, earlier }: { row: FailedRow; note?: string; ea
     <tr className={earlier ? 'ingest-failed-earlier' : undefined}>
       <td><span className="ingest-name">{row.file}</span><span className="ingest-sub">{note ?? 'earlier run'}{!note && ` (${row.kind === 'flag' ? 'flagged chunk' : 'failed file'})`}</span>
         {toggle && <button type="button" className="dc-btn dc-btn--ghost dc-btn--sm" aria-expanded={toggle.open} onClick={toggle.onClick}>{toggle.open ? 'Hide earlier runs' : `Show earlier runs (${toggle.count})`}</button>}</td>
-      <td><RunLabel run_id={row.run} run_name={row.run_name} source={row.source} areas={['ingest']} /></td>
+      <td><RunLabel run_id={row.run} run_name={row.run_name} source={row.source} phase={row.phase} areas={['ingest']} /></td>
       <td>{row.stage === '-' ? '\u2013' : row.stage}</td>
       <td><span className={`dc-tag ${row.kind === 'flag' ? 'dc-tag--warn' : 'dc-tag--bad'}`}>{row.code}</span></td>
       <td className="ingest-failed-msg">{row.message}</td>
       <td>{formatDateTime(row.at)}</td>
       <td>
-        <div className="ds-row-actions">
-          {links.map(([label, path]) => path && <a key={label} className="dc-btn dc-btn--sm" href={failedFileUrl(path)} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${row.file}`}>{label}</a>)}
+        <RowActions>
+          {row.logLine !== null && <RawLogLink log={errorLineLog({ name: row.file, log_line: row.logLine })} className={actionLinkClass()}>Open error line</RawLogLink>}
+          {links.map(([label, path]) => path && <a key={label} className={actionLinkClass()} href={failedFileUrl(path)} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${row.file}`}>{label}</a>)}
           {!row.original && !row.errorJson && !row.flaggedJson && <span className="dc-faint">no files kept</span>}
-        </div>
+        </RowActions>
       </td>
     </tr>
   )

@@ -16,7 +16,9 @@ const REVEAL_MAX_FEEDS = 100
 const FEED_TONE = (s: string) => (s === 'failed' ? 'bad' : s === 'completed' ? 'ok' : undefined)
 
 /** Documents, grouped by feed (one ingest run), then by category. */
-export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest-h-docs', range = 'all', reveal, onRevealed }: {
+export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest-h-docs', range = 'all', reveal, onRevealed, now }: {
+  /** the clock for "ago" (the real one by default; demo mode passes the mock clock) */
+  now?: Date
   fetchFeeds?: (limit: number, offset: number) => Promise<Feed[]>; title?: string; headingId?: string
   /** page-level time range: only feeds that started inside it are listed */
   range?: TimeRange
@@ -70,7 +72,7 @@ export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest
       {!error && loading && feeds.length === 0 && <p className="dc-empty" role="status">Loading...</p>}
       {!loading && !error && shown.length === 0 && (feeds.length === 0 ? <p className="dc-empty">{emptyText(range, 'No feeds yet. Add data above.')}</p> : <p className="dc-empty">Nothing in this range.</p>)}
       <div className="feed-list">
-        {shown.map((f) => <FeedBlock key={f.run_id} feed={f} onPath={(label, p) => setNotice(`${label}: ${p}`)} />)}
+        {shown.map((f) => <FeedBlock key={f.run_id} feed={f} now={now} onPath={(label, p) => setNotice(`${label}: ${p}`)} />)}
       </div>
       {more && feeds.length > 0 && (
         <p><button type="button" className="dc-btn dc-btn--sm" disabled={loading} onClick={() => void load(feeds.length)}>{loading ? 'Loading…' : 'Load more feeds'}</button></p>
@@ -79,10 +81,10 @@ export function FeedsCard({ fetchFeeds, title = 'Documents', headingId = 'ingest
   )
 }
 
-function FeedBlock({ feed, onPath }: { feed: Feed; onPath: (label: string, path: string) => void }) {
+function FeedBlock({ feed, now, onPath }: { feed: Feed; now?: Date; onPath: (label: string, path: string) => void }) {
   const groups = groupByCategory(feed.files)
   const headings = showCategoryHeadings(groups)
-  const ago = formatAgo(feed.started_at)
+  const ago = formatAgo(feed.started_at, now)
   const title = (
     <span className="feed__sum" id={`feed-${feed.run_id}`}>
       <span className="feed__title">{ago}</span>

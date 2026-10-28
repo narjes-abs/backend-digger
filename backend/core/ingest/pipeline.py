@@ -36,7 +36,7 @@ from core.contracts.ingest_events import (
 from core.guards.injection_scan import scan_text
 from core.ingest.chunker import split_with_stats
 from core.ingest.embedder import embed_in_batches, make_embeddings
-from core.ingest.errors import IngestFileError
+from core.ingest.errors import IngestFileError, path_safe
 from core.ingest.loaders import load_file
 from core.ingest.loaders._common import make_doc_id, source_name
 from core.ingest.metadata import extract_api_metadata, extract_doc_metadata
@@ -93,8 +93,19 @@ class FileResult:
 
 class _Failure(Exception):
     def __init__(self, stage: IngestStage, code: str, message: str):
+        message = path_safe(message)  # library errors name the full path of the file
         super().__init__(message)
         self.stage, self.code, self.message = stage, code, message
+
+
+_doc_locks: dict[str, threading.Lock] = {}
+_doc_locks_guard = threading.Lock()
+
+
+def _doc_lock(doc_id: str) -> threading.Lock:
+    """One lock per document: two runs on the same document take turns from the unchanged-check to the record save."""
+    with _doc_locks_guard:
+        return _doc_locks.setdefault(doc_id, threading.Lock())
 
 
 def _pump(events: Iterator[IngestEvent], sink: Callable[[IngestEvent], None]) -> FileResult:
@@ -255,7 +266,16 @@ def ingest_file(
     doc_id = make_doc_id(source)
     clock = _FileClock(run_id, source)
     log = clock.log
-    report = partial(_progress, records, run_id, delay, source)
+    stage: IngestStage = "received"  # the last stage that started, for an unexpected error
+
+    def report(step: IngestStage, status: StageStatus, *args, **kwargs) -> IngestEvent:
+        nonlocal stage
+        if status in ("running", "done"):
+            stage = step
+        return _progress(records, run_id, delay, source, step, status, *args, **kwargs)
+
+    lock = _doc_lock(doc_id)
+    lock.acquire()
     try:
         try:
             data = path.read_bytes()
@@ -368,11 +388,16 @@ def ingest_file(
         clock.stage_done("saving")
         log_event(log, "INFO", "file done", run_id=run_id, file=source, chunks=total, ms=clock.file_ms())
         return FileResult(chunks=total)
-    except _Failure as fail:
+    except Exception as exc:  # noqa: BLE001  one bad file never stops the rest
+        fail = exc if isinstance(exc, _Failure) else _Failure(stage, "unexpected", f"{type(exc).__name__}: {exc}")
+        if fail is not exc:
+            fail.__cause__ = exc
         _record_failure(fail, path, file_root, run_id, source, doc_id, records, clock)
         yield report(fail.stage, "failed", message=fail.message)
         yield IngestEvent(type="ingest_error", data=IngestError(file=source, code=fail.code, message=fail.message))
         return FileResult(failed=True)
+    finally:
+        lock.release()
 
 
 def run_ingest(

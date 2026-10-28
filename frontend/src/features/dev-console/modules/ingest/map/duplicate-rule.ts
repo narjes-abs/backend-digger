@@ -63,3 +63,6 @@ export function duplicateDocs(
   }
   return out.sort((x, y) => y.dupShare - x.dupShare || x.docName.localeCompare(y.docName))
 }
+
+/** Chunks of the document that have no near-duplicate partner in the other document (lost when it is removed). */
+export const uniqueChunks = (d: DupDoc): number => d.chunks - Math.round(d.dupShare * d.chunks)

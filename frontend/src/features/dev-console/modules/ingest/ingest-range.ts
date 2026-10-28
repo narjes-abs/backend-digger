@@ -18,9 +18,14 @@ export function parseRange(raw: string | null): TimeRange {
   return RANGE_OPTIONS.find((r) => r.value === raw)?.value ?? 'all'
 }
 
-/** Documents last indexed (`updated_at`) inside the range. */
+/** The time a document counts at for a range: its index date, or for a failed file (no index date) when it failed, as in the Failures tab. */
+export function docTime(d: LiveDocument): string | null {
+  return d.status === 'failed' ? d.failed_at ?? d.updated_at : d.updated_at
+}
+
+/** Documents last indexed (`updated_at`), or failed (`failed_at`), inside the range. */
 export function docsInRange(docs: LiveDocument[], range: TimeRange, now: number): LiveDocument[] {
-  return range === 'all' ? docs : docs.filter((d) => inRange(d.updated_at, range, now))
+  return range === 'all' ? docs : docs.filter((d) => inRange(docTime(d), range, now))
 }
 
 /** Feeds that started inside the range. */

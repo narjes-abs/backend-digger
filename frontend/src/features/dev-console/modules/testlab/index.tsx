@@ -2,7 +2,10 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Profile } from '../../../../api/dev-types'
+import { backendLive } from '../../../../api/backend-status'
+import { useBackendStatus } from '../../useBackendStatus'
 import { useAsync } from '../../hooks'
+import { realPipelineApi } from '../pipeline/profile-api'
 import { AsyncView, ModulePage } from '../../components'
 import { Segmented } from '../../../../design-system'
 import { Playground } from './Playground'
@@ -12,10 +15,13 @@ import type { LabMode } from './lab-logic'
 import './testlab.css'
 
 export default function Module() {
-  const state = useAsync((c) => c.listProfiles())
+  const { status } = useBackendStatus()
+  const real = backendLive(status)
+  // the same real /profiles list as Pipeline; the demo list only while the backend is not live
+  const state = useAsync((c) => (status === 'checking' ? new Promise<never>(() => {}) : real ? realPipelineApi.list() : c.listProfiles()), [status, real])
   return (
     <ModulePage title="Playground" subtitle="Ask a question on a saved profile, or try a custom search of the knowledge base, one mode at a time. Scored runs live in Evaluation.">
-      <AsyncView state={state}>{(profiles) => <Lab profiles={profiles} />}</AsyncView>
+      <AsyncView state={state}>{(profiles) => <Lab key={real ? 'real' : 'mock'} profiles={profiles} />}</AsyncView>
     </ModulePage>
   )
 }

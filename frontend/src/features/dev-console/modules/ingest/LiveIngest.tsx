@@ -14,7 +14,7 @@ import { MapDiagram } from './map/MapDiagram'
 import { filterMap } from './map/map-filter'
 import { RANGE_OPTIONS, docsInRange, emptyText, parseRange, rangeLine, sourcesInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
-import { duplicateDocs } from './map/duplicate-rule'
+import { duplicateDocs, uniqueChunks } from './map/duplicate-rule'
 import type { DupDoc } from './map/duplicate-rule'
 import { INGEST_TABS, parseIngestTab } from './ingest-tabs'
 import type { IngestTabId } from './ingest-tabs'
@@ -332,7 +332,7 @@ export function LiveIngest() {
               ]}
               actions={(d) => (<>
                 <ActionLink disabled={busy || locked} aria-label={`Re-index ${d.name}`} onClick={() => askReindex(d.name, [d], [d.id], true)}>Re-index</ActionLink>
-                <ActionLink tone="bad" disabled={busy || locked} aria-label={`Remove ${d.name}`} onClick={() => setPending({ kind: 'remove', doc: d })}>Remove</ActionLink>
+                <ActionLink tone="bad" disabled={busy || locked || d.status === 'indexing'} aria-label={`Remove ${d.name}`} onClick={() => setPending({ kind: 'remove', doc: d })}>Remove</ActionLink>
               </>)} />
           )}
         </div>
@@ -360,7 +360,7 @@ export function LiveIngest() {
         onCancel={() => setPending(undefined)}
         onConfirm={() => void confirm()}
       >
-        {pending?.kind === 'remove' && pending.dup && <>This removes <strong>{pending.doc.name}</strong> ({pending.doc.chunks} chunks) because {Math.round(pending.dup.dupShare * 100)}% of its chunks are near-identical to chunks of <strong>{pending.dup.of}</strong>. It is removed from the vector store and the keyword index. The original file is kept.</>}
+        {pending?.kind === 'remove' && pending.dup && <>This removes <strong>{pending.doc.name}</strong> ({pending.doc.chunks} chunks) because {Math.round(pending.dup.dupShare * 100)}% of its chunks are near-identical to chunks of <strong>{pending.dup.of}</strong>. {uniqueChunks(pending.dup) > 0 && <> <strong>{uniqueChunks(pending.dup)} of {pending.doc.chunks} chunks are unique</strong> and will be lost.</>} It is removed from the vector store and the keyword index. The original file is kept.</>}
         {pending?.kind === 'remove' && !pending.dup && <>This removes <strong>{pending.doc.name}</strong> ({pending.doc.chunks} chunks) from the vector store and the keyword index. The original file is kept.</>}
         {pending?.kind === 'reindex' && (
           <>

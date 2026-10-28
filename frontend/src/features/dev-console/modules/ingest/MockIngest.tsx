@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActionLink, ConfirmDialog, RowActions, TileGrid, tileAt } from '../../../../design-system'
 import { usePageContext } from '../../assistant/page-context'
 import type { IngestEvent, IngestInput, IngestRunRecord, SourceItem, SourceStatus } from '../../../../api/dev-types'
-import { applyIngestEvent, formatAgo, newRunRecord } from '../../../../api/dev-logic'
+import { applyIngestEvent, formatAgo, mockNow, newRunRecord } from '../../../../api/dev-logic'
 import { AsyncView, ModulePage, RawLogLink } from '../../components'
 import { useDevClient } from '../../context'
 import { useAsync } from '../../hooks'
@@ -130,7 +130,7 @@ export function MockIngest() {
                           <td>{KIND_LABEL[s.kind]}{s.slice && <> <span className="dc-tag dc-tag--slice">{s.slice}</span></>}</td>
                           <td><RawLogLink log={sourceLog(s.name)}>{s.documents}</RawLogLink></td>
                           <td><RawLogLink log={sourceLog(s.name)}>{s.chunks}</RawLogLink></td>
-                          <td>{formatAgo(s.last_indexed)}</td>
+                          <td>{formatAgo(s.last_indexed, mockNow())}</td>
                           <td><span className={`dc-tag ${STATUS_TONE[s.status]}`}>{s.status}</span></td>
                           <td>
                             <RowActions>
@@ -169,7 +169,7 @@ export function MockIngest() {
       </section>
 
       <section className="dc-section" data-assist-id="ingest-documents" aria-labelledby="ingest-h-docs">
-        <FeedsCard key={feedsKey} />
+        <FeedsCard key={feedsKey} now={mockNow()} />
       </section>
       </TileGrid>
 

@@ -171,7 +171,7 @@ unchanged and skipped). Built in `core/ingest/feeds.py` from `ingest_runs`, `ing
 ## Error codes
 
 `unsupported_type`, `empty_file`, `parse_failed`, `pdf_no_text`, `pdf_encrypted`, `embedding_failed`,
-`write_failed`, `flagged_content`.
+`write_failed`, `flagged_content`, `unexpected` (any other crash while a file was processed; the message names the exception type).
 
 ## Live endpoints (`backend/api/routers/ingest_live.py`)
 

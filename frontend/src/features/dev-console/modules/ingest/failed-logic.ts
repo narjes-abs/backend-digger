@@ -7,6 +7,9 @@ export interface FailedRow {
   run: string
   run_name?: string
   source?: string
+  phase?: string
+  /** raw-log line of the error; null for a flag or when the log has no line */
+  logLine: number | null
   stage: string
   code: string
   message: string
@@ -35,11 +38,11 @@ export function failedPaths(files: string[]): { original?: string; errorJson?: s
 export function failedRows(d: IngestFailed): FailedRow[] {
   const rows: FailedRow[] = [
     ...d.errors.map((e, i): FailedRow => ({
-      key: `e${i}-${e.run_id}-${e.file}`, kind: 'error', file: e.file, run: e.run_id, run_name: e.run_name, source: e.source, stage: e.stage ?? '-', code: e.code,
+      key: `e${i}-${e.run_id}-${e.file}`, kind: 'error', file: e.file, run: e.run_id, run_name: e.run_name, source: e.source, phase: e.phase, logLine: e.log_line ?? null, stage: e.stage ?? '-', code: e.code,
       message: e.message, at: e.at, ...failedPaths(e.files ?? []), detail: e,
     })),
     ...d.flags.map((f, i): FailedRow => ({
-      key: `f${i}-${f.run_id}-${f.file}-${f.chunk_index}`, kind: 'flag', file: f.file, run: f.run_id, run_name: f.run_name, source: f.source, stage: 'guards', code: f.rule,
+      key: `f${i}-${f.run_id}-${f.file}-${f.chunk_index}`, kind: 'flag', file: f.file, run: f.run_id, run_name: f.run_name, source: f.source, logLine: null, stage: 'guards', code: f.rule,
       message: f.excerpt, at: f.at, ...failedPaths(f.files ?? []), detail: f,
     })),
   ]

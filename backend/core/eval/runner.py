@@ -33,11 +33,13 @@ from core.eval.retrieval_metrics import retrieval_metrics
 from core.eval.run_store import EvalRunStore
 from core.eval.testset import TestItem, expected_tools_of, load_testset
 from core.eval.tool_metrics import ROW_METRICS, score_tools, tools_summary
+from core.ingest.errors import path_safe
 from core.llm.policy import use_recorder
 from core.llm.registry import BY_ID, JEV, other_than
 from core.llm.registry import cost as model_cost
 from core.logs import get_logger
 from core.logs.run_context import run_context, submit_in_context
+from core.privacy import scrub
 from core.profiles import ProfileNotFound, resolve_settings
 from core.profiles.schema import overlay
 from core.profiles.store import ProfileStore
@@ -144,12 +146,13 @@ def _profile_record(profile_id: str | None, settings: Settings | None) -> dict[s
 def _handler_cost(handler: UsageMetadataCallbackHandler, fallback: str) -> float:
     """Dollars of the calls a usage handler counted, each model at its own price (keys are the provider's names)."""
     return sum(model_cost(name, u.get("input_tokens", 0), u.get("output_tokens", 0), fallback)
-               for name, u in handler.usage_metadata.items())
+               for name, u in list(handler.usage_metadata.items()))  # a snapshot: workers add models meanwhile
 
 
 def _usage_totals(handler: UsageMetadataCallbackHandler) -> tuple[int, int]:
-    i = sum(u.get("input_tokens", 0) for u in handler.usage_metadata.values())
-    o = sum(u.get("output_tokens", 0) for u in handler.usage_metadata.values())
+    usage = list(handler.usage_metadata.values())
+    i = sum(u.get("input_tokens", 0) for u in usage)
+    o = sum(u.get("output_tokens", 0) for u in usage)
     return i, o
 
 
@@ -275,7 +278,7 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, call: A
         elif ev.type == "tool_result" and ev.data.ok:
             facts.append(tool_facts(ev.data.name, calls.get(ev.data.call_id, {}), ev.data.result))
         elif ev.type == "error":
-            row["error"] = f"{ev.data.code}: {ev.data.message}"[:200]
+            row["error"] = path_safe(scrub(f"{ev.data.code}: {ev.data.message}"))[:200]
         elif ev.type == "done":
             usage = ev.data.usage
             model = ev.data.model
@@ -470,9 +473,12 @@ def _answer_row(item: TestItem, plan: RunPlan, stores: Stores, chat_llm: Any, ag
             meter.add(row["model"], usage["input"], usage["output"])
             get_logger("eval").info("answer q=%s tokens=%s", item.id, usage)
     except Exception as exc:  # noqa: BLE001
-        row["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
+        row["error"] = path_safe(scrub(f"{type(exc).__name__}: {str(exc)[:200]}"))
     row["ms"] = round((time.perf_counter() - t0) * 1000)
-    meter.check_cap()
+    try:
+        meter.check_cap()
+    except Exception:  # noqa: BLE001  a failed cost estimate must not crash the run
+        get_logger("eval").exception("cost cap check failed run=%s", run_id)
     meter.tick()
     return row
 
@@ -480,12 +486,18 @@ def _answer_row(item: TestItem, plan: RunPlan, stores: Stores, chat_llm: Any, ag
 def _score_ragas(rows: list[dict[str, Any]], plan: RunPlan, scorer: Scorer, meter: RunMeter) -> None:
     """RAGAs metrics and judge notes of every row that has no error (none once the cost cap stopped the run); every
     row counts one more step, scored or not, and an unscored metric is None."""
+    meter.check_cap()
     todo = [(i, r) for i, r in enumerate(rows) if not r["error"] and not meter.stopped]
     inputs = [RagasInput(plan.items[i].question, r["answer"], r["_ctx"], plan.items[i].reference or None,
                          r.get("tool_facts", [])) for i, r in todo]
     scores: list[RowScores] = []
     if inputs:
-        scores = score_rows(inputs, scorer, plan.ragas_names, on_row=lambda _i: (meter.check_cap(), meter.tick()))
+        def stop() -> bool:
+            meter.check_cap()
+            return bool(meter.stopped)
+
+        scores = score_rows(inputs, scorer, plan.ragas_names, on_row=lambda _i: (meter.check_cap(), meter.tick()),
+                            should_stop=stop)
     for (_i, r), sc in zip(todo, scores, strict=True):
         r["metrics"].update(sc.metrics)
         r["judge_notes"] = sc.notes
@@ -602,7 +614,7 @@ def start_run(config: EvalConfig, label: str, *, stores: Stores, store: EvalRunS
             with run_context(run_id, "New Run", "console"):
                 get_logger("eval").exception("run %s crashed", run_id)
             store.finish({"run_id": run_id, "status": "failed", "finished_at": _now(), "rows": [], "summary": None,
-                          "error": f"{type(exc).__name__}: {str(exc)[:200]}",
+                          "error": path_safe(scrub(f"{type(exc).__name__}: {str(exc)[:200]}")),
                           "config": {**config.model_dump(), "answer_format": answer_format_of(config.answerer),
                                      "testset": id_of_testset((i.id, i.question) for i in items)},
                           "label": label, "started_at": _now()})

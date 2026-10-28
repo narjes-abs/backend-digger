@@ -183,6 +183,9 @@ def delete_document(doc_id: str, request: Request):
     if not valid_doc_id(doc_id):
         raise HTTPException(404, "Document not found")
     state = request.app.state
+    doc = state.records.get("documents", doc_id)
+    if doc is not None and doc["source"] in _live(request).active_files():
+        raise HTTPException(409, f"{doc['source']} is being indexed right now; remove it when the run has finished.")
     result = remove_document(doc_id, state.records, state.stores.vector, state.stores.keyword)
     if result is None:
         raise HTTPException(404, "Document not found")

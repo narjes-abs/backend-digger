@@ -14,7 +14,8 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
 
 
 def redact(text: str) -> str:
-    """Return text with API keys, bearer tokens, Authorization headers and the live key masked."""
+    """Return text with API keys, bearer tokens, Authorization headers and the live key masked, and the home and
+    repo folders of this machine replaced (`~`, `<repo>`)."""
     if not text:
         return text
     try:
@@ -27,4 +28,6 @@ def redact(text: str) -> str:
         text = text.replace(live, MASK)
     for pattern, repl in _PATTERNS:
         text = pattern.sub(repl, text)
-    return text
+    from core.privacy import scrub  # lazy: core.config is imported by the logging setup
+
+    return scrub(text)

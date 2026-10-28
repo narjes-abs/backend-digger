@@ -200,6 +200,44 @@
       }
      ],
      "route": "/dev/ingest?tab=overview"
+    },
+    {
+     "id": "documents",
+     "label": "Documents",
+     "query": "tab=documents",
+     "description": "Searchable list of documents with status, Re-index and Remove per document, and the feeds (one per run).",
+     "targets": [
+      {
+       "id": "ingest-documents",
+       "label": "Documents",
+       "description": "Searchable list of documents with status."
+      },
+      {
+       "id": "ingest-doc-filter",
+       "label": "Document status filter",
+       "description": "Filter documents by indexed, stale, failed or indexing."
+      },
+      {
+       "id": "ingest-feeds",
+       "label": "Feeds",
+       "description": "Scheduled or external feeds that bring in data."
+      }
+     ],
+     "route": "/dev/ingest?tab=documents"
+    },
+    {
+     "id": "failures",
+     "label": "Failures",
+     "query": "tab=failures",
+     "description": "Files that failed or were flagged, with errors and raw file links.",
+     "targets": [
+      {
+       "id": "ingest-failed-files",
+       "label": "Failed files",
+       "description": "Files that failed or were flagged, with errors and raw file links."
+      }
+     ],
+     "route": "/dev/ingest?tab=failures"
     }
    ],
    "targets": [
@@ -227,26 +265,6 @@
      "id": "ingest-run",
      "label": "Index run",
      "description": "Live progress of the current or last ingest run, by stage."
-    },
-    {
-     "id": "ingest-documents",
-     "label": "Documents",
-     "description": "Searchable list of documents with status."
-    },
-    {
-     "id": "ingest-doc-filter",
-     "label": "Document status filter",
-     "description": "Filter documents by indexed, stale, failed or indexing."
-    },
-    {
-     "id": "ingest-failed-files",
-     "label": "Failed files",
-     "description": "Files that failed or were flagged, with errors and raw file links."
-    },
-    {
-     "id": "ingest-feeds",
-     "label": "Feeds",
-     "description": "Scheduled or external feeds that bring in data."
     }
    ]
   },

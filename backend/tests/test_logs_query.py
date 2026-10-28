@@ -175,3 +175,23 @@ def test_text_and_operator_table(q, message, want):
 def test_compile_defaults_now_to_the_current_time():
     pred = compile_query(parse_query("time>=-1m"))
     assert pred({"time": datetime.now(UTC).isoformat()}) and not pred({"time": "2020-01-01T00:00:00Z"})
+
+
+def test_many_wildcards_finish_fast_and_still_match():
+    import time
+
+    text = "a" * 300 + "b"
+    pred = make_predicate("*a*a*a*a*a*a*a*a*a*a*a*a*c")
+    t0 = time.perf_counter()
+    assert not pred({"message": text, "level": "INFO", "area": "x", "fields": {}})
+    assert time.perf_counter() - t0 < 0.5
+    assert make_predicate("a**b")({"message": text, "level": "INFO", "area": "x", "fields": {}})
+    assert make_predicate("area:a*b*c")({"message": "", "level": "INFO", "area": "aXbYc", "fields": {}})
+    assert not make_predicate("area:a*b")({"message": "", "level": "INFO", "area": "aXbY", "fields": {}})
+
+
+def test_time_spec_overflow_is_not_a_time():
+    assert parse_time_spec("-9999999w") is None
+    assert parse_time_spec("9999-12-31") is None
+    with pytest.raises(QueryError):
+        make_predicate("time>-9999999w")

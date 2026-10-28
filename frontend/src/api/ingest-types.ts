@@ -24,6 +24,8 @@ export interface LiveDocument {
   chunks: number
   status: LiveDocStatus
   updated_at: string | null
+  /** when the file last failed (failed files have no index date); null otherwise */
+  failed_at?: string | null
   error: string | null
   last_run_id: string | null
 }

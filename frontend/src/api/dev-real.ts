@@ -67,7 +67,7 @@ export interface FailedItemBase {
   failed_dir: string | null
   files: string[]
 }
-export interface IngestError extends FailedItemBase { code: string; message: string; stage?: string }
+export interface IngestError extends FailedItemBase { code: string; message: string; stage?: string; /** raw-log line of the `file failed` entry; null when the log has none */ log_line?: number | null; /** pipeline step of that line, e.g. Loading */ phase?: string }
 export interface IngestFlag extends FailedItemBase { chunk_index: number; location: string; rule: string; excerpt: string }
 export interface IngestFailed { errors: IngestError[]; flags: IngestFlag[] }
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VectorMap, VectorPoint } from '../../../../../api/dev-real'
+import { formatDateTime } from '../../../../../api/dev-logic'
 import { formatRatio, formatScore } from '../../../../../api/format'
 import { Callout, DetailPanel, Legend, NodeChip, Segmented, toneVar, useElementWidth } from '../../../../../design-system'
 import type { KeyItem } from '../../../../../design-system'
@@ -217,7 +218,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, busy
               {neighbours.length === 0 && !stale && <span className="dc-tag dc-tag--ok">ok</span>}
             </div>
             <dl className="md-facts">
-              <dt>Indexed</dt><dd>{sel.indexed_at ?? 'unknown'}</dd>
+              <dt>Indexed</dt><dd>{sel.indexed_at ? formatDateTime(sel.indexed_at) : 'unknown'}</dd>
               {sel.type && <><dt>Type</dt><dd>{sel.type}</dd></>}
               {sel.team && <><dt>Team</dt><dd>{sel.team}</dd></>}
             </dl>

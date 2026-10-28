@@ -14,20 +14,10 @@ import shutil
 import traceback
 from pathlib import Path
 
-from core.config import REPO_DIR, get_settings
+from core.config import get_settings
 from core.ingest.loaders._common import source_name
+from core.privacy import scrub
 from core.timeutil import now_ms as _now
-
-_HOME_RE = re.compile(r"/(?:Users|home)/[^/\s\"']+")
-
-
-def scrub(text: str) -> str:
-    """Replace the repo folder with `<repo>` and home-folder paths (this machine's and any other) with `~`."""
-    text = text.replace(str(REPO_DIR), "<repo>")
-    home = str(Path.home())
-    if home and home != "/":
-        text = text.replace(home, "~")
-    return _HOME_RE.sub("~", text)
 
 
 def safe_name(source: str) -> str:

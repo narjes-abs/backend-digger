@@ -72,6 +72,14 @@ describe('streamRunEvents', () => {
     expect(seen).toEqual([0, 1])
     expect(String(f.mock.calls[0][0])).toMatch(/\/ingest\/runs\/run%201\/events$/)
   })
+  it('throws connection lost when a running run closes without ingest_done, but not for a finished replay', async () => {
+    const runs = (status: string) => new Response(JSON.stringify([{ run_id: 'r', started_at: 'x', status }]), { status: 200 })
+    const stub = (status: string) => vi.fn((url: string) => Promise.resolve(String(url).endsWith('/ingest/runs') ? runs(status) : new Response(sse(0), { status: 200 })))
+    vi.stubGlobal('fetch', stub('running'))
+    await expect((async () => { for await (const e of streamRunEvents('r')) void e })()).rejects.toThrow('Connection lost')
+    vi.stubGlobal('fetch', stub('failed'))
+    await expect((async () => { for await (const e of streamRunEvents('r')) void e })()).resolves.toBeUndefined()
+  })
   it('says so when the run is unknown or the backend is down', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
     await expect(streamRunEvents('x').next()).rejects.toThrow('The run was not found.')

@@ -5,11 +5,12 @@ import { BarChart, Callout, Fold, LineChart, MetricRow, ScrollList, StackedBar, 
 import { RawLogLink } from '../../components'
 import { Card, Grid } from './common'
 import { Highlights, Tile } from './parts'
-import { busiestPoint, costPerQuestion, formatMoney, formatMs, formatPct } from './aggregate'
+import { busiestPoint, costPerQuestion, formatMoney, formatMs, formatPct, localUsagePoints } from './aggregate'
 
 export function Usage({ u, range }: { u: UsageSlice; range: string }) {
-  const best = busiestPoint(u.points)
-  const labels = u.points.map((p) => p.label)
+  const points = localUsagePoints(u.points)
+  const best = busiestPoint(points)
+  const labels = points.map((p) => p.label)
   const logUsage: LogRef = u.briefing.log ?? { area: 'agent' }
   const s = u.summary
   const agent: LogRef = { area: 'agent' }
@@ -26,16 +27,16 @@ export function Usage({ u, range }: { u: UsageSlice; range: string }) {
       <Highlights items={s?.highlights} />
       <Grid>
         <Card title="Questions" log={logUsage}>
-          <BarChart title={`Questions per bucket, ${range}`} data={u.points.map((p) => ({ label: p.label, value: p.questions }))} />
+          <BarChart title={`Questions per bucket, ${range}`} data={points.map((p) => ({ label: p.label, value: p.questions }))} />
         </Card>
         <Card title="Tokens" log={agent}>
           <StackedBar title={`Tokens per bucket, ${range}`} labels={labels} series={[
-            { id: 'in', label: 'Tokens in', values: u.points.map((p) => p.tokens_in) },
-            { id: 'out', label: 'Tokens out', values: u.points.map((p) => p.tokens_out) },
+            { id: 'in', label: 'Tokens in', values: points.map((p) => p.tokens_in) },
+            { id: 'out', label: 'Tokens out', values: points.map((p) => p.tokens_out) },
           ]} valueFormat={formatNumber} />
         </Card>
         <Card title="Cost" log={agent}>
-          <LineChart title={`Cost in dollars, ${range}`} labels={labels} series={[{ id: 'cost', label: 'Cost', values: u.points.map((p) => p.cost) }]} yFormat={(n) => formatMoney(n)} area />
+          <LineChart title={`Cost in dollars, ${range}`} labels={labels} series={[{ id: 'cost', label: 'Cost', values: points.map((p) => p.cost) }]} yFormat={(n) => formatMoney(n)} area />
         </Card>
         {u.tools && u.tools.length > 0 && (
           <Card title="Tool calls" log={agent}>
@@ -45,8 +46,8 @@ export function Usage({ u, range }: { u: UsageSlice; range: string }) {
         )}
       </Grid>
       <Card title="Details" log={logUsage}>
-        <Fold title={`By period (${u.points.length})`}>
-          <ScrollList<UsageSlice['points'][number]> label="Usage by period" page={20} height={320} rows={u.points} rowKey={(p) => p.t} resetKey={range}
+        <Fold title={`By period (${points.length})`}>
+          <ScrollList<UsageSlice['points'][number]> label="Usage by period" page={20} height={320} rows={points} rowKey={(p) => p.t} resetKey={range}
             caption={<caption className="dc-faint" style={{ textAlign: 'left', padding: '0 12px 8px' }}>{best ? `Busiest: ${best.label} with ${best.questions} questions.` : 'No data.'}</caption>}
             columns={[
               { key: 'period', header: 'Period', cell: (p) => p.label },

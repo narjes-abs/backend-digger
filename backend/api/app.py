@@ -29,6 +29,7 @@ from core.eval.runner import EvalConfig, start_run
 from core.eval.testset import TestItem, load_testset, save_testset
 from core.ingest.failed import list_failed
 from core.ingest.feeds import list_feeds
+from core.ingest.reindex import fail_stale_runs
 from core.logs import get_logger, log_event
 from core.logs.run_context import bind_iter
 from core.profiles import ProfileNotFound, resolve_settings
@@ -44,7 +45,7 @@ _UNSAFE_TYPES = {".html", ".htm", ".svg", ".xml"}  # never served as something a
 
 class RunRequest(EvalConfig):
     label: str = Field(default="", max_length=120)
-    max_cost_usd: float | None = Field(default=None, gt=0, le=10)  # stop (and fail) the run when the estimate passes this
+    max_cost_usd: float | None = Field(default=None, gt=0, le=10)  # stop (and fail) the run when the estimate passes this; omitted: Settings.eval_max_cost_usd
 
 
 class CompareManyRequest(BaseModel):
@@ -83,6 +84,7 @@ async def lifespan(app: FastAPI):
     app.state.chat_kwargs = {"keyword": keyword, "records": records}
     app.state.eval_runs = EvalRunStore(settings.db_dir / ("eval_fake.sqlite" if os.getenv("RETRIEVAL_FAKE") == "1" else "eval.sqlite"))
     app.state.eval_runs.fail_stale()
+    fail_stale_runs(records)  # ingest runs of a stopped process: nothing is active in this one yet
     # one file in fake mode too: chat turns and POST /feedback always write <db_dir>/feedback.sqlite
     app.state.feedback = FeedbackStore(settings.db_dir / "feedback.sqlite")
     try:
@@ -168,7 +170,7 @@ def create_app() -> FastAPI:
     def eval_run_start(body: RunRequest, request: Request):
         cfg = EvalConfig(**body.model_dump(exclude={"label", "max_cost_usd"}))
         run_id = start_run(cfg, body.label, stores=request.app.state.stores, store=request.app.state.eval_runs,
-                           max_cost_usd=body.max_cost_usd)
+                           max_cost_usd=body.max_cost_usd if body.max_cost_usd is not None else get_settings().eval_max_cost_usd)
         return {"run_id": run_id}
 
     @app.get("/eval/runs")

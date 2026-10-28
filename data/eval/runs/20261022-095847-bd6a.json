@@ -1,6 +1,6 @@
 {
   "run_id": "20261022-095847-bd6a",
-  "label": "baseline hybrid",
+  "label": "gpt-5-mini · simple_rag",
   "started_at": "2026-10-22T09:58:47+00:00",
   "finished_at": "2026-10-22T10:01:24+00:00",
   "status": "done",

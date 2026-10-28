@@ -291,12 +291,19 @@ def _build_metrics(m: Any, r_llm: Any, r_emb: Any) -> dict[str, Any]:
     }
 
 
-async def _score_row(inp: RagasInput, scorer: Scorer, names: tuple[str, ...]) -> RowScores:
+STOPPED_NOTE = "skipped: the run was stopped"
+
+
+async def _score_row(inp: RagasInput, scorer: Scorer, names: tuple[str, ...],
+                     should_stop: Callable[[], bool] | None = None) -> RowScores:
     out = RowScores()
 
     async def one(name: str) -> None:
         out.metrics[name], out.notes[name] = None, None
         if _missing(name, inp):
+            return
+        if should_stop is not None and should_stop():
+            out.notes[name] = STOPPED_NOTE
             return
         try:
             got = await scorer(name, inp)
@@ -318,17 +325,18 @@ def score_row(inp: RagasInput, scorer: Scorer, names: tuple[str, ...] = METRICS)
 
 def score_rows(
     inputs: list[RagasInput], scorer: Scorer, names: tuple[str, ...] = METRICS, concurrency: int = 4,
-    on_row: Callable[[int], None] | None = None,
+    on_row: Callable[[int], None] | None = None, should_stop: Callable[[], bool] | None = None,
 ) -> list[RowScores]:
     """Score many rows on ONE event loop (an async HTTP client must not outlive its loop). `on_row(index)` is
-    called when a row finishes."""
+    called when a row finishes. `should_stop()` is asked before every judge call; once it says yes the remaining
+    metrics are left empty with a note and no more judge calls are made."""
 
     async def run() -> list[RowScores]:
         sem = asyncio.Semaphore(max(1, concurrency))
 
         async def one(i: int, inp: RagasInput) -> RowScores:
             async with sem:
-                res = await _score_row(inp, scorer, names)
+                res = await _score_row(inp, scorer, names, should_stop)
             if on_row:
                 on_row(i)
             return res

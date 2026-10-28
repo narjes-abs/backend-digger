@@ -43,13 +43,14 @@ def list_documents(
     active_files: Iterable[str] = (),
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """Document rows: id, name, source, source_id, type, size, chunks, status, updated_at, error, last_run_id."""
+    """Document rows: id, name, source, source_id, type, size, chunks, status, updated_at, failed_at, error, last_run_id."""
     if status is not None and status not in DOC_STATUSES:
         raise ValueError(f"unknown status '{status}' (use one of: {', '.join(DOC_STATUSES)})")
     now = now or datetime.now(UTC)
     limit = now - timedelta(days=get_settings().stale_days)
     active = set(active_files)
     names = _run_names(records)
+    failed_at = {(e["run_id"], e["file"]): e["at"] for e in records.query("ingest_errors", order_by="at ASC")}
     out = []
     for d in records.query("documents", order_by="indexed_at DESC"):
         at = parse_time(d.get("indexed_at"))
@@ -64,6 +65,8 @@ def list_documents(
             "type": d.get("type"), "size": d.get("size"), "chunks": d.get("chunks") or 0, "status": state,
             "updated_at": d.get("indexed_at"), "error": d.get("error_code") if state == "failed" else None,
             "last_run_id": d.get("last_run_id"),
+            # a failed file has no index date; its failure time is when it counts for a time range
+            "failed_at": failed_at.get((d.get("last_run_id"), d["source"])) if state == "failed" else None,
         })
     return [d for d in out if status is None or d["status"] == status]
 

@@ -16,11 +16,11 @@ Console pages (8 rail items): Overview, Data sources, Pipeline, Playground, Eval
 | 3 | Apply the picked architecture suggestions | from 42 | free | ✅ (steps 3 and 4 in the review doc, merged into local main) |
 | 4 | Automated checks (pytest, tsc, vitest, lint, dead code, model file) | 1 to 5 | free | ✅ pytest 867 passed, tsc clean, vitest 663 passed, dead code 0, lint warnings only, model file 146 nodes |
 | 5 | UI static checks (page-local copies, tokens, shims, labels, catalogue) | 31 to 35 | free | ✅ tokens, shims, labels done; open by decision: Evaluation Runs tab keeps page-local tiles (Evaluation tab off limits), 3 internal components without catalogue blocks |
-| 6 | Free real-app checks (Overview, Map, lists, Compare, Logs, Guards, Playground custom) | 9, 16, 17, 21, 24, 26 to 28 | free | ⬜ |
-| 7 | UI visual (light, dark, narrow, shared parts, time zone, Playground decision) | 36 to 40 | free | ⬜ |
-| 8 | Paid and deleting checks (small set, owner's yes) | 6 to 8, 10 to 15, 18 to 20, 22, 23, 25, 29, 30 | about 1 to 3 USD | ⬜ |
-| 9 | Adversarial risk pass (pstack `interrogate`) and duplication leftovers | 43, 44 | free | ⬜ |
-| 10 | Commit hygiene (privacy scan, owner approves, no push) | 45 | free | ⬜ |
+| 6 | Free real-app checks (Overview, Map, lists, Compare, Logs, Guards, Playground custom) | 9, 16, 17, 21, 24, 26 to 28 | free | ✅ observed (`docs/wrap-up-ui-findings.md`) and the 10 fails fixed: local dates, Failures log link, path-safe messages, 24 h counts, run labels; items 9 and 27 run in step 8. Overview 168 vs 170 warnings is by design (now explained in the banner) |
+| 7 | UI visual (light, dark, narrow, shared parts, time zone, Playground decision) | 36 to 40 | free | ✅ no horizontal scroll at 375 px, both themes, dialogs and folds pass; left open: Compare legend clipping (Evaluation tab, off limits), faint dark text contrast |
+| 8 | Paid and deleting checks (small set, owner's yes) | 6 to 8, 10 to 15, 18 to 20, 22, 23, 25, 29, 30 | about 1 to 3 USD | ✅ 20 pass, 3 fail, 6 skipped; spend about 0.24 USD; test data cleaned up (see `docs/wrap-up-paid-checks.md`). Failures went to the fix wave |
+| 9 | Adversarial risk pass (pstack `interrogate`) and duplication leftovers | 43, 44 | free | ⏳ review done (27 findings: 5 high, 12 medium, 10 low, see `docs/wrap-up-risk-review.md`); fix wave done (13 findings fixed, 14 open, listed at the end of the review); duplication leftovers (item 44) still open |
+| 10 | Commit hygiene (privacy scan, owner approves, no push) | 45 | free | ✅ privacy scan clean, gitleaks clean, committed locally 044945e, not pushed |
 | 11 | Diagrams: finalise and minimise (deferred until the owner asks) | 46 to 49 | free | ⬜ |
 
 ## 1. Works correctly

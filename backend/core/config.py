@@ -67,7 +67,15 @@ class Settings:
     crag_exact_path_keyword: bool = True  # the extra search uses keyword mode when the question names an exact endpoint
     feedback_enabled: bool = True  # show thumbs buttons under answers (AnswerData.feedback)
     max_upload_mb: int = 20  # largest accepted file in POST /ingest/upload
+    eval_max_cost_usd: float | None = 2.0  # cost cap of an eval run that does not set one (EVAL_MAX_COST_USD=none: no cap)
     stale_days: int = 7  # a document or source not indexed for this long is stale
+
+
+def _optional_float(raw: str | None, default: float | None) -> float | None:
+    """A number, or None for "", "none" or "off" (no limit); the default when unset."""
+    if raw is None:
+        return default
+    return None if raw.strip().lower() in ("", "none", "off") else float(raw)
 
 
 def get_settings() -> Settings:
@@ -111,6 +119,7 @@ def get_settings() -> Settings:
         feedback_enabled=os.getenv("FEEDBACK_ENABLED", "1") == "1",
         max_upload_mb=int(os.getenv("MAX_UPLOAD_MB", "20")),
         stale_days=int(os.getenv("STALE_DAYS", "7")),
+        eval_max_cost_usd=_optional_float(os.getenv("EVAL_MAX_COST_USD"), 2.0),
         llm_backup_cooldown_s=int(os.getenv("LLM_BACKUP_COOLDOWN_S", "60")),
         **_llm_env(os.getenv("CHAT_MODEL") or USE_BY_KEY["chat"].model),
     )

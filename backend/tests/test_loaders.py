@@ -79,3 +79,11 @@ def test_source_is_relative_to_root(tmp_path):
     sub.mkdir()
     (sub / "a.md").write_text("hello")
     assert load_file(sub / "a.md", tmp_path)[0].metadata["source"] == "docs/a.md"
+
+
+def test_unreadable_file_message_has_no_absolute_path(tmp_path):
+    from core.ingest.errors import IngestFileError, path_safe
+    assert path_safe(f"cannot read file: Error loading {tmp_path}/sub/a.txt") == "cannot read file: Error loading a.txt"
+    assert path_safe("invalid JSON at line 3") == "invalid JSON at line 3"
+    err = IngestFileError("parse_failed", f"[Errno 2] No such file or directory: '{tmp_path / 'gone.json'}'")
+    assert str(tmp_path) not in err.message and "gone.json" in err.message

@@ -1,7 +1,7 @@
 import { usePageContext } from '../../assistant/page-context'
 import { Link } from 'react-router-dom'
 import type { OverviewData } from '../../../../api/dev-types'
-import { formatAgo } from '../../../../api/dev-logic'
+import { clockFor, formatAgo } from '../../../../api/dev-logic'
 import { Callout, Delta, Fold, InfoIcon, LineChart, MetricRow, MetricTile, Sparkline, StageStrip } from '../../../../design-system'
 import { Briefing, RawLogLink } from '../../components'
 import { lastRunVerdict, overviewKpis, problemCounts } from './logic'
@@ -38,7 +38,7 @@ function LastRun({ o, now }: { o: OverviewData; now?: Date }) {
 
 /** "Now": the briefing, the key numbers, questions per day, the last index run and one error line. */
 export function Now({ o, live }: { o: OverviewData; live?: boolean }) {
-  const now = live ? new Date() : undefined // real data is read against the real clock, the mock against the mock clock
+  const now = clockFor(!!live)
   const problems = problemCounts(o.errors_by_area)
   usePageContext({
     tab: 'now',
@@ -74,7 +74,7 @@ export function Now({ o, live }: { o: OverviewData; live?: boolean }) {
       </MetricRow>
 
       <Callout tone={problems.errors ? 'bad' : 'ok'} data-assist-id="overview-errors" role="status">
-        {problems.errors} {problems.errors === 1 ? 'error' : 'errors'} and {problems.warnings} {problems.warnings === 1 ? 'warning' : 'warnings'} in the last 7 days.{' '}
+        {problems.errors} {problems.errors === 1 ? 'error' : 'errors'} and {problems.warnings} {problems.warnings === 1 ? 'warning' : 'warnings'} in the last 7 days. A failed turn counts once here, while Logs lists its second warning line as well.{' '}
         <Link to={modulePath('logs')} className="dc-link">Open Logs</Link>
       </Callout>
 

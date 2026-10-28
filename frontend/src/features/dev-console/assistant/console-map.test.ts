@@ -55,6 +55,11 @@ describe('targets in sub-views declare the route params they need', () => {
     expect(targetRoute('eval-tile-faithfulness')).toBe('/dev/evaluation?tab=runs&run=latest')
     expect(targetRoute('eval-run-detail')).toBe('/dev/evaluation?tab=runs&run=latest')
   })
+  it('ingest documents and failed files have their own tabs', () => {
+    expect(targetRoute('ingest-failed-files')).toBe('/dev/ingest?tab=failures')
+    expect(targetRoute('ingest-documents')).toBe('/dev/ingest?tab=documents')
+    expect(routeLabel('/dev/ingest?tab=failures')).toBe('Data sources › Failures')
+  })
   it('compare rows need the compare tab; plain targets keep their page', () => {
     expect(targetRoute('eval-metric-faithfulness')).toBe('/dev/evaluation?tab=compare')
     expect(targetRoute('kpi-chunks')).toBe('/dev/overview')

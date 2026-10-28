@@ -18,6 +18,8 @@ export interface LauncherState {
   answerer: Answerer
   crag: boolean
   judgeMode: JudgeMode
+  /** spend cap in USD; undefined = the backend's default cap */
+  maxCostUsd?: number
   /** '' = the active profile */
   profileId: string
   profiles: Profile[]
@@ -40,6 +42,7 @@ export type LauncherAction =
   | { type: 'group'; id: string }
   | { type: 'ragasMetric'; name: string }
   | { type: 'judgeMode'; mode: JudgeMode }
+  | { type: 'maxCost'; value: number }
   | { type: 'pick'; part: Part; field: keyof ModelPick; value: string }
   | { type: 'submit' }
   | { type: 'submitted' }
@@ -76,6 +79,7 @@ export function launcherReducer(s: LauncherState, a: LauncherAction): LauncherSt
     }
     case 'ragasMetric': return { ...s, ...toggleRagasMetric({ groups: s.groups, ragasMetrics: s.groups.includes('ragas') ? s.ragasMetrics : [] }, a.name) }
     case 'judgeMode': return { ...s, judgeMode: a.mode }
+    case 'maxCost': return { ...s, maxCostUsd: Number.isFinite(a.value) && a.value > 0 ? a.value : undefined }
     case 'pick': {
       const next = { ...s.picked[a.part], [a.field]: a.value }
       const cur = { ...pickOf(s, a.part), ...next }
@@ -96,6 +100,7 @@ export function runBody(s: LauncherState, label: string | undefined): NewRunBody
   return {
     label, answerer: s.answerer, ...(s.answerer === 'agent' ? { crag: s.crag } : {}), modes: MODES.filter((m) => s.modes.includes(m)), k: s.k, groups: s.groups,
     ...ragasMetricsBody(s.groups, s.ragasMetrics), ...(s.groups.includes('ragas') ? { judge_mode: s.judgeMode } : {}), profile_id: s.profileId || undefined,
+    ...(s.maxCostUsd !== undefined ? { max_cost_usd: s.maxCostUsd } : {}),
     ...(s.defaults ? { answer_model: answer.model, answer_backup: answer.backup, answer_effort: answer.effort, judge_model: judge.model, judge_backup: judge.backup, judge_effort: judge.effort } : {}),
   }
 }

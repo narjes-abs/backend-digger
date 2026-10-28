@@ -1,7 +1,7 @@
 import './errors-fold.css'
 import type { ErrorsSlice } from '../../../../api/analytics-types'
 import type { LogRange } from '../../../../api/dev-real'
-import { formatAgo } from '../../../../api/dev-logic'
+import { clockFor, formatAgo } from '../../../../api/dev-logic'
 import { Fold, MetricRow, MetricTile, RunLabel, ScrollList, StackedBar } from '../../../../design-system'
 import { RawLogLink, ReportSlice } from '../../components'
 
@@ -46,7 +46,7 @@ export function ErrorsFold({ range }: { range: LogRange }) {
   return (
     <Fold className="logs-details" data-assist-id="logs-errors-fold" title="Errors by code and over time">
       <ReportSlice tab="errors" range={range}>
-        {(e, live) => <Body e={e} now={live ? new Date() : undefined} />}
+        {(e, live) => <Body e={e} now={clockFor(live)} />}
       </ReportSlice>
     </Fold>
   )

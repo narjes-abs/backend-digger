@@ -23,6 +23,13 @@ describe('failed-logic', () => {
     expect(rows[2].errorJson).toBe('failed/r1/a.json/error.json')
     expect(rows[0].original).toBeUndefined()
   })
+  it('carries the log line and step of an error, none for a flag', () => {
+    const withLine: IngestFailed = { ...data, errors: [{ ...data.errors[0], log_line: 828, phase: 'Loading' }, data.errors[1]] }
+    const byFile = Object.fromEntries(failedRows(withLine).map((r) => [r.file, r]))
+    expect(byFile['a.json']).toMatchObject({ logLine: 828, phase: 'Loading' })
+    expect(byFile['b.json'].logLine).toBeNull()
+    expect(byFile['c.md'].logLine).toBeNull()
+  })
   it('counts by code', () => {
     expect(countByCode(failedRows(data))).toEqual([{ code: 'parse_failed', count: 2 }, { code: 'secret', count: 1 }])
   })

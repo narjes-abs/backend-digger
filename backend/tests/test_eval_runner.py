@@ -479,3 +479,57 @@ def test_agent_run_builds_the_eval_runtime_and_counts_its_translator(stores, set
     assert built["callbacks"] == [meter.translate]  # the translator's tokens reach the run's cost
     assert call.settings is built["settings"] and call.settings.llm_eval_answer_model == "chat-x"
     assert call.profile_id == run["config"]["profile"]["id"]
+
+
+def test_cost_cap_stops_the_judge_phase_across_rows(stores, settings, monkeypatch):
+    from core.eval import runner
+    from core.llm.registry import cost
+
+    metered = []
+
+    class Meter(runner.RunMeter):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            metered.append(self)
+
+    monkeypatch.setattr(runner, "RunMeter", Meter)
+    judge, calls = "judge-x", []
+    one = cost(judge, 1_000_000, 0, judge)
+
+    async def pricey(name, inp):
+        calls.append(name)
+        u = metered[0].judge.usage_metadata.setdefault(judge, {"input_tokens": 0, "output_tokens": 0})
+        u["input_tokens"] += 1_000_000
+        return 0.5
+
+    items = [ITEMS[0].model_copy(update={"id": f"q{i}"}) for i in range(8)]
+    run = run_eval({}, stores=stores, testset=items, settings=settings, chat_llm=_chat(), scorer=pricey,
+                   max_cost_usd=one * 2.5, workers=1)
+    assert run["status"] == "failed" and "cost cap" in run["error"]
+    assert 3 <= len(calls) < 8 * 4  # judge calls stop soon after the cap, not after every row
+    skipped = [r for r in run["rows"] if any("skipped" in (n or "") for n in r["judge_notes"].values())]
+    assert skipped and skipped[-1]["metrics"]["faithfulness"] is None
+
+
+def test_row_errors_carry_no_absolute_paths(stores, settings):
+    class Boom(FakeListChatModel):
+        def _call(self, *a, **k):
+            raise OSError("cannot open /Users/someone/secret/notes.md")
+
+    run = run_eval({}, stores=stores, testset=ITEMS[:1], settings=settings, chat_llm=Boom(responses=["x"]), scorer=fake_scorer)
+    assert "/Users/someone" not in run["rows"][0]["error"] and "notes.md" in run["rows"][0]["error"]
+
+
+def test_meter_survives_models_added_while_it_counts():
+    from core.eval.runner import RunMeter
+
+    meter = RunMeter(1, "openai/gpt-5-mini", "openai/gpt-4.1-mini", max_cost_usd=100.0)
+
+    class Growing(dict):
+        def items(self):
+            self["late-model"] = {"input_tokens": 1, "output_tokens": 1}  # a worker adds a model mid-iteration
+            return super().items()
+
+    meter.judge.usage_metadata = Growing({"openai/gpt-4.1-mini": {"input_tokens": 10, "output_tokens": 1}})
+    meter.check_cap()  # must not raise "dictionary changed size during iteration"
+    assert meter.stopped is None
