@@ -1,6 +1,6 @@
 # Backend Digger
 
-[![How it works](docs/images/how-it-works.png)](docs/diagrams/views/how-it-works.html)
+![How it works](docs/images/how-it-works.png)
 
 *The interactive map: open `docs/diagrams/views/how-it-works.html`, or the Diagrams page in the console.*
 
