@@ -129,7 +129,7 @@
 .eval-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .eval-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .eval-fieldset-tile--outline { display: flex; flex-direction: column; }
-.eval-attn { margin-top: auto; display: grid; gap: 2px; padding: 8px 10px; font-size: 12px; line-height: 1.4; border-left: 3px solid var(--warn, #d9a441); border-radius: 6px; background: color-mix(in srgb, var(--warn, #d9a441) 12%, transparent); }
+.eval-attn { margin-top: auto; display: grid; gap: 2px; padding: 8px 10px; font-size: 12px; line-height: 1.4; border-left: 3px solid var(--warn); border-radius: 6px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .eval-attn strong { font-size: 13px; }
 .eval-attn span { color: var(--text-muted); }
 @container (min-width: 880px) {

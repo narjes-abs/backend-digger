@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { ChangeEvent } from 'react'
-import { ConfirmDialog, ScrollList, useShown } from '../../components'
+import { ConfirmDialog, ScrollList, useShown } from '../../../../design-system'
 import { toolsSummary } from './eval-logic'
 import { exportTestsetJson, fromForm, nextId, parseTestsetJson, parseToolsText, toForm, validateTestset } from './testset-form'
 import type { FormQuestion } from './testset-form'

@@ -2,7 +2,7 @@ import type { AnswersSlice, FeedbackRow } from '../../../../api/analytics-types'
 import type { KpiCompare } from '../../../../api/dev-types'
 import type { Highlight } from '../../../../api/analytics-types'
 import { formatMs, formatPercent } from '../../../../api/format'
-import { deltaOf } from '../../components/delta-logic'
+import { deltaOf } from '../../../../design-system/data/delta-logic'
 
 export type AnswerMetricId = 'pass_first' | 'retried' | 'partial' | 'thumbs_up' | 'extra_ms'
 

@@ -511,7 +511,7 @@ def test_one_bad_file_does_not_stop_parallel_run(env, tmp_path, monkeypatch):
 
 def test_step_delay_spaces_every_progress_event(env, docs_dir, monkeypatch):
     sleeps = []
-    monkeypatch.setattr("core.ingest.pipeline.time.sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr("core.ingest.pipeline._sleep", lambda s: sleeps.append(s))
     events = run(env, docs_dir / "a.md", step_delay_s=0.5)
     n = len([e for e in events if e.type == "ingest_progress"])
     assert n > 0 and sleeps == [0.5] * n
@@ -524,7 +524,7 @@ def test_step_delay_default_is_off_and_clamped(env, docs_dir, monkeypatch):
     from core.ingest.pipeline import clamp_step_delay
 
     sleeps = []
-    monkeypatch.setattr("core.ingest.pipeline.time.sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr("core.ingest.pipeline._sleep", lambda s: sleeps.append(s))
     run(env, docs_dir / "a.md")
     assert sleeps == []
     assert [clamp_step_delay(v) for v in (-1, 0, 1.2, 99, "x", None, float("nan"))] == [0.0, 0.0, 1.2, 5.0, 0.0, 0.0, 0.0]

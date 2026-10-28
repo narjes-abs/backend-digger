@@ -49,7 +49,7 @@ def _open_in_file_manager(path) -> None:
         cmd = ["explorer", str(path)]
     else:
         cmd = ["xdg-open", str(path)]
-    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603 - fixed command, validated path
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 @router.post("/open")

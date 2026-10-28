@@ -3,9 +3,16 @@ from datetime import UTC, datetime
 
 import pytest
 
-from core.logs import get_logger, log_event, reset_loggers
 from core.analytics import errors
-from core.logs.reader import area_stats, list_runs, parse_line, raw_lines, read_entries, run_index
+from core.logs import get_logger, log_event, reset_loggers
+from core.logs.reader import (
+    area_stats,
+    list_runs,
+    parse_line,
+    raw_lines,
+    read_entries,
+    run_index,
+)
 from core.logs.run_context import bind_iter, current_run, run_context, submit_in_context
 
 NOW = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)

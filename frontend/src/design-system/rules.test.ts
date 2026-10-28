@@ -15,7 +15,7 @@ const offenders = (pick: (f: { path: string; text: string }) => boolean, re: Reg
 
 describe('design system rules', () => {
   it('colour literals live only in tokens.css', () => {
-    const hits = offenders((f) => f.path !== 'design-system/tokens.css' && f.path !== 'design-system/charts/chart-utils.ts' && !EVALUATION.test(f.path), /(?<![&\w])#[0-9a-fA-F]{3,8}\b(?!;\w)|\brgba?\(|\bhsla?\(/)
+    const hits = offenders((f) => f.path !== 'design-system/tokens.css' && f.path !== 'design-system/charts/chart-utils.ts', /(?<![&\w])#[0-9a-fA-F]{3,8}\b(?!;\w)|\brgba?\(|\bhsla?\(/)
     expect(hits).toEqual([])
   })
 

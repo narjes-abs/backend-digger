@@ -11,11 +11,11 @@ Console pages (8 rail items): Overview, Data sources, Pipeline, Playground, Eval
 
 | # | Step | Items | Cost | Done |
 |---|---|---|---|---|
-| 1 | Architecture: map layers (pstack `how`) | 41 | free | ⬜ |
-| 2 | Architecture review (`improve-codebase-architecture`, backend then console frontend; owner picks suggestions) | 42 | free | ⬜ |
-| 3 | Apply the picked architecture suggestions | from 42 | free | ⬜ |
-| 4 | Automated checks (pytest, tsc, vitest, lint, dead code, model file) | 1 to 5 | free | ⬜ |
-| 5 | UI static checks (page-local copies, tokens, shims, labels, catalogue) | 31 to 35 | free | ⬜ |
+| 1 | Architecture: map layers (pstack `how`) | 41 | free | ✅ (`docs/architecture-review.md`) |
+| 2 | Architecture review (`improve-codebase-architecture`, backend then console frontend; owner picks suggestions) | 42 | free | ✅ (by hand, same method; `docs/architecture-review.md`) |
+| 3 | Apply the picked architecture suggestions | from 42 | free | ✅ (steps 3 and 4 in the review doc, merged into local main) |
+| 4 | Automated checks (pytest, tsc, vitest, lint, dead code, model file) | 1 to 5 | free | ✅ pytest 867 passed, tsc clean, vitest 663 passed, dead code 0, lint warnings only, model file 146 nodes |
+| 5 | UI static checks (page-local copies, tokens, shims, labels, catalogue) | 31 to 35 | free | ✅ tokens, shims, labels done; open by decision: Evaluation Runs tab keeps page-local tiles (Evaluation tab off limits), 3 internal components without catalogue blocks |
 | 6 | Free real-app checks (Overview, Map, lists, Compare, Logs, Guards, Playground custom) | 9, 16, 17, 21, 24, 26 to 28 | free | ⬜ |
 | 7 | UI visual (light, dark, narrow, shared parts, time zone, Playground decision) | 36 to 40 | free | ⬜ |
 | 8 | Paid and deleting checks (small set, owner's yes) | 6 to 8, 10 to 15, 18 to 20, 22, 23, 25, 29, 30 | about 1 to 3 USD | ⬜ |

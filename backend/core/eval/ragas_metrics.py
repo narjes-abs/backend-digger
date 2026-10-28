@@ -153,22 +153,22 @@ QUESTION:
 # metric -> (JudgeVerdicts field, material it needs, instruction line)
 _PARTS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "faithfulness": ("claims", ("answer", "chunks", "facts"),
-                     "- claims: split the ANSWER into atomic claims. supported is true only if the retrieved chunks or "
-                     "tool facts support the claim."),
+                     ("- claims: split the ANSWER into atomic claims. supported is true only if the retrieved chunks or "
+                     "tool facts support the claim.")),
     "context_precision": ("chunks", ("chunks", "reference"),
-                          "- chunks: one entry per numbered chunk (index as numbered). useful is true if the chunk "
-                          "helps to arrive at the REFERENCE ANSWER."),
+                          ("- chunks: one entry per numbered chunk (index as numbered). useful is true if the chunk "
+                          "helps to arrive at the REFERENCE ANSWER.")),
     "context_recall": ("reference_sentences", ("chunks", "reference"),
-                       "- reference_sentences: split the REFERENCE ANSWER into sentences. found is true if the sentence "
-                       "can be attributed to the retrieved chunks alone (not the tool facts)."),
+                       ("- reference_sentences: split the REFERENCE ANSWER into sentences. found is true if the sentence "
+                       "can be attributed to the retrieved chunks alone (not the tool facts).")),
     "answer_relevancy": ("generated_question", ("answer",),
-                         "- generated_question: the question the ANSWER would respond to, written from the ANSWER alone "
-                         "without looking at the QUESTION."),
+                         ("- generated_question: the question the ANSWER would respond to, written from the ANSWER alone "
+                         "without looking at the QUESTION.")),
     "factual_correctness": ("answer_claims", ("answer", "reference"),
-                            "- answer_claims: split the ANSWER into atomic claims. supported is true only if the "
+                            ("- answer_claims: split the ANSWER into atomic claims. supported is true only if the "
                             "REFERENCE ANSWER backs the claim.\n"
                             "- reference_claims: split the REFERENCE ANSWER into atomic claims. supported is true only "
-                            "if the ANSWER states the claim."),
+                            "if the ANSWER states the claim.")),
 }
 # metric -> every JudgeVerdicts field it reads (the line above names the first; factual_correctness reads two)
 _FIELDS = {n: (p[0],) for n, p in _PARTS.items()} | {"factual_correctness": ("answer_claims", "reference_claims")}

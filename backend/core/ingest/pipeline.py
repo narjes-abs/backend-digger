@@ -11,6 +11,7 @@ embed -> write vectors + keywords. Every failure and every flagged chunk is kept
 """
 
 import hashlib
+import math
 import queue
 import threading
 import time
@@ -133,13 +134,16 @@ def _run_parallel(files, process, workers: int, results: list[FileResult]) -> It
 MAX_STEP_DELAY_S = 5.0
 
 
+_sleep = time.sleep  # module-local, so tests can stub the slow-motion wait without patching time globally
+
+
 def clamp_step_delay(value) -> float:
     """A slow-motion delay in seconds, limited to 0..MAX_STEP_DELAY_S (anything unusable means 0)."""
     try:
         v = float(value)
     except (TypeError, ValueError):
         return 0.0
-    return 0.0 if v != v else min(max(v, 0.0), MAX_STEP_DELAY_S)
+    return 0.0 if math.isnan(v) else min(max(v, 0.0), MAX_STEP_DELAY_S)
 
 
 def _progress(records: SQLiteRecordStore, run_id: str, delay: float, file: str, stage: IngestStage,
@@ -155,7 +159,7 @@ def _progress(records: SQLiteRecordStore, run_id: str, delay: float, file: str, 
         data=IngestProgress(file=file, stage=stage, status=status, done=done, total=total, message=message),
     )
     if delay > 0:  # slow motion: only waiting time between events, so a viewer can follow the run
-        time.sleep(delay)
+        _sleep(delay)
     return event
 
 

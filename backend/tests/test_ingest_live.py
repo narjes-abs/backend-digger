@@ -165,7 +165,7 @@ def _record_jobs(client, monkeypatch):
         return original(self, js, *a, **k)
 
     monkeypatch.setattr(LiveRuns, "submit", spy)
-    monkeypatch.setattr("core.ingest.pipeline.time.sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr("core.ingest.pipeline._sleep", lambda s: sleeps.append(s))
     return jobs, sleeps
 
 

@@ -14,8 +14,8 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | `Segmented` | `forms/` | Pill choice of one option out of a few (range, mode): `label`, `options`, `value`, `onChange`; always exactly one pressed. Same `dc-seg` look as the Pipeline retrieval mode | new (Playground mode) |
 | `ds-dim` | root (`primitives.css`) | Class for a switched-off section: faded, not clickable. Always set `inert` on the same element so keyboard and screen readers skip it too | new (Playground mode) |
 | `SchemaForm` | `forms/` | Settings form built from a schema | existing |
-| `MetricTile`, `MetricRow` | `data/` | One summary number (label, value, hint, status tone, `children` under the value, `footer` under the hint) in an auto-fitting row | new (Ingest, Vectors, Reports, Overview) |
-| `Fold` | `data/` | Collapsed details: muted title, `strong` inside a card, `boxed` for a stand-alone raised box (passes `data-*` and `onToggle`) | new (Reports, Vectors) |
+| `MetricTile`, `MetricRow` | `data/` | One summary number (label, value, hint, status tone, `children` under the value, `footer` under the hint) in an auto-fitting row | new (Data sources, Overview, Logs) |
+| `Fold` | `data/` | Collapsed details: muted title, `strong` inside a card, `boxed` for a stand-alone raised box (passes `data-*` and `onToggle`) | new (Overview, Data sources) |
 | `SwatchList` | `data/` | Selectable rows (swatch, name, one tag, one number) whose swatches are the colour key of a chart; multi-select, hover callback, `inline` chips | new (Sources map) |
 | `DetailPanel` | `data/` | Card for one selected item: `title`, small `kind` line, optional `onClose` button, body `children` (bars, text), `footer` slot for chips | new (Sources map) |
 | `NodeChip` | `data/` | Small pill button: colour dot (`tone` 1..6 / ok / warn / bad / muted), `label`, optional `tag` text, `warn` border, optional `onClick` (inert without) | new (Sources map) |
@@ -50,8 +50,8 @@ shape `--radius-panel --radius-card`; scales (new) `--space-1..6`, `--fs-xs..xl`
 ## Known gaps (not done yet)
 - Evaluation: the rules (shared pool, phases, overall, winner) stay in `modules/evaluation/compare-rules.ts`; the n-to-chart switch is `metricChartKind` here, which `chartFor` calls. `PhaseRadars`, `RunLines`, `RunSide` and `ValuesTable` (`modules/evaluation/`) are thin adapters from a comparison result to `MetricChart`, `MultiLineChart`, `LegendPanel`; no chart drawing code is left outside the design system.
 - Pipeline "Suggested" (`StepWinner`) is one line of text, no chart or tile, so it uses none of these.
-- Evaluation (Thread 3 owns it): the Compare tab uses `TileGrid`/`Tile`, `Callout`, `DeleteLink`, `ChartLegend`, `HoverCard`. Still on page-local styles: the Runs tab (`eval-bento` -> `TileGrid`, `eval-attn` -> `Callout`), `.eval-tile` is defined twice in `evaluation.css`, metric tile `eval-tile` vs `dc-kpi`.
+- Evaluation Runs tab is still on page-local styles (`modules/evaluation/RunsTab.tsx`): `eval-bento` (line 161) -> `TileGrid`, `eval-attn` (line 300) -> `Callout`, `eval-tiles` / `eval-tile` (lines 343-359) -> `MetricRow` / `MetricTile`; also `eval-legend` and `eval-fieldset-tile` in `evaluation.css`. Left for the owner of the Evaluation tab (behaviour-adjacent). The Compare tab uses the shared pieces.
 - `ItemList` (dot, bold title, muted text): not extracted yet.
-- Colour literals outside tokens: none left outside Evaluation (`evaluation.css` has one; thread 13 owns it). Theme-independent brand colours live in the helper block of `tokens.css`.
+- Colour literals outside tokens: none (guarded by `rules.test.ts`). Theme-independent brand colours live in the helper block of `tokens.css`.
 - Not switched, with reasons: Logs and Failed files (grouped or virtual rows, own-markup `ScrollList`), the Ingest failed-files links (real links, not actions).
-- Old paths `src/components/{charts,forms}/` and `dev-console/components/` are re-export shims; delete after Evaluation is switched.
+- The old re-export paths `src/components/{charts,forms}/` and `dev-console/components/` (design-system re-exports, `delta-logic`) are deleted; import from `design-system`.

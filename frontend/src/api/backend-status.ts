@@ -34,3 +34,8 @@ export function backendOfflineFallback(status: BackendStatus): boolean {
 export function usesDemoData(status: BackendStatus): boolean {
   return !devApiEnabled() || status === 'offline'
 }
+
+/** Which page the Data sources screen starts from: `real` (live data, with the offline fallback) or `mock` (the real API is off, so no backend is contacted). */
+export function ingestPageSource(): 'real' | 'mock' {
+  return devApiEnabled() ? 'real' : 'mock'
+}

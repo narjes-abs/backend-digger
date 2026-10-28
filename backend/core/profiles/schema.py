@@ -10,7 +10,15 @@ from dataclasses import replace
 from typing import Any
 
 from core.config import Settings
-from core.llm.registry import JEV, JEV_LABEL, MODELS, USES, option_label, other_than, setting_keys
+from core.llm.registry import (
+    JEV,
+    JEV_LABEL,
+    MODELS,
+    USES,
+    option_label,
+    other_than,
+    setting_keys,
+)
 
 CURRENT_SLICE = "S6"  # everything here is real, nothing is locked
 

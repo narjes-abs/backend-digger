@@ -32,7 +32,7 @@ JEV_LABEL = "jev (picks per use)"
 def strip_jev(model_id: str | None) -> str:
     """The concrete model of a stored id: "jev/openai/gpt-5-mini" -> "openai/gpt-5-mini"; other ids stay."""
     model_id = model_id or ""
-    return model_id[len(JEV_PREFIX):] if model_id.startswith(JEV_PREFIX) else model_id
+    return model_id.removeprefix(JEV_PREFIX)
 
 
 @dataclass(frozen=True)

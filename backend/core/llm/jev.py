@@ -8,7 +8,6 @@ so compared answers stay consistent). Any failure or invalid pick falls back to 
 import dataclasses
 import re
 from collections.abc import Callable, Iterable
-from typing import Any
 
 from core.config import Settings
 from core.llm import registry as R

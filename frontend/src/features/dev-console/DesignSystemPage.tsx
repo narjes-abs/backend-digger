@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionLink, AdvancedFold, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -25,6 +25,7 @@ export function DesignSystemPage() {
   const [segMode, setSegMode] = useState<'profile' | 'custom'>('profile')
   const [swatchOn, setSwatchOn] = useState<ReadonlySet<string>>(new Set(['a']))
   const [armed, setArmed] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const board = useSeriesVisibility()
@@ -154,6 +155,15 @@ export function DesignSystemPage() {
               <DeleteLink name={r.name} onConfirm={() => undefined} />
             </>)} />
         </Tile>
+        <Tile title="Delta, CheckChip, ConfirmDialog">
+          <div className="dc-row">
+            <Delta current={82} compare={{ prev: 76.5, better: 'higher', unit: 'pp' }} />
+            <CheckChip status="pass" />
+            <CheckChip status="retried" />
+            <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmOpen(true)}>Open dialog</button>
+          </div>
+          <ConfirmDialog open={confirmOpen} title="Demo dialog" onConfirm={() => setConfirmOpen(false)} onCancel={() => setConfirmOpen(false)}>Modal confirm; Escape and the backdrop cancel.</ConfirmDialog>
+        </Tile>
         <Tile title="ScrollList: fixed width, no extras">
           <ScrollList label="Fixed table width 640 px, scrolls sideways" height={140} tableWidth={640} rows={ROWS.slice(0, 3)} rowKey={(r) => r.id}
             columns={[{ key: 'id', header: '#', width: 60, cell: (r) => r.id }, { key: 'name', header: 'Name', width: 300, cell: (r) => r.name }, { key: 'note', header: 'Note', cell: () => 'Static widths per use' }]}
@@ -196,6 +206,16 @@ export function DesignSystemPage() {
               <LegendKeys onToggleMin={() => undefined} />
             </LegendPanel>
           </ChartBoard>
+        </Tile>
+        <Tile title="LineChart, BarChart, StackedBar">
+          <LineChart title="Demo line" labels={['Mon', 'Tue', 'Wed']} series={[{ id: 'a', label: 'Questions', values: [4, 9, 6], tone: 1 }]} height={140} />
+          <BarChart title="Demo bars" data={[{ label: 'Docs', value: 12, tone: 2 }, { label: 'Web', value: 7, tone: 3 }]} height={140} />
+          <StackedBar title="Demo stack" labels={['Mon', 'Tue']} series={[{ id: 'ok', label: 'Ok', values: [5, 6], tone: 1 }, { id: 'bad', label: 'Failed', values: [1, 2], tone: 4 }]} height={140} />
+        </Tile>
+        <Tile title="Ring, Sparkline, StageStrip">
+          <Ring title="Demo ring" segments={[{ label: 'Indexed', value: 8, tone: 1 }, { label: 'Stale', value: 2, tone: 3 }]} centerValue="10" centerLabel="documents" size={120} />
+          <Sparkline ariaLabel="Demo sparkline" values={[3, 5, 4, 8, 6]} />
+          <StageStrip title="Demo stages" stages={[{ id: 'load', label: 'Loading', status: 'done', detail: '3 of 3 files' }, { id: 'chunk', label: 'Chunking', status: 'running' }, { id: 'embed', label: 'Embedding', status: 'waiting' }]} />
         </Tile>
         <Tile title="TrendChart and PairedBars">
           <TrendChart title="Demo trend" target={0.8} best={2} points={[{ run_id: '1', label: 'run 1', value: 0.7 }, { run_id: '2', label: 'run 2', value: null }, { run_id: '3', label: 'run 3', value: 0.88 }]} />

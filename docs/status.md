@@ -18,7 +18,7 @@ The sections below are the older history.
 loaders -> splitter -> OpenRouter embeddings -> Chroma (`data/db/chroma/`), SQLite records (`data/db/records.sqlite`),
 logs in `data/logs/<area>.log` (same format as the console mocks). Retrieval built: semantic, keyword
 (SQLite FTS5/BM25) and hybrid (RRF), default hybrid, weak-match cut-off, exact API boost (`docs/retrieval-module.md`);
-thin FastAPI in `backend/api/app.py` (`uv run --directory backend uvicorn api.app:app --port 8000`); console Test lab
+thin FastAPI in `backend/api/app.py` (`uv run --directory backend uvicorn api.app:app --port 8000`); console Playground
 "Search compare" and Data sources "Failed and flagged files" use it. Course mapping in `project-plan.md`. Evaluation module built
 (`docs/evaluation-module.md`): test set in `data/eval/testset.json`, retrieval metrics + RAGAs (0.4.3) + simple RAG
 chain, runs and A/B compare in the console (Evaluation), trends in Evaluation → Quality trends. Agent built (`docs/agent-module.md`):

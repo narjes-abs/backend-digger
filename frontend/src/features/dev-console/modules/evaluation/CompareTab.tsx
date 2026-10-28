@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '../../../../api/dev-logic'
-import { diffValues } from '../../../../components/forms'
 import { usePageContext } from '../../assistant/page-context'
 import { realSettingLabels } from '../pipeline/profile-api'
 import { compareRuns, listRuns } from './eval-api'
@@ -11,7 +10,7 @@ import {
 } from './eval-logic'
 import { deltaDirection, deltaOf, formatFlipped, formatMetricDelta, groupCompare, pairWinnerLabel, verdictLine, winnerOf } from './compare-engine'
 import { groupLabel, lowerIsBetter, metricInfo, metricLabel } from './metric-catalog'
-import { PairedBars } from '../../../../design-system'
+import { PairedBars, diffValues } from '../../../../design-system'
 import { MetricNum } from './RunsTab'
 import type { CompareResult, EvalRun } from './eval-types'
 

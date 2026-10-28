@@ -103,7 +103,7 @@ Logs: `agent.log`, `guards.log`, `api.log`. Tests use fake chat models (no API c
 - **Logs**: each fallback writes `WARN model_fallback use=<use> main=<id> backup=<id> reason=<status or timeout /
   connection>` (area `agent`; `eval` for the evaluation uses; assistant lines carry `assistant=True`). The `turn` line
   adds `model=<id that answered>` and, when the answer check retried, `crag_model=`, `crag_input_tokens=`,
-  `crag_output_tokens=` (a part of the turn's tokens), so Reports price each turn by its models. Opening a sticky
+  `crag_output_tokens=` (a part of the turn's tokens), so Overview (Usage) prices each turn by its models. Opening a sticky
   cooldown writes `WARN model_sticky use=<use> main=<id> backup=<id> until=<ISO time>` (once per opening); the main
   answering again writes `INFO model_sticky_end use=<use> main=<id>`.
 - **Errors**: model and backup both fail -> `error` `model_unavailable` "The AI service isn't responding right now.

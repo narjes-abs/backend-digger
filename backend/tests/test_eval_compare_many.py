@@ -168,7 +168,7 @@ def test_compare_many_rejects_an_unfinished_run(client):  # noqa: F811
 
 def test_no_shared_metrics_does_not_pass_and_missing_testsets_are_ignored():
     a = run("a", retrieval=R_GOOD)
-    b = run("b", retrieval=R_GOOD)
+    run("b", retrieval=R_GOOD)
     a["config"].pop("testset", None)
     out = compare_many([run("x", ragas={"faithfulness": 0.9}), run("y", retrieval=R_GOOD)])
     assert out["shared_metrics"] == [] and not any(r["passes"] for r in out["runs"]) and out["winner"] is None

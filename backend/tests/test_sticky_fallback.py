@@ -241,7 +241,7 @@ def test_retry_split_gives_the_backup_the_larger_share_during_a_cooldown(clock):
 
 
 def test_expired_cooldown_is_dropped_and_end_logged_only_on_main_success(clock):
-    llm, main, backup = pair([status_error(503), AIMessage(content="main")], [AIMessage(content="backup")])
+    llm, _main, _backup = pair([status_error(503), AIMessage(content="main")], [AIMessage(content="backup")])
     llm.invoke("1")
     assert F.STICKY.active("chat", MAIN) is True
     clock.t += 61

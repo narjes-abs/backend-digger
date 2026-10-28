@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { backendLive, backendOfflineFallback, pingBackend, usesDemoData } from './backend-status'
+import { backendLive, backendOfflineFallback, ingestPageSource, pingBackend, usesDemoData } from './backend-status'
 import type { BackendStatus } from './backend-status'
 
 afterEach(() => {
@@ -50,5 +50,14 @@ describe('what a status means for a screen', () => {
     expect(all.map(backendLive)).toEqual([false, false, false])
     expect(all.map(backendOfflineFallback)).toEqual([false, false, false])
     expect(all.map(usesDemoData)).toEqual([true, true, true])
+  })
+})
+
+describe('ingestPageSource', () => {
+  it('is real by default and mock when mocks are forced', () => {
+    vi.stubEnv('VITE_DEV_API_MODE', 'real')
+    expect(ingestPageSource()).toBe('real')
+    vi.stubEnv('VITE_DEV_API_MODE', 'mock')
+    expect(ingestPageSource()).toBe('mock')
   })
 })
