@@ -50,4 +50,4 @@ Line numbers are at HEAD `569281c`.
 
 ## Fix wave status
 
-Fixed after this review: #1, #2, #3, #4, #5, #6, #7, #11 (dialog shows unique chunks), #14, #16, #18, #19, #20. Open: #8 to #10, #12, #13, #15, #17, #21 to #27.
+Fixed: #1 to #27. Deliberately left: stable `log_line` across log rotation (needs a new id scheme); an abandoned CRAG retry and the eval run-wide jev pick are not in eval cost; no Cancel button in the Runs tab (the cancel route exists).

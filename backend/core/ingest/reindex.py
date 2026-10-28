@@ -50,6 +50,8 @@ def fail_stale_runs(records: SQLiteRecordStore, active_run_ids: set[str] = froze
     stale = [r["run_id"] for r in records.query("ingest_runs", {"status": "running"}) if r["run_id"] not in active_run_ids]
     for run_id in stale:
         now = _now()
+        for doc in records.query("documents", {"last_run_id": run_id, "status": "indexing"}):  # died while writing its chunks
+            records.update("documents", doc["doc_id"], {"status": "failed", "error_code": "interrupted"})
         for st in records.query("ingest_stages", {"run_id": run_id, "status": "running"}):
             records.update("ingest_stages", (run_id, st["file"], st["stage"]), {"status": "failed", "updated_at": now})
         records.update("ingest_runs", run_id, {"status": "failed", "finished_at": now})
@@ -75,7 +77,7 @@ def plan_reindex(records: SQLiteRecordStore, doc_ids: list[str] | None, files: l
     by_source: dict[str, list[tuple[dict, Path]]] = {}
     skipped: list[dict[str, Any]] = []
     for d in docs:
-        original = find_original(d["source"], d.get("last_run_id"))
+        original = find_original(d["source"], d.get("last_run_id"), d.get("sha256"), d.get("status") == "failed")
         if original is None:
             skipped.append({"doc_id": d["doc_id"], "name": d["source"], "reason": "The original file is not kept."})
             continue

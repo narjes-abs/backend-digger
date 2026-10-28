@@ -1,6 +1,6 @@
 # Agent module: build spec (slice A + C)
 
-Status: built (2026-10-25): agent, `chat()` event mapping, `POST /chat` (SSE), tools fixes and tests are in; real check on 4 questions passed (all streams valid against the models, no errors). Not yet done: a tool-call limit per answer beyond `recursion_limit` 16, token usage of query translation and follow-up calls (not counted in `usage`), results kept per session in memory only (a server restart forgets what `focus_id` points to; the answer then continues without focus). Course fit in `project-plan.md` ("Course fit: Sprint 2 brief"). Events: `contract.md`.
+Status: built (2026-10-25): agent, `chat()` event mapping, `POST /chat` (SSE), tools fixes and tests are in; real check on 4 questions passed (all streams valid against the models, no errors). Not yet done: a tool-call limit per answer beyond `recursion_limit` 16, results kept per session in memory only (a server restart forgets what `focus_id` points to; the answer then continues without focus). Course fit in `project-plan.md` ("Course fit: Sprint 2 brief"). Events: `contract.md`.
 
 ## Flow of one question
 
@@ -102,8 +102,9 @@ Logs: `agent.log`, `guards.log`, `api.log`. Tests use fake chat models (no API c
   larger share of its deadline. Eval runs (worker threads) read the cooldown of the active profile.
 - **Logs**: each fallback writes `WARN model_fallback use=<use> main=<id> backup=<id> reason=<status or timeout /
   connection>` (area `agent`; `eval` for the evaluation uses; assistant lines carry `assistant=True`). The `turn` line
-  adds `model=<id that answered>` and, when the answer check retried, `crag_model=`, `crag_input_tokens=`,
-  `crag_output_tokens=` (a part of the turn's tokens), so Overview (Usage) prices each turn by its models. Opening a sticky
+  adds `model=<id that answered>`, `by_model=` (each model's tokens, see Usage below) and, when the answer check
+  retried, `crag_model=`, `crag_input_tokens=`, `crag_output_tokens=` (a part of the turn's tokens), so Overview
+  (Usage) prices each turn by its models. Opening a sticky
   cooldown writes `WARN model_sticky use=<use> main=<id> backup=<id> until=<ISO time>` (once per opening); the main
   answering again writes `INFO model_sticky_end use=<use> main=<id>`.
 - **Errors**: model and backup both fail -> `error` `model_unavailable` "The AI service isn't responding right now.
@@ -196,11 +197,19 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
   fallback prompt leaves weak hits out too. The turn's settings reach the shared agent through a context variable
   (`use_turn_settings`, set by `chat()` next to the profile). Off: the model reads every hit, weak flag included.
 - **Whole chunks for the model** (`with_full_text` in `core/tools/_common.py`, applied by the same middleware, also when `crag_drop_weak` is off). The 3 strongest non-weak hits of `search_knowledge_base` and `who_owns` carry their whole chunk text (up to 1500 characters, read from the keyword store by id) instead of the 200-character snippet, so an answer past the cut (the fifth team of a list) can be read and counted. The artifact, `tool_result` / `source` events and evaluation (which already reads full chunks) are unchanged.
-- **Usage.** `done.usage` (and the logged `turn ... input_tokens= output_tokens=` line that cost reports read)
-  counts the agent's model calls plus the answer check's own calls: the generation retry and the retry's query
-  rewrite (`include_raw=True`, tokens from the raw message). Query translation and follow-ups are still not counted.
-  The check's calls run on a copy of the model without its own callbacks, so evaluation's translator handler does not
-  count them a second time.
+- **Usage.** Every paid call of a turn notes its tokens once, under the model that answered it, in the turn's
+  recorder (`record_tokens`, core/llm/policy.py): the agent's model calls (`ProviderFallbackMiddleware`), every
+  direct call (`FallbackChatModel`: query translation, follow-ups, the fallback answer, the answer check's retry and
+  its query rewrite) and the jev picker. `done.usage` gives the totals plus `by_model` [{use, model, input_tokens,
+  output_tokens}], so a mid-turn fallback or a pricier CRAG model is priced part by part (Playground, eval cost).
+  The `turn` line carries the same split as `by_model=use|model|in|out,...` (Overview Usage prices each part; older
+  lines without it keep the `model=` / `crag_*` pricing). The turn's direct-call model runs without its own callbacks,
+  so evaluation's translator handler does not count the same calls again. The `turn` line is written in a `finally`:
+  a client that leaves mid-answer still logs it (`status=cancelled`, the tokens spent so far). An answer-check retry
+  that missed its deadline keeps running and is paid: `done` goes without it and the stream closes at once, and the
+  `turn` line is written from a background thread when the call ends (at most its own timeout again), so its tokens
+  are counted there. The eval answerer's run-wide jev pick is outside any
+  turn and not counted.
 - **Settings** (profile step "Corrective RAG", env-overridable): `answer_check_enabled` (ANSWER_CHECK_ENABLED, on),
   `answer_max_attempts` (1-3, default 2), `answer_time_budget_s` (5-60, default 30), `answer_retry_strategy`
   (auto | research | rewrite), `answer_on_fail` (partial | unsure), `feedback_enabled` (fills `AnswerData.feedback`),

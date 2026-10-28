@@ -43,7 +43,7 @@ Each event has the same envelope:
 | `answer` | `AnswerData` (see below) | The structured answer; at most one per turn, sent before the `token`s |
 | `token` | `{ "text": "string" }` | A piece of the answer text |
 | `error` | `{ "code": "string", "message": "string", "recoverable": true }` | Any failure; the stream then ends with `done` |
-| `done` | `{ "message_id": "string", "usage": { "input_tokens": 0, "output_tokens": 0 }, "follow_ups": ["string"], "coverage": [{ "source": "string", "indexed_at": "string" }], "answer_check": { "status": "pass \| retried \| partial \| skipped", "attempts": 1, "reasons": ["string"], "ms": 0 }, "model": "string" }` | End of the answer; `usage`, `follow_ups`, `coverage`, `answer_check` and `model` are optional. `model` (additive): registry id of the model that actually answered (the backup's after a provider fallback), for pricing; omitted when unknown |
+| `done` | `{ "message_id": "string", "usage": { "input_tokens": 0, "output_tokens": 0, "by_model": [...] }, "follow_ups": ["string"], "coverage": [{ "source": "string", "indexed_at": "string" }], "answer_check": { "status": "pass \| retried \| partial \| skipped", "attempts": 1, "reasons": ["string"], "ms": 0 }, "model": "string" }` | End of the answer; `usage`, `follow_ups`, `coverage`, `answer_check` and `model` are optional. `model` (additive): registry id of the model that actually answered (the backup's after a provider fallback), for pricing; omitted when unknown |
 
 `ResultData` (`result` event):
 
@@ -90,7 +90,12 @@ Rules: at most 5 `items`; deprecated items are never the ones cut (overflow beco
 on the map"). `unrelated` and `clarify` carry no `items` and no `sources`. No file names or paths anywhere in
 `AnswerData`; `sources` are group keys the UI turns into labels (Swagger / Postman, Docs, ...).
 
-`done.usage` counts the agent run plus the answer check's retry and rewrite calls (not the follow-up suggestions).
+`done.usage` counts every paid call of the turn (agent run, query translation, follow-up suggestions, the jev picker,
+the answer check's retry and rewrite). `by_model` (additive) splits the totals:
+`[{ "use": "chat | crag | jev | ...", "model": "string | null", "input_tokens": 0, "output_tokens": 0 }]`, one entry
+per use and model that answered; price each entry at its own model (`null`: at `done.model`). Without `by_model`
+(older backends) price the totals at `done.model`. An answer-check retry that missed its deadline is not in `done`
+(it is in the logged `turn` line).
 `GET /feedback?rating=up|down&limit=50` returns `{ "rows": [...] }` (newest first, thumbs-down first), the same rows
 the developer console's Answer check report lists.
 

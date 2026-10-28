@@ -27,6 +27,21 @@ def picker_of(reply, seen=None):
     return pick
 
 
+def test_the_default_pickers_call_counts_in_the_turn_usage(monkeypatch):
+    """The picker is a paid call of the turn: its tokens go to the turn's recorder under the picker model."""
+    from fakes import ScriptedChatModel
+    from langchain_core.messages import AIMessage
+
+    import core.agent.model as model_mod
+    from core.llm.policy import tokens_of, use_recorder
+
+    reply = AIMessage(content=HAIKU, usage_metadata={"input_tokens": 300, "output_tokens": 4, "total_tokens": 304})
+    monkeypatch.setattr(model_mod, "make_chat_model", lambda *a, **k: ScriptedChatModel(script=[reply]))
+    with use_recorder() as rec:
+        assert jev.choose(jev_settings(), "chat", "q") == HAIKU
+    assert tokens_of(rec) == [("jev", jev.PICKER_MODEL, 300, 4)]
+
+
 def test_resolve_picks_a_valid_model_and_stores_it_with_the_jev_prefix():
     seen: list[str] = []
     s = jev.resolve(jev_settings(), "chat", "who owns checkout?", picker=picker_of(f"`{HAIKU}`\n", seen))

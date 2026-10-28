@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from core.config import Settings
 from core.logs import get_logger
-from core.logs.run_context import submit_in_context
+from core.logs.run_context import clean_name, submit_in_context
 from core.profiles import resolve_settings
 from core.retrieval.fusion import reciprocal_rank_fusion
 from core.retrieval.keyword import keyword_search
@@ -198,6 +198,6 @@ def search(
                           overlap=overlap, ms=ms, summary=summary)
     get_logger("retrieval").info(
         "search q=%r modes=%s hits=%s overlap=%d ms=%s",
-        query[:80], ",".join(report.modes), summary.hits_per_mode, len(overlap), ms,
+        clean_name(query), ",".join(report.modes), summary.hits_per_mode, len(overlap), ms,
     )
     return report

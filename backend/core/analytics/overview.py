@@ -19,22 +19,20 @@ from core.analytics._common import (
 from core.ingest.catalog import list_sources
 from core.logs.area_logger import AREAS
 from core.logs.reader import parse_time
-from core.timewindow import check_range, range_span, range_window
+from core.timewindow import Window, check_range, range_window
 
 TABS = ("usage", "freshness", "errors", "gaps", "answers")
 STAGES = (("received", "Received"), ("loading", "Loading"), ("chunking", "Chunking"), ("embedding", "Embedding"),
           ("writing_vectors", "Vector store"), ("saving", "Saving"))
-EVAL_RUNS_READ = 10
 DAILY_DAYS = 14  # the Overview trend: one point per day
-WEEK = range_span("7d")
-DAY = range_span("24h")
 
 
-def _gap_runs(eval_store: Any, start: datetime) -> list[dict[str, Any]]:
+def _gap_runs(eval_store: Any, window: Window) -> list[dict[str, Any]]:
+    """Finished evaluation runs that started inside the window (every one of them, however many)."""
     out = []
-    for r in eval_store.list()[:EVAL_RUNS_READ]:
+    for r in eval_store.list():
         at = parse_time(r.get("started_at") or "")
-        if at is not None and at >= start and r["status"] == "done":
+        if at is not None and window.contains(at) and r["status"] == "done":
             full = eval_store.get(r["run_id"])
             if full:
                 out.append(full)
@@ -75,7 +73,8 @@ def build_overview(records: Any, eval_store: Any, now: datetime | None = None, l
                    feedback: Any = None) -> dict[str, Any]:
     """`feedback` (the feedback store) adds the answer KPIs (core.analytics.answers); without it they are left out."""
     now = now_utc(now)
-    week_start = now - WEEK
+    week_window, day_window = range_window("7d", now), range_window("24h", now)
+    week_start = week_window.start
     agent = load_entries(("agent",), now - timedelta(days=DAILY_DAYS), None, logs_dir)["agent"]
     daily = usage.daily(agent, now, DAILY_DAYS, chat_model)
     week = usage.usage_report(agent, now, "7d", chat_model)
@@ -87,12 +86,12 @@ def build_overview(records: Any, eval_store: Any, now: datetime | None = None, l
     err7 = errors.errors_report(all_logs, records.query("ingest_errors"), now, "7d")
     retrieval = all_logs["retrieval"]
     runs = eval_store.list()
-    gaps = api_gaps.gaps_report(agent, retrieval, _gap_runs(eval_store, week_start), now, "7d")
+    gaps = api_gaps.gaps_report(agent, retrieval, _gap_runs(eval_store, week_window), now, "7d", {r["run_id"] for r in runs})
     ingest_all = load_entries(("ingest",), None, None, logs_dir)["ingest"]
     ingest_runs = records.query("ingest_runs", order_by="started_at DESC", limit=1)
     run = ingest_runs[0] if ingest_runs else None
 
-    last24 = [e for e in all_logs["agent"] if e["level"] == "ERROR" and e["moment"] >= now - DAY]
+    last24 = [e for e in all_logs["agent"] if e["level"] == "ERROR" and day_window.contains(e["moment"])]
     kinds = errors.error_counts(last24).most_common(1)
     done_runs = [r for r in runs if r["status"] == "done"]
     s = week["summary"]
@@ -159,4 +158,5 @@ def build_report(tab: str, range_: str, records: Any, eval_store: Any, now: date
     if tab == "errors":
         return errors.errors_report(load_entries(AREAS, w.start, None, logs_dir), records.query("ingest_errors"), now, range_)
     logs = load_entries(("agent", "retrieval"), w.start, None, logs_dir)
-    return api_gaps.gaps_report(logs["agent"], logs["retrieval"], _gap_runs(eval_store, w.start), now, range_)
+    return api_gaps.gaps_report(logs["agent"], logs["retrieval"], _gap_runs(eval_store, w), now, range_,
+                                {r["run_id"] for r in eval_store.list()})

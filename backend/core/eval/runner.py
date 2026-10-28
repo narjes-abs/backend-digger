@@ -266,8 +266,14 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, call: A
     calls: dict[str, Any] = {}
     usage = None
     model = None
-    for ev in chat(f"eval-{run_id}-{item.id}", item.question, None, runtime=call.runtime, settings=call.settings,
-                   profile_id=call.profile_id):
+    stream = chat(f"eval-{run_id}-{item.id}", item.question, None, runtime=call.runtime, settings=call.settings,
+                  profile_id=call.profile_id)
+    for ev in stream:
+        meter.check_cap()  # a stop (cap or cancel) ends this turn at its next event instead of after the whole turn
+        if meter.stopped:
+            row["error"] = f"skipped: {meter.stopped}"
+            stream.close()
+            break
         if ev.type == "tool_call":
             row["tools"]["called"].append({"name": ev.data.name, "args": ev.data.args})
             calls[ev.data.call_id] = ev.data.args
@@ -287,8 +293,8 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, call: A
                                    if check else None)
     row["answer"] = "".join(parts).strip()
     row["model"] = model
-    if usage:
-        meter.add(model, usage.input_tokens, usage.output_tokens)
+    for part in (usage.by_model or []) if usage else []:  # each model's tokens at its own price (unknown: the answerer's)
+        meter.add(part.model or model, part.input_tokens, part.output_tokens)
     keyword = call.runtime.keyword
     chunks = keyword.get_many([s.id for s in sources]) if keyword is not None and sources else {}
     out = []
@@ -382,10 +388,64 @@ def plan_run(config: EvalConfig | dict[str, Any], settings: Settings | None = No
                    ragas_names=ragas_names, generate=generate, use_agent=use_agent, use_ragas=use_ragas)
 
 
+CANCELLED = "cancelled by the user"
+
+_ACTIVE: dict[str, "RunMeter | None"] = {}  # run id -> its meter (None until the run builds one); guarded by _ACTIVE_LOCK
+_CANCEL_EARLY: set[str] = set()
+_ACTIVE_LOCK = threading.Lock()
+
+
+class RunLimitError(RuntimeError):
+    """Too many runs are active at once."""
+
+
+def active_run_ids() -> list[str]:
+    with _ACTIVE_LOCK:
+        return list(_ACTIVE)
+
+
+def cancel_run(run_id: str) -> bool:
+    """Ask an active run to stop; False when no such run is active in this process."""
+    with _ACTIVE_LOCK:
+        if run_id not in _ACTIVE:
+            return False
+        meter = _ACTIVE[run_id]
+        if meter is None:
+            _CANCEL_EARLY.add(run_id)
+    if meter is not None:
+        meter.cancel()
+    return True
+
+
+def reserve_run(run_id: str, limit: int | None = None) -> None:
+    """Make the run active (counts against `limit`, cancellable); raises RunLimitError when `limit` runs are active."""
+    with _ACTIVE_LOCK:
+        if limit is not None and len(_ACTIVE) >= max(1, limit):
+            raise RunLimitError(f"{len(_ACTIVE)} eval runs are already running (limit {max(1, limit)}); cancel one or wait")
+        _ACTIVE[run_id] = None
+
+
+def _register_meter(run_id: str, meter: "RunMeter") -> None:
+    """Hand a reserved run its meter (a run nobody reserved is not cancellable)."""
+    with _ACTIVE_LOCK:
+        if run_id not in _ACTIVE:
+            return
+        _ACTIVE[run_id] = meter
+        early = run_id in _CANCEL_EARLY
+    if early:
+        meter.cancel()
+
+
+def _release(run_id: str) -> None:
+    with _ACTIVE_LOCK:
+        _ACTIVE.pop(run_id, None)
+        _CANCEL_EARLY.discard(run_id)
+
+
 class RunMeter:
     """Progress and spend of one run; safe across the threads that answer rows in parallel. Answers are priced as
     they come (`add`); query translation and judge calls by the model names their usage handlers saw (`translate`,
-    `judge`). `check_cap` stops the run (`stopped` says why) once the spend passes `max_cost_usd`; `tick` counts one
+    `judge`). `check_cap` stops the run (`stopped` says why) once the spend passes `max_cost_usd`, `cancel` stops it on request; `tick` counts one
     step and reports (done, steps)."""
 
     def __init__(self, steps: int, answer_model: str, judge_model: str, max_cost_usd: float | None = None,
@@ -417,6 +477,12 @@ class RunMeter:
     def check_cap(self) -> None:
         if self.max_cost_usd is not None and self.spent() > self.max_cost_usd and not self.stopped:
             self.stopped = f"cost cap ${self.max_cost_usd:.2f} exceeded (about ${self.spent():.3f} spent)"
+
+    def cancel(self) -> None:
+        """Stop the run like the cost cap does: rows not started are skipped, answering turns end at their next
+        event, and no more judge calls are made."""
+        with self._lock:
+            self.stopped = self.stopped or CANCELLED
 
     def tick(self) -> None:
         with self._lock:
@@ -483,9 +549,9 @@ def _answer_row(item: TestItem, plan: RunPlan, stores: Stores, chat_llm: Any, ag
     return row
 
 
-def _score_ragas(rows: list[dict[str, Any]], plan: RunPlan, scorer: Scorer, meter: RunMeter) -> None:
+def _score_ragas(rows: list[dict[str, Any]], plan: RunPlan, scorer: Scorer, meter: RunMeter) -> str | None:
     """RAGAs metrics and judge notes of every row that has no error (none once the cost cap stopped the run); every
-    row counts one more step, scored or not, and an unscored metric is None."""
+    row counts one more step, scored or not, and an unscored metric is None. Returns why the judge scored nothing."""
     meter.check_cap()
     todo = [(i, r) for i, r in enumerate(rows) if not r["error"] and not meter.stopped]
     inputs = [RagasInput(plan.items[i].question, r["answer"], r["_ctx"], plan.items[i].reference or None,
@@ -506,6 +572,18 @@ def _score_ragas(rows: list[dict[str, Any]], plan: RunPlan, scorer: Scorer, mete
     for r in rows:
         for name in plan.ragas_names:
             r["metrics"].setdefault(name, None)
+    return _judge_failure([r for _i, r in todo], plan.ragas_names)
+
+
+def _judge_failure(scored: list[dict[str, Any]], names: tuple[str, ...]) -> str | None:
+    """Why the judge scored nothing, when every row it was asked about hit a judge error and no metric got a value
+    (a wrong judge key, an unreachable judge model); None when anything was scored or nothing was asked."""
+    if not scored or any(r["metrics"].get(n) is not None for r in scored for n in names):
+        return None
+    notes = [next((v for v in r["judge_notes"].values() if v and v.startswith("failed:")), None) for r in scored]
+    if all(notes):
+        return path_safe(scrub(f"every judge call failed ({notes[0][len('failed:'):].strip()})"))
+    return None
 
 
 def _finish_rows(rows: list[dict[str, Any]], plan: RunPlan) -> list[tuple[dict[str, Any] | None, int]]:
@@ -538,7 +616,8 @@ def run_eval(
     runtime: AgentRuntime | None = None,
 ) -> dict[str, Any]:
     """Run the test set and return the run dict (also saved to `store` when given). Rows that fail carry an
-    `error`; the run is `failed` only when the cost cap stopped it or nothing could be run at all. `runtime` replaces
+    `error`; the run is `failed` only when the cost cap or a cancel stopped it, nothing could be run at all, or the judge
+    failed on every scored row. `runtime` replaces
     the agent answerer's runtime (tests)."""
     plan = plan_run(config, settings, testset)
     cfg, settings = plan.cfg, plan.settings
@@ -551,6 +630,7 @@ def run_eval(
             on_progress(done, steps)
 
     meter = RunMeter(plan.steps, settings.llm_eval_answer_model, settings.llm_eval_judge_model, max_cost_usd, report)
+    _register_meter(run_id, meter)
     agent = _agent_call(plan, runtime, meter) if plan.use_agent else None
     if plan.generate and chat_llm is None:
         chat_llm = simple_rag.make_use_model("eval_answer", settings)
@@ -575,8 +655,7 @@ def run_eval(
                                run_id=run_id)
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         rows = [f.result() for f in [submit_in_context(pool, answer, it) for it in plan.items]]
-    if plan.use_ragas:
-        _score_ragas(rows, plan, scorer, meter)
+    judge_failed = _score_ragas(rows, plan, scorer, meter) if plan.use_ragas else None
     tool_results = _finish_rows(rows, plan)
 
     run["rows"] = rows
@@ -584,8 +663,8 @@ def run_eval(
     run["finished_at"] = _now()
     run["done"], run["total"] = meter.done, plan.steps
     failed_all = all(r["error"] for r in rows)
-    run["status"] = "failed" if (meter.stopped or failed_all) else "done"
-    run["error"] = meter.stopped or (rows[0]["error"] if failed_all else None)
+    run["status"] = "failed" if (meter.stopped or failed_all or judge_failed) else "done"
+    run["error"] = meter.stopped or (rows[0]["error"] if failed_all else judge_failed)
     if store:
         store.finish(run)
     get_logger("eval").info("run %s %s label=%r cost=$%.4f", run["run_id"], run["status"], run["label"],
@@ -602,9 +681,14 @@ def start_run(config: EvalConfig, label: str, *, stores: Stores, store: EvalRunS
     if not n:
         raise ValueError("the test set is empty; add questions first")
     run_id = new_run_id()
-    store.create({"run_id": run_id, "label": label, "started_at": _now(), "status": "running", "done": 0, "total": n,
-                  "config": {**config.model_dump(), "answer_format": answer_format_of(config.answerer),
-                             "testset": id_of_testset((i.id, i.question) for i in items)}})
+    reserve_run(run_id, get_settings().eval_max_concurrent_runs)
+    try:
+        store.create({"run_id": run_id, "label": label, "started_at": _now(), "status": "running", "done": 0, "total": n,
+                      "config": {**config.model_dump(), "answer_format": answer_format_of(config.answerer),
+                                 "testset": id_of_testset((i.id, i.question) for i in items)}})
+    except Exception:
+        _release(run_id)
+        raise
 
     def work() -> None:
         try:
@@ -618,6 +702,8 @@ def start_run(config: EvalConfig, label: str, *, stores: Stores, store: EvalRunS
                           "config": {**config.model_dump(), "answer_format": answer_format_of(config.answerer),
                                      "testset": id_of_testset((i.id, i.question) for i in items)},
                           "label": label, "started_at": _now()})
+        finally:
+            _release(run_id)
 
     threading.Thread(target=work, daemon=True, name=f"eval-{run_id}").start()
     return run_id

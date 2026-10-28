@@ -1,7 +1,9 @@
 """Usage: questions, tokens, cost, answers with a source, answer time and tool use, from the agent log's `turn` lines.
 
-Cost is priced per turn by the model that answered (`model=` on the turn line, registry prices; the CRAG retry's share
-by `crag_model=`). Older lines without `model=` (or an unknown id) are priced as the given chat model.
+Cost is priced per turn, each model's tokens at its own registry prices (`by_model=use|model|in|out,...` on the turn
+line: the agent, query translation, follow-ups, the jev picker and the answer check's retry). Older lines without
+`by_model=` are priced by the model that answered (`model=`; the CRAG retry's share by `crag_model=`); lines without
+`model=` (or an unknown id) as the given chat model.
 
 A "question" is a chat turn that was not blocked by a guard. Turns of evaluation runs (session `eval-*`) are real spend
 but not user questions: they are counted apart (`eval_turns`, `eval_cost`) so they never inflate the headline numbers.
@@ -22,9 +24,13 @@ from core.timewindow import Window, bucket_window, range_window
 
 
 def turn_cost(t: dict[str, Any], fallback: str) -> float:
-    """Dollars of one turn: CRAG tokens at the CRAG model's prices, the rest at the answering model's."""
-    ci, co = min(t.get("crag_in", 0), t["tokens_in"]), min(t.get("crag_out", 0), t["tokens_out"])
+    """Dollars of one turn: each `by_model` part at its own model's prices (a part whose model is not known at the
+    answering model's). Older lines without `by_model`: CRAG tokens at the CRAG model's prices, the rest at the
+    answering model's."""
     model = _logged(t.get("model"))
+    if t.get("by_model"):
+        return sum(model_cost(_logged(m) or model, i, o, fallback) for _use, m, i, o in t["by_model"])
+    ci, co = min(t.get("crag_in", 0), t["tokens_in"]), min(t.get("crag_out", 0), t["tokens_out"])
     total = model_cost(model, t["tokens_in"] - ci, t["tokens_out"] - co, fallback)
     if ci or co:
         total += model_cost(_logged(t.get("crag_model")) or model, ci, co, fallback)
@@ -34,6 +40,16 @@ def turn_cost(t: dict[str, Any], fallback: str) -> float:
 def _logged(model: str | None) -> str | None:
     """A turn line's `model=` value; `-` and missing mean the line did not say."""
     return None if model == "-" else model or None
+
+
+def parse_by_model(text: str | None) -> list[tuple[str, str, int, int]]:
+    """A turn line's `by_model=use|model|in|out,...` as [(use, model, in, out)]; [] when absent or unreadable."""
+    out = []
+    for part in (text or "").split(","):
+        bits = part.split("|")
+        if len(bits) == 4:
+            out.append((bits[0], bits[1], to_int(bits[2]), to_int(bits[3])))
+    return out
 
 
 def parse_turns(agent_entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -51,6 +67,7 @@ def parse_turns(agent_entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "results": to_int(f.get("results")), "status": f.get("status", "ok"),
             "eval": session.startswith("eval-"), "model": f.get("model"), "crag_model": f.get("crag_model"),
             "crag_in": to_int(f.get("crag_input_tokens")), "crag_out": to_int(f.get("crag_output_tokens")),
+            "by_model": parse_by_model(f.get("by_model")),
         })
     return out
 

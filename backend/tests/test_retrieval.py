@@ -166,6 +166,21 @@ def test_one_log_line_per_search(stores, tmp_data_dir, monkeypatch):
     assert len(lines) == 1 and "q" * 80 in lines[0] and "q" * 81 not in lines[0]
 
 
+def test_a_user_question_is_logged_as_one_short_line(stores, tmp_data_dir, monkeypatch):
+    """The 80-character guard-log policy for a chat question (source=user): whitespace collapsed, then cut."""
+    monkeypatch.setenv("LOGS_DIR", str(tmp_data_dir / "logs"))
+    from core.logs import reset_loggers
+    from core.logs.run_context import run_context
+
+    reset_loggers()
+    with run_context("s-user", "Search", "user"):
+        search("which   endpoint\n\ncreates an order " + "x" * 100, ["keyword"], stores=stores)
+    reset_loggers()
+    line = (tmp_data_dir / "logs" / "retrieval.log").read_text().strip().splitlines()[-1]
+    assert "q='which endpoint creates an order xxx" in line and "\\n" not in line and "x" * 64 not in line
+    assert "source=user" in line
+
+
 def test_settings_defaults():
     s = get_settings()
     assert s.retrieval_k == 8 and s.fusion_weight == 0.5 and s.retrieval_default_mode == "hybrid"

@@ -4,24 +4,42 @@ Layout: `<failed_dir>/<run_id>/<safe relative name>/` (default `data/failed/...`
 - `original.<ext>`: a copy of the file as it was ingested,
 - `error.json` (from `save_failed`): code, stage, message, run_id, file, at, original_saved, traceback text if any,
 - `flagged.json` (from `save_flagged`): one row per flagged chunk (chunk_index, location, rule, excerpt).
-The safe name is the file's path relative to the ingest root with "/" turned into "__" and unusual characters into "_".
+The safe name is the file's path relative to the ingest root with "/" turned into "__" and unusual characters into "_"; a name that
+needed any change also carries `~<doc id>`, so two different files never share a folder (older folders without it stay readable).
 Paths are stored relative to the ingest root; text is scrubbed of home-folder paths before it is written.
 """
 
 import json
+import os
 import re
 import shutil
 import traceback
 from pathlib import Path
 
 from core.config import get_settings
-from core.ingest.loaders._common import source_name
+from core.ingest.loaders._common import make_doc_id, source_name
 from core.privacy import scrub
 from core.timeutil import now_ms as _now
 
 
-def safe_name(source: str) -> str:
+def legacy_safe_name(source: str) -> str:
+    """The lossy name older versions used (`My Notes.md` and `My_Notes.md` collide). Kept to read old folders and files."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", source.replace("/", "__")).lstrip(".") or "file"
+
+
+def safe_name(source: str) -> str:
+    """A file-system name that differs for every source. A plain name is kept as it is; any other name gets
+    `~<doc id>` before its extension, and `~` never appears in a plain name, so the two kinds cannot meet."""
+    plain = legacy_safe_name(source)
+    if plain == source:  # nothing was changed: no folder part, no odd character, no leading dot
+        return plain
+    stem, ext = os.path.splitext(plain)
+    return f"{stem}~{make_doc_id(source)}{ext}"
+
+
+def name_variants(source: str) -> list[str]:
+    """Names a source may be stored under: the current one first, then the older lossy one."""
+    return list(dict.fromkeys((safe_name(source), legacy_safe_name(source))))
 
 
 def _folder(run_id: str, file_path: Path, root: Path | None) -> Path:

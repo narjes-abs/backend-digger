@@ -70,8 +70,9 @@ def reason_of(exc: BaseException) -> str:
 @contextmanager
 def use_recorder(recorder: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
     """Within the block, model calls note the model that answered in the (mutable) recorder: `calls` [(use, id)],
-    `agent` (last agent model call) and `fallbacks` [(use, main, backup)]. Mutating one shared dict works across the
-    copied contexts LangGraph and worker threads run in."""
+    `agent` (last agent model call), `fallbacks` [(use, main, backup)] and `tokens` {(use, id): [in, out]}, every paid
+    call's usage by the model that answered it (`record_tokens`). Mutating one shared dict works across the copied
+    contexts LangGraph and worker threads run in."""
     rec = recorder if recorder is not None else new_recorder()
     token = _recorder.set(rec)
     try:
@@ -81,7 +82,41 @@ def use_recorder(recorder: dict[str, Any] | None = None) -> Iterator[dict[str, A
 
 
 def new_recorder() -> dict[str, Any]:
-    return {"calls": [], "agent": None, "fallbacks": []}
+    return {"calls": [], "agent": None, "fallbacks": [], "tokens": {}}
+
+
+_tokens_lock = threading.Lock()  # an abandoned answer-check retry adds its tokens from a worker thread
+
+
+def record_tokens(use: str, model_id: str, usage: Any) -> None:
+    """Add one call's token usage (`usage_metadata`, or the summed usage of its messages) to the recorder's `tokens`
+    under (use, the model that answered; "" when not known)."""
+    rec = _recorder.get()
+    if rec is None or not usage:
+        return
+    tin, tout = int(usage.get("input_tokens", 0) or 0), int(usage.get("output_tokens", 0) or 0)
+    if not (tin or tout):
+        return
+    with _tokens_lock:
+        cell = rec.setdefault("tokens", {}).setdefault((use, model_id or ""), [0, 0])
+        cell[0] += tin
+        cell[1] += tout
+
+
+def tokens_of(recorder: dict[str, Any]) -> list[tuple[str, str, int, int]]:
+    """The recorder's token usage as [(use, model id, input, output)] in the order first seen (a stable snapshot)."""
+    with _tokens_lock:
+        return [(use, model, cell[0], cell[1]) for (use, model), cell in recorder.get("tokens", {}).items()]
+
+
+def messages_usage(messages: Any) -> dict[str, int]:
+    """The summed `usage_metadata` of a call's messages (an AIMessage, a list of them, or a ChatResult's)."""
+    total = {"input_tokens": 0, "output_tokens": 0}
+    for m in messages if isinstance(messages, list | tuple) else [messages]:
+        usage = getattr(m, "usage_metadata", None) or {}
+        total["input_tokens"] += int(usage.get("input_tokens", 0) or 0)
+        total["output_tokens"] += int(usage.get("output_tokens", 0) or 0)
+    return total
 
 
 def current_recorder() -> dict[str, Any] | None:

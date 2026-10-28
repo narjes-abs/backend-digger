@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChartTip, Legend } from './ChartTip'
-import { formatNumber, labelStep, niceMax, seriesTone, ticks, toneVar, useElementWidth } from './chart-utils'
+import { formatNumber, labelShown, niceMax, seriesTone, ticks, toneVar, useElementWidth } from './chart-utils'
 import type { TipState, Tone } from './chart-utils'
 import './charts.css'
 
@@ -83,7 +83,7 @@ export function StackedBar({ labels, series, title, desc, orientation = 'vertica
   const ih = h - M.top - M.bottom
   const slot = iw / Math.max(1, labels.length)
   const bw = Math.max(3, Math.min(32, slot * 0.7))
-  const step = labelStep(labels.length, Math.floor(iw / 44))
+  const showLabel = labelShown(labels.length, Math.floor(iw / 44))
   return (
     <div className="chart" ref={ref}>
       <svg width={width} height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={title}>
@@ -110,7 +110,7 @@ export function StackedBar({ labels, series, title, desc, orientation = 'vertica
                 acc += sh
                 return rect
               })}
-              {i % step === 0 && <text className="chart__axis" x={cx} y={h - 6} textAnchor="middle">{l}</text>}
+              {showLabel(i) && <text className="chart__axis" x={cx} y={h - 6} textAnchor="middle">{l}</text>}
             </g>
           )
         })}

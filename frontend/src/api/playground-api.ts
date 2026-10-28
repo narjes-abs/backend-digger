@@ -30,9 +30,11 @@ export type PlaygroundStep = { kind: 'event'; event: ChatEvent } | { kind: 'offl
 
 export interface PlaygroundApi {
   /** Streams the answer of `profile` to `question` within one conversation (`sessionId`). */
-  ask(profile: Profile, question: string, sessionId: string): AsyncIterable<PlaygroundStep>
+  ask(profile: Profile, question: string, sessionId: string, signal?: AbortSignal): AsyncIterable<PlaygroundStep>
   /** Prices of a profile (cached); null when the backend is old or unreachable, so cost shows n/a. */
   pricing(profileId: string): Promise<Pricing | null>
+  /** Forget the cached prices (the profiles were edited, so a profile may now use another model). */
+  dropPricing(): void
 }
 
 async function* offlineSteps(client: DevClient, profile: Profile, question: string): AsyncIterable<PlaygroundStep> {
@@ -48,10 +50,10 @@ export function realPlaygroundApi(
   const config = deps.config ?? getRetrievalConfig
   const prices = new Map<string, Promise<Pricing | null>>()
   return {
-    async *ask(profile, question, sessionId) {
+    async *ask(profile, question, sessionId, signal) {
       let started = false
       try {
-        for await (const event of chat.send({ session_id: sessionId, message: question, profile_id: profile.id })) {
+        for await (const event of chat.send({ session_id: sessionId, message: question, profile_id: profile.id }, signal)) {
           started = true
           yield { kind: 'event', event }
         }
@@ -67,12 +69,14 @@ export function realPlaygroundApi(
     pricing(profileId) {
       let p = prices.get(profileId)
       if (!p) {
-        p = config(profileId).then(pricingFromConfig, () => null)
-        prices.set(profileId, p)
-        void p.then((v) => { if (!v) prices.delete(profileId) })
+        const mine = config(profileId).then(pricingFromConfig, () => null)
+        p = mine
+        prices.set(profileId, mine)
+        void mine.then((v) => { if (!v && prices.get(profileId) === mine) prices.delete(profileId) })
       }
       return p
     },
+    dropPricing() { prices.clear() },
   }
 }
 
@@ -81,6 +85,7 @@ export function mockPlaygroundApi(offline: DevClient): PlaygroundApi {
   return {
     ask: (profile, question) => offlineSteps(offline, profile, question),
     pricing: () => Promise.resolve(null),
+    dropPricing: () => {},
   }
 }
 

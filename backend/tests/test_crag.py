@@ -4,7 +4,7 @@ answer check's retry tokens in the turn's usage."""
 import json
 from dataclasses import replace
 
-from fakes import TranslatorLLM, hit, make_env, tool_msg
+from fakes import TranslatorLLM, counted_llm, hit, make_env, tool_msg
 from langchain_core.messages import ToolMessage
 
 from core.agent.chat import chat
@@ -17,6 +17,8 @@ GOOD = {"kind": "search", "headline": "Checkout uses one API.",
 INVENTED = {"kind": "search", "headline": "Checkout uses two APIs.",
             "items": [{"label": "Pay for the cart", "api_key": "POST /v2/checkout"},
                       {"label": "Gift cards", "api_key": "POST /v2/gift-cards"}]}
+U73 = {"input_tokens": 7, "output_tokens": 3}
+HAIKU, MINI = "anthropic/claude-haiku-5.5", "openai/gpt-4.1-mini"
 
 
 def settings(**kw):
@@ -144,39 +146,47 @@ def test_retry_and_rewrite_tokens_count_in_the_turn_usage(tmp_data_dir, monkeypa
     plain = make_env(tmp_data_dir, [SEARCH, answer_msg(GOOD)])[0]
     base = run(plain, session="s-base")[-1].data.usage
     assert (base.input_tokens, base.output_tokens) == (20, 10)
-    # a generation retry: one more call through structured output (TranslatorLLM reports 7 in / 3 out per call)
+    chat_model = get_settings().chat_model  # the scripted agent answers as the use's model
+    # a generation retry: one more call by the CRAG model (7 in / 3 out), kept apart under that model
     (tmp_data_dir / "b").mkdir()
-    llm = TranslatorLLM(answers=[GOOD], usage={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10})
-    env, *_ = make_env(tmp_data_dir / "b", [SEARCH, answer_msg(INVENTED)], llm=llm)
+    env, *_ = make_env(tmp_data_dir / "b", [SEARCH, answer_msg(INVENTED)])
+    env = {"runtime": replace(env["runtime"], crag=counted_llm(tool_msg(("AgentAnswer", GOOD), usage=U73), model_id=HAIKU))}
     ev = run(env, session="s-retry")
     assert ev[-1].data.answer_check.status == "retried"
-    assert (ev[-1].data.usage.input_tokens, ev[-1].data.usage.output_tokens) == (27, 13)
+    usage = ev[-1].data.usage
+    assert (usage.input_tokens, usage.output_tokens) == (27, 13)
+    assert [(p.use, p.model, p.input_tokens, p.output_tokens) for p in usage.by_model] == \
+        [("chat", chat_model, 20, 10), ("crag", HAIKU, 7, 3)]
     # a retrieval retry: the query rewrite and the regeneration both count
     (tmp_data_dir / "c").mkdir()
-    llm = TranslatorLLM(answers=[GOOD], retry_queries=["pay for a cart"],
-                        usage={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10})
-    env, *_ = make_env(tmp_data_dir / "c", [answer_msg({"kind": "question", "headline": "Checkout pays."})], llm=llm)
-    ev = run(env, session="s-research", search=fake_search([hit("api:0", 0.9)]))
+    env, *_ = make_env(tmp_data_dir / "c", [answer_msg({"kind": "question", "headline": "Checkout pays."})])
+    crag = counted_llm(tool_msg(("RetryQueries", {"queries": ["pay for a cart"]}), usage=U73),
+                       tool_msg(("AgentAnswer", GOOD), usage=U73), model_id=HAIKU)
+    ev = run({"runtime": replace(env["runtime"], crag=crag)}, session="s-research", search=fake_search([hit("api:0", 0.9)]))
     assert ev[-1].data.answer_check.status == "retried"
     assert (ev[-1].data.usage.input_tokens, ev[-1].data.usage.output_tokens) == (10 + 14, 5 + 6)
     reset_loggers()
     turn = [ln for ln in (tmp_data_dir / "logs" / "agent.log").read_text().splitlines() if " turn " in ln][-1]
     assert "input_tokens=24 " in turn and "output_tokens=11 " in turn
+    assert f"by_model=chat|{chat_model}|10|5,crag|{HAIKU}|14|6" in turn
+    assert f"crag_model={HAIKU} crag_input_tokens=14 crag_output_tokens=6" in turn
 
 
-def test_check_calls_skip_the_models_own_usage_callbacks():
-    """Evaluation counts its translator's tokens with a handler on the model; the check's calls are already in
-    `done.usage`, so they run on a copy without that handler (counted once)."""
-    from fakes import ScriptedChatModel
+def test_translation_and_follow_ups_count_once_in_the_turn_usage(tmp_data_dir):
+    """Query translation and follow-ups are paid calls of the turn: they are in `done.usage` under the model that
+    answered, and a usage handler attached to the model (evaluation's translator meter) does not count them again."""
     from langchain_core.callbacks import UsageMetadataCallbackHandler
 
-    from core.agent.turn import retry_model
-
     handler = UsageMetadataCallbackHandler()
-    model = ScriptedChatModel(script=[], callbacks=[handler])
-    assert retry_model(model, get_settings(), 5.0).callbacks is None and model.callbacks == [handler]
-    plain = TranslatorLLM()
-    assert retry_model(plain, get_settings(), 5.0) is plain
+    llm = counted_llm(tool_msg(("SubQueries", {"queries": ["checkout apis", "checkout owner"]}), usage=U73),
+                      tool_msg(("FollowUps", {"questions": ["Who owns POST /v2/checkout?"]}), usage={"input_tokens": 4, "output_tokens": 2}),
+                      use="chat", model_id=MINI).model_copy(update={"callbacks": [handler]})
+    env, *_ = make_env(tmp_data_dir, [SEARCH, answer_msg(GOOD)], llm=llm)
+    ev = run(env, message="Which APIs does the checkout flow use and who owns them?")
+    parts = {(p.use, p.model): (p.input_tokens, p.output_tokens) for p in ev[-1].data.usage.by_model}
+    assert parts[("chat", MINI)] == (7 + 4, 3 + 2)
+    assert ev[-1].data.follow_ups[0] == "Who owns POST /v2/checkout?"
+    assert handler.usage_metadata == {}
 
 
 # ---- the model reads whole chunks, not 200-character snippets ------------------------------------------------------

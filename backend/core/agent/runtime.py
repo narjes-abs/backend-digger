@@ -2,6 +2,7 @@
 use by `build_runtime` (the user chat and evaluation both use it), and the chat's process-wide cache of them."""
 
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -50,7 +51,8 @@ def build_runtime(use: str, settings: Settings, *, checkpointer: Callable[[], An
 
 _lock = threading.Lock()
 _default: AgentRuntime | None = None
-_by_key: dict[tuple, AgentRuntime] = {}
+_by_key: OrderedDict[tuple, AgentRuntime] = OrderedDict()  # least recently used first
+MAX_PROFILE_RUNTIMES = 8  # the conversations live in the checkpoint file, so an evicted runtime loses nothing
 
 
 def _chat_runtime(settings: Settings, keyword: Any = None, records: Any = None) -> AgentRuntime:
@@ -69,23 +71,30 @@ def default_runtime() -> AgentRuntime:
 
 
 def runtime_key(settings: Settings) -> tuple:
-    """What a runtime is built from: the chat and CRAG models, backups and efforts, and the tool-call limit."""
+    """Every setting a runtime is built from: the chat and CRAG models, backups and efforts, the tool-call limit, the
+    request timeout (the models' clients) and the backup cooldown."""
     from core.llm.registry import model_for
 
-    return (*model_for(settings, "chat"), *model_for(settings, "crag"), settings.agent_max_tool_calls)
+    return (*model_for(settings, "chat"), *model_for(settings, "crag"), settings.agent_max_tool_calls,
+            settings.request_timeout, settings.llm_backup_cooldown_s)
 
 
 def runtime_for(settings: Settings) -> AgentRuntime:
-    """The chat runtime for a profile whose models, backups, efforts or tool-call limit differ from the env defaults
-    (built once per combination, sharing the default runtime's stores); otherwise the default runtime."""
+    """The chat runtime for a profile whose `runtime_key` settings differ from the env defaults (built once per
+    combination, sharing the default runtime's stores; the `MAX_PROFILE_RUNTIMES` most recently used are kept);
+    otherwise the default runtime."""
     key = runtime_key(settings)
     if key == runtime_key(get_settings()):
         return default_runtime()
     with _lock:
-        if key not in _by_key:
-            base = _default
-            _by_key[key] = _chat_runtime(settings, base.keyword if base else None, base.records if base else None)
-        return _by_key[key]
+        if key in _by_key:
+            _by_key.move_to_end(key)
+            return _by_key[key]
+        base = _default
+        runtime = _by_key[key] = _chat_runtime(settings, base.keyword if base else None, base.records if base else None)
+        while len(_by_key) > MAX_PROFILE_RUNTIMES:
+            _by_key.popitem(last=False)
+        return runtime
 
 
 def reset_runtimes() -> None:

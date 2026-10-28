@@ -10,9 +10,19 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from pydantic import Field
 
 
-def tool_msg(*calls: tuple[str, dict], text: str = "") -> AIMessage:
-    """An AI message that asks for tools: tool_msg(("find_api", {"method_or_path": "POST /x"}))."""
-    return AIMessage(content=text, tool_calls=[{"name": n, "args": a, "id": f"call_{i}"} for i, (n, a) in enumerate(calls)])
+def tool_msg(*calls: tuple[str, dict], text: str = "", usage: dict | None = None) -> AIMessage:
+    """An AI message that asks for tools: tool_msg(("find_api", {"method_or_path": "POST /x"})). With `usage` it
+    reports those input / output tokens (a structured-output reply: tool_msg(("AgentAnswer", {...}), usage=...))."""
+    return AIMessage(content=text, tool_calls=[{"name": n, "args": a, "id": f"call_{i}"} for i, (n, a) in enumerate(calls)],
+                     usage_metadata={**usage, "total_tokens": usage["input_tokens"] + usage["output_tokens"]} if usage else None)
+
+
+def counted_llm(*replies: Any, use: str = "crag", model_id: str = "anthropic/claude-haiku-5.5") -> Any:
+    """A direct-call model of LLM use `use` as production builds it (`FallbackChatModel`, no backup) over scripted
+    replies: its calls note their tokens under `model_id` in the turn's recorder."""
+    from core.llm.fallback import FallbackChatModel
+
+    return FallbackChatModel(main=ScriptedChatModel(script=list(replies)), use=use, main_id=model_id)
 
 
 class ScriptedChatModel(BaseChatModel):
@@ -130,9 +140,8 @@ class TranslatorLLM:
     for the extra search; `rewrite_inputs` and `retry_prompts` record what it was asked."""
 
     def __init__(self, rewrite: str | None = None, queries: list[str] | None = None, answers: list | None = None,
-                 retry_queries: list[str] | None = None, usage: dict | None = None):
+                 retry_queries: list[str] | None = None):
         self.rewrite, self.queries = rewrite, queries or []
-        self.usage = usage  # when set, `include_raw=True` calls return {raw (with this usage), parsed, parsing_error}
         self.answers, self.retry_queries = list(answers or []), retry_queries or []
         self.rewrite_inputs: list[str] = []
         self.retry_prompts: list = []
@@ -158,11 +167,6 @@ class TranslatorLLM:
             raise item
         return schema.model_validate(item)
 
-    def _raw(self, parsed, kwargs):
-        if not (kwargs.get("include_raw") and self.usage):
-            return parsed
-        return {"raw": AIMessage(content="", usage_metadata=dict(self.usage)), "parsed": parsed, "parsing_error": None}
-
     def with_structured_output(self, schema, **kwargs):
         from core.agent.turn import RetryQueries
         from core.retrieval.query_translation import StandaloneQuestion, SubQueries
@@ -172,9 +176,9 @@ class TranslatorLLM:
         if schema is SubQueries:
             return RunnableLambda(lambda x: SubQueries(queries=self.queries))
         if schema is RetryQueries:
-            return RunnableLambda(lambda x: self._raw(RetryQueries(queries=self.retry_queries), kwargs))
+            return RunnableLambda(lambda x: RetryQueries(queries=self.retry_queries))
         if getattr(schema, "__name__", "") == "AgentAnswer":
-            return RunnableLambda(lambda x: self._raw(self._answer(schema, x), kwargs))
+            return RunnableLambda(lambda x: self._answer(schema, x))
         raise NotImplementedError
 
 

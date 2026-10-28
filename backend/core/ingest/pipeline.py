@@ -219,8 +219,28 @@ def _embed_batches(texts: list[str], embeddings: Embeddings, settings: Settings,
     return vectors
 
 
+def _document_row(existing: dict | None, doc_id: str, source: str, path: Path) -> dict:
+    """The document record as it stands (a new one for a first upload), to be saved with another status."""
+    old = existing or {}
+    return {"doc_id": doc_id, "source": source, "type": old.get("type") or path.suffix.lower().lstrip("."),
+            "size": old.get("size"), "sha256": old.get("sha256"), "chunks": old.get("chunks") or 0,
+            "indexed_at": old.get("indexed_at"), "error_code": old.get("error_code")}
+
+
+def _purge_document(stores: IngestStores, doc_id: str, clock: _FileClock, run_id: str, source: str) -> bool:
+    """After a failed write the stores may hold a mix of old and new chunks: remove them all, so the document is
+    cleanly absent and a retry starts from nothing. True when both stores are clear."""
+    try:
+        stores.vector.delete_where({"doc_id": doc_id})
+        stores.keywords.delete_where(doc_id=doc_id)
+        return True
+    except Exception as exc:  # noqa: BLE001  the original error is what gets reported
+        log_event(clock.log, "ERROR", "could not clear chunks after a failed write", run_id=run_id, file=source, error=str(exc))
+        return False
+
+
 def _record_failure(fail: _Failure, path: Path, file_root: Path | None, run_id: str, source: str, doc_id: str,
-                    records: SQLiteRecordStore, clock: _FileClock) -> None:
+                    records: SQLiteRecordStore, clock: _FileClock, purged: bool = False) -> None:
     """Quarantine the file and write the error and failed-document records; none of it may hide the original error."""
     log = clock.log
     failed_rel = None
@@ -239,8 +259,8 @@ def _record_failure(fail: _Failure, path: Path, file_root: Path | None, run_id: 
         records.upsert(
             "documents",
             {"doc_id": doc_id, "source": source, "type": path.suffix.lower().lstrip("."),
-             "size": old.get("size"), "sha256": old.get("sha256"), "status": "failed",
-             "chunks": old.get("chunks", 0), "last_run_id": run_id,
+             "size": old.get("size"), "sha256": None if purged else old.get("sha256"), "status": "failed",
+             "chunks": 0 if purged else old.get("chunks", 0), "last_run_id": run_id,
              "indexed_at": old.get("indexed_at"), "error_code": fail.code},
         )
     except Exception as exc:  # noqa: BLE001  records must not hide the original error
@@ -361,10 +381,12 @@ def ingest_file(
 
         yield report("writing_vectors", "running", 0, total)
         try:
-            stores.vector.delete_where({"doc_id": doc_id})
-            stores.keywords.delete_where(doc_id=doc_id)
+            # new chunks first, then the stale ones: a failure never leaves the document with fewer chunks than before
+            records.upsert("documents", {**_document_row(existing, doc_id, source, path), "status": "indexing", "last_run_id": run_id})
             stores.vector.upsert_with_vectors(chunks, ids, vectors)
             stores.keywords.upsert(ids, [c.page_content for c in chunks], [c.metadata for c in chunks])
+            stores.vector.delete_stale(doc_id, ids)
+            stores.keywords.delete_where(doc_id=doc_id, except_ids=ids)
         except Exception as exc:
             raise _Failure("writing_vectors", "write_failed", f"{type(exc).__name__}: {exc}") from exc
         yield report("writing_vectors", "done", total, total)
@@ -392,7 +414,8 @@ def ingest_file(
         fail = exc if isinstance(exc, _Failure) else _Failure(stage, "unexpected", f"{type(exc).__name__}: {exc}")
         if fail is not exc:
             fail.__cause__ = exc
-        _record_failure(fail, path, file_root, run_id, source, doc_id, records, clock)
+        purged = fail.code == "write_failed" and _purge_document(stores, doc_id, clock, run_id, source)
+        _record_failure(fail, path, file_root, run_id, source, doc_id, records, clock, purged=purged)
         yield report(fail.stage, "failed", message=fail.message)
         yield IngestEvent(type="ingest_error", data=IngestError(file=source, code=fail.code, message=fail.message))
         return FileResult(failed=True)

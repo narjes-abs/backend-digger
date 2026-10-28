@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from api.origin_guard import OriginGuardMiddleware
 from api.routers.analytics import router as analytics_router
 from api.routers.assistant import router as assistant_router
 from api.routers.feedback import router as feedback_router
@@ -25,7 +26,7 @@ from core.config import get_settings
 from core.contracts.chat_events import ChatRequest
 from core.eval.compare import compare, compare_many, load_for_compare
 from core.eval.run_store import EvalRunStore
-from core.eval.runner import EvalConfig, start_run
+from core.eval.runner import EvalConfig, RunLimitError, cancel_run, start_run
 from core.eval.testset import TestItem, load_testset, save_testset
 from core.ingest.failed import list_failed
 from core.ingest.feeds import list_feeds
@@ -97,6 +98,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Backend Digger API", lifespan=lifespan)
+    app.add_middleware(OriginGuardMiddleware, allowed_origins=CORS_ORIGINS)  # added first, so CORS stays outside it
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
 
     @app.exception_handler(ValueError)
@@ -169,8 +171,11 @@ def create_app() -> FastAPI:
     @app.post("/eval/runs")
     def eval_run_start(body: RunRequest, request: Request):
         cfg = EvalConfig(**body.model_dump(exclude={"label", "max_cost_usd"}))
-        run_id = start_run(cfg, body.label, stores=request.app.state.stores, store=request.app.state.eval_runs,
-                           max_cost_usd=body.max_cost_usd if body.max_cost_usd is not None else get_settings().eval_max_cost_usd)
+        try:
+            run_id = start_run(cfg, body.label, stores=request.app.state.stores, store=request.app.state.eval_runs,
+                               max_cost_usd=body.max_cost_usd if body.max_cost_usd is not None else get_settings().eval_max_cost_usd)
+        except RunLimitError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return {"run_id": run_id}
 
     @app.get("/eval/runs")
@@ -186,9 +191,18 @@ def create_app() -> FastAPI:
 
     @app.delete("/eval/runs/{run_id}")
     def eval_run_delete(run_id: str, request: Request):
+        run = request.app.state.eval_runs.get(run_id)
+        if run and run["status"] == "running":
+            raise HTTPException(409, "This run is still running. Cancel it first, then remove it.")
         if not request.app.state.eval_runs.delete(run_id):
             raise HTTPException(404, "Run not found")
         return {"deleted": run_id}
+
+    @app.post("/eval/runs/{run_id}/cancel")
+    def eval_run_cancel(run_id: str):
+        if not cancel_run(run_id):
+            raise HTTPException(404, "No active run with this id")
+        return {"cancelling": run_id}
 
     @app.get("/eval/compare")
     def eval_compare(request: Request, a: str = Query(min_length=1), b: str = Query(min_length=1)):

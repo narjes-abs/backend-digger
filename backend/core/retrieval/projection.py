@@ -13,6 +13,7 @@ import numpy as np
 from core.storage import ChromaVectorStore
 
 DUP_THRESHOLD = 0.97
+DUP_MAX_PER_CHUNK = 5  # templated chunks (hundreds alike) would otherwise give a quadratic list
 NEIGHBOUR_K = 4
 NEIGHBOUR_FLOOR = 0.55  # measured on the real stores: top-4 cosines have median ~0.6; 0.55 gives 4.5-5 links per node
 SNIPPET_CHARS = 160
@@ -25,21 +26,33 @@ def _unit(m: np.ndarray) -> np.ndarray:
     return m / np.where(norms == 0, 1.0, norms)
 
 
-def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD) -> list[tuple[int, int, float]]:
-    """Index pairs (i < j) whose cosine similarity is >= threshold, highest first. Works in row blocks."""
+def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD, max_per_chunk: int = DUP_MAX_PER_CHUNK) -> list[tuple[int, int, float]]:
+    """Index pairs (i < j) whose cosine similarity is >= threshold, highest first. Works in row blocks.
+
+    At most `max_per_chunk` pairs are kept for a chunk, the most similar first. A pair is dropped only when both of
+    its chunks are full, so a chunk that has a near-duplicate always appears in at least one pair.
+    """
     n = len(vectors)
     if n < 2:
         return []
     u = _unit(np.asarray(vectors, dtype=np.float64))
-    out: list[tuple[int, int, float]] = []
+    found: list[tuple[int, int, float]] = []
     for start in range(0, n, _BLOCK):
         sims = u[start : start + _BLOCK] @ u.T
-        rows, cols = np.nonzero(sims >= threshold)
-        for r, c in zip(rows.tolist(), cols.tolist()):
+        for r in range(len(sims)):
             i = start + r
-            if c > i:
-                out.append((i, c, float(sims[r, c])))
-    out.sort(key=lambda t: -t[2])
+            cols = np.nonzero(sims[r, i + 1 :] >= threshold)[0] + i + 1
+            if len(cols) > max_per_chunk:  # only the best few of this row can survive the cap below
+                cols = cols[np.argsort(-sims[r, cols])[:max_per_chunk]]
+            found.extend((i, int(c), float(sims[r, c])) for c in cols)
+    found.sort(key=lambda t: (-t[2], t[0], t[1]))
+    used = np.zeros(n, dtype=np.int64)
+    out: list[tuple[int, int, float]] = []
+    for i, j, c in found:
+        if used[i] < max_per_chunk or used[j] < max_per_chunk:
+            used[i] += 1
+            used[j] += 1
+            out.append((i, j, c))
     return out
 
 
@@ -138,19 +151,34 @@ class VectorProjector:
     store: ChromaVectorStore
     _key: tuple[int, str] | None = field(default=None, init=False)
     _projection: Projection | None = field(default=None, init=False)
-    _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False)  # guards the cache fields only
+    _build_lock: threading.Lock = field(default_factory=threading.Lock, init=False)  # one rebuild at a time
 
     def get(self) -> Projection:
+        """The projection for the store as it is now. The cheap freshness check and the cache swap hold the lock; the
+        snapshot, SVD and duplicate scan do not, so callers are not blocked by them. While one caller rebuilds, others
+        get the previous projection (or wait for the first one)."""
+        light = self.store.snapshot(with_vectors=False)
+        key = (len(light["ids"]), max((str((m or {}).get("indexed_at", "")) for m in light["metadatas"]), default=""))
         with self._lock:
-            light = self.store.snapshot(with_vectors=False)
-            latest = max((str((m or {}).get("indexed_at", "")) for m in light["metadatas"]), default="")
-            key = (len(light["ids"]), latest)
-            if self._projection is None or key != self._key:
-                full = self.store.snapshot(with_vectors=True)
-                vectors = np.asarray(full["embeddings"], dtype=np.float64) if len(full["ids"]) else np.zeros((0, 0))
-                self._projection = build_projection(full["ids"], vectors, full["documents"], full["metadatas"])
-                self._key = (len(full["ids"]), max((str((m or {}).get("indexed_at", "")) for m in full["metadatas"]), default=""))
-            return self._projection
+            if self._projection is not None and key == self._key:
+                return self._projection
+            stale = self._projection
+        if not self._build_lock.acquire(blocking=stale is None):
+            return stale  # someone else is rebuilding; the previous map is still a true picture of an earlier state
+        try:
+            with self._lock:  # a caller that waited may find the work done
+                if self._projection is not None and key == self._key:
+                    return self._projection
+            full = self.store.snapshot(with_vectors=True)
+            vectors = np.asarray(full["embeddings"], dtype=np.float64) if len(full["ids"]) else np.zeros((0, 0))
+            built = build_projection(full["ids"], vectors, full["documents"], full["metadatas"])
+            built_key = (len(full["ids"]), max((str((m or {}).get("indexed_at", "")) for m in full["metadatas"]), default=""))
+            with self._lock:
+                self._projection, self._key = built, built_key
+            return built
+        finally:
+            self._build_lock.release()
 
     def project_query(self, text: str) -> tuple[float, float]:
         """Place a query text on the map axes (one embedding call). Needs at least one chunk."""

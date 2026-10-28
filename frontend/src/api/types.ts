@@ -174,10 +174,25 @@ export interface FeedbackRequest {
   comment?: string
 }
 
+/** Tokens one model spent in one LLM use of the turn (`use`: chat, crag, jev, ...); `model` null = not known. */
+export interface ModelUsage {
+  use: string
+  model?: string | null
+  input_tokens: number
+  output_tokens: number
+}
+
+export interface Usage {
+  input_tokens: number
+  output_tokens: number
+  /** the totals split by the model that answered each call; absent on older backends (price the totals at `model`) */
+  by_model?: ModelUsage[]
+}
+
 export interface DoneData {
   message_id: string
   answer_check?: AnswerCheck
-  usage?: { input_tokens: number; output_tokens: number }
+  usage?: Usage
   /** model id that actually answered (the backup after a fallback); absent on older backends */
   model?: string
   follow_ups?: string[]
@@ -214,7 +229,8 @@ export interface Scenario {
 
 /** The one client the UI talks to; mock and real implement the same interface. */
 export interface ChatClient {
-  send(request: ChatRequest): AsyncIterable<ChatEvent>
+  /** `signal` stops the stream (the caller left the page); the mock ignores it. */
+  send(request: ChatRequest, signal?: AbortSignal): AsyncIterable<ChatEvent>
   /** thumbs up / down on one answer (POST /feedback) */
   sendFeedback(request: FeedbackRequest): Promise<{ ok: boolean }>
 }

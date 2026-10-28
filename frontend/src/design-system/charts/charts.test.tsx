@@ -4,7 +4,7 @@ import { MultiLineChart, cardLeft, columnAt, stepColumn } from './MultiLineChart
 import { PairedBars } from './PairedBars'
 import { MIN_RADAR_AXES, Radar, zoomRange } from './Radar'
 import { TrendChart } from './TrendChart'
-import { seriesStyle } from './chart-utils'
+import { labelShown, seriesStyle } from './chart-utils'
 
 describe('line chart interaction helpers', () => {
   it('stepColumn: arrows move and clamp, first press from nothing, Escape clears', () => {
@@ -76,5 +76,22 @@ describe('TrendChart and PairedBars', () => {
     const h = renderToStaticMarkup(<PairedBars title="P" nameA="A" nameB="B" items={[{ label: 'm', a: 0.5, b: null }]} />)
     expect(h.match(/<rect/g)).toHaveLength(1)
     expect(h).toContain('>–<')
+  })
+})
+
+describe('axis labels', () => {
+  const shown = (n: number, fit: number) => Array.from({ length: n }, (_, i) => i).filter(labelShown(n, fit))
+  it('thins out evenly to 2..7 labels and always ends on the newest point', () => {
+    for (const [n, fit] of [[14, 5], [14, 1], [14, 0], [30, 5], [30, 40], [7, 3], [24, 40]]) {
+      const at = shown(n, fit)
+      expect(at.length).toBeGreaterThanOrEqual(2)
+      expect(at.length).toBeLessThanOrEqual(7)
+      expect(at[at.length - 1]).toBe(n - 1)
+      const gaps = new Set(at.slice(1).map((v, i) => v - at[i]))
+      expect(gaps.size).toBe(1)
+    }
+  })
+  it('shows every label when they fit', () => {
+    expect(shown(5, 9)).toEqual([0, 1, 2, 3, 4])
   })
 })

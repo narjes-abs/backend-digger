@@ -33,7 +33,8 @@ const enc = encodeURIComponent
 export function uploadFiles(files: File[], slow = false): Promise<{ run_id: string; files: string[] }> {
   const form = new FormData()
   for (const f of files) form.append('files', f, f.name)
-  return request(`/ingest/upload${slow ? '?slow=true' : ''}`, { method: 'POST', body: form })
+  // the custom header makes the browser send a preflight, which the backend answers only for its own front end
+  return request(`/ingest/upload${slow ? '?slow=true' : ''}`, { method: 'POST', headers: { 'X-Requested-With': 'backend-digger' }, body: form })
 }
 export const getSources = () => request<LiveSource[]>('/ingest/sources')
 export const getDocuments = (status?: string) => request<LiveDocument[]>(`/ingest/documents${status ? `?status=${enc(status)}` : ''}`)

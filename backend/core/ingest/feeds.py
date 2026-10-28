@@ -8,8 +8,8 @@ from typing import Any
 
 from core.config import get_settings
 from core.ingest.errors import path_safe
-from core.ingest.quarantine import safe_name
-from core.ingest.raw_store import DEFAULT_CATEGORY, raw_path, raw_relative
+from core.ingest.quarantine import name_variants
+from core.ingest.raw_store import DEFAULT_CATEGORY, existing_raw, raw_relative
 from core.logs.reader import find_entries
 from core.storage import SQLiteRecordStore
 
@@ -35,8 +35,8 @@ def _quarantine_dir(run_id: str, name: str, recorded: str | None) -> str | None:
     settings = get_settings()
     if recorded:
         return recorded
-    folder = settings.failed_dir / run_id / safe_name(name)
-    return f"{settings.failed_dir.name}/{run_id}/{safe_name(name)}" if folder.is_dir() else None
+    found = next((n for n in name_variants(name) if (settings.failed_dir / run_id / n).is_dir()), None)
+    return f"{settings.failed_dir.name}/{run_id}/{found}" if found else None
 
 
 def _file_records(records: SQLiteRecordStore, run: dict[str, Any], lines: dict[tuple[str, str], int]):
@@ -57,7 +57,7 @@ def _file_records(records: SQLiteRecordStore, run: dict[str, Any], lines: dict[t
             if chunking.get("message") == "unchanged":  # skipped this run: the count is on the document record
                 doc = next(iter(records.query("documents", {"source": name})), None)
                 chunks = (doc or {}).get("chunks") or 0
-        has_raw = status != "failed" and raw_path(run_id, name).is_file()
+        has_raw = status != "failed" and existing_raw(run_id, name) is not None
         out.append({
             "name": name,
             "category": DEFAULT_CATEGORY,

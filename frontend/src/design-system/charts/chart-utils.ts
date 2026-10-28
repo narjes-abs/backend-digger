@@ -51,9 +51,15 @@ export function ticks(max: number, count = 4): number[] {
   return Array.from({ length: count + 1 }, (_, i) => (max * i) / count)
 }
 
-/** Step so that at most `fit` labels are shown out of n. */
-export function labelStep(n: number, fit: number): number {
-  return Math.max(1, Math.ceil(n / Math.max(1, fit)))
+const LABELS_MIN = 2
+const LABELS_MAX = 7
+
+/** Which of n axis labels to draw: evenly spaced, ending on the newest point, between LABELS_MIN and LABELS_MAX of them, as many as `fit` allows. */
+export function labelShown(n: number, fit: number): (i: number) => boolean {
+  const count = Math.min(LABELS_MAX, Math.max(LABELS_MIN, fit))
+  if (n <= count) return () => true
+  const step = Math.floor((n - 1) / count) + 1 // the smallest step that keeps the count within `count`
+  return (i) => (n - 1 - i) % step === 0
 }
 
 export function formatNumber(n: number): string {

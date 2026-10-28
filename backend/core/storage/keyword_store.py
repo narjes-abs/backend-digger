@@ -134,13 +134,16 @@ class SQLiteKeywordStore:
                 conn.rollback()
                 raise
 
-    def delete_where(self, *, doc_id: str) -> int:
+    def delete_where(self, *, doc_id: str, except_ids: Sequence[str] = ()) -> int:
+        """Delete the rows of one document, leaving the ids in `except_ids`; returns how many were removed."""
         if not doc_id:
             raise ValueError("delete_where needs a doc_id")
+        keep = set(except_ids)
         with self._lock:
             conn = self._conn()
             try:
-                rows = conn.execute("SELECT id, fts_rowid FROM chunk_rows WHERE doc_id = ?", (str(doc_id),)).fetchall()
+                rows = [r for r in conn.execute("SELECT id, fts_rowid FROM chunk_rows WHERE doc_id = ?", (str(doc_id),)).fetchall()
+                        if r[0] not in keep]
                 self._remove(conn, rows)
                 conn.commit()
             except Exception:

@@ -121,9 +121,22 @@ class ErrorData(BaseModel):
     recoverable: bool
 
 
-class Usage(BaseModel):
+class ModelUsage(BaseModel):
+    """Tokens one model spent in one LLM use of the turn (`use`: chat, crag, jev, ...); `model` None = not known."""
+
+    use: str
+    model: str | None = None
     input_tokens: int
     output_tokens: int
+
+
+class Usage(BaseModel):
+    """The turn's totals; `by_model` splits them by the model that answered each call (price each part at its own
+    model). Absent from older backends: price the totals at `done.model`."""
+
+    input_tokens: int
+    output_tokens: int
+    by_model: list[ModelUsage] | None = None
 
 
 class Coverage(BaseModel):

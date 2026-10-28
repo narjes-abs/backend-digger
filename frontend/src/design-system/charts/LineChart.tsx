@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { PointerEvent } from 'react'
 import { ChartTip, Legend } from './ChartTip'
-import { formatNumber, labelStep, niceMax, seriesTone, ticks, toneVar, useElementWidth } from './chart-utils'
+import { formatNumber, labelShown, niceMax, seriesTone, ticks, toneVar, useElementWidth } from './chart-utils'
 import type { TipState, Tone } from './chart-utils'
 import './charts.css'
 
@@ -37,7 +37,7 @@ export function LineChart({ labels, series, title, desc, height = 200, yFormat =
   const ih = height - M.top - M.bottom
   const x = (i: number) => M.left + (n <= 1 ? iw / 2 : (i * iw) / (n - 1))
   const y = (v: number) => M.top + ih - (v / max) * ih
-  const step = labelStep(n, Math.floor(iw / 56))
+  const showLabel = labelShown(n, Math.floor(iw / 56))
 
   function onMove(e: PointerEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect()
@@ -68,7 +68,7 @@ export function LineChart({ labels, series, title, desc, height = 200, yFormat =
           </g>
         ))}
         {labels.map((l, i) =>
-          i % step === 0 ? (
+          showLabel(i) ? (
             <text key={i} className="chart__axis" x={x(i)} y={height - 6} textAnchor="middle">{l}</text>
           ) : null,
         )}

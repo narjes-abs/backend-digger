@@ -1,5 +1,9 @@
 # Backend Digger
 
+[![How it works](docs/images/how-it-works.png)](docs/diagrams/views/how-it-works.html)
+
+*The interactive map: open `docs/diagrams/views/how-it-works.html`, or the Diagrams page in the console.*
+
 A RAG chatbot over backend API documentation. It answers which APIs a feature uses, who owns an API, and which APIs a new feature still needs. A developer feeds and tunes the knowledge base in a developer console; a user only asks questions on the chat page.
 
 ```bash

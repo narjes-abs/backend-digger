@@ -11,10 +11,10 @@
 .pipeline-unsaved__text { margin: 0; font-weight: 600; }
 .pipeline-unsaved__errs { margin: 0; font-size: 13px; color: var(--bad-text); font-weight: 300; }
 
-.pipeline-saved { margin: 0 0 12px; }
+.pipeline-saved { margin: 0; }
 
 /* flow strip */
-.pipeline-flow { margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
+.pipeline-flow { margin: 16px 0 20px; overflow-x: auto; padding-bottom: 4px; }
 .pipeline-flow ol { display: grid; grid-template-columns: repeat(8, minmax(110px, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; min-width: 920px; }
 .pipeline-flow li { position: relative; min-width: 0; }
 .pipeline-flow li + li::before { content: ''; position: absolute; left: -6px; top: 50%; width: 12px; height: 1px; background: var(--line); }

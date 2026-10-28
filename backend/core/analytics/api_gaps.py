@@ -8,6 +8,7 @@ Three signals, all real:
 - evaluation questions with hit@k 0.
 """
 
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -37,8 +38,12 @@ def _inside(moment: datetime | None, w: Window) -> bool:
 
 
 def collect_requests(agent_entries: list[dict[str, Any]], retrieval_entries: list[dict[str, Any]],
-                     eval_runs: list[dict[str, Any]], w: Window) -> list[dict[str, Any]]:
-    """Every single request: {text, kind: suggested | no_match, origin, moment, log, run_id}."""
+                     eval_runs: list[dict[str, Any]], w: Window, eval_run_ids: Collection[str] = ()) -> list[dict[str, Any]]:
+    """Every single request: {text, kind: suggested | no_match, origin, moment, log, run_id}.
+
+    A search made by an evaluation run is not a request of a person (a test question like a greeting finds nothing
+    by design); the run's own rows below say whether a question that needed documents found them.
+    """
     searches = [(e["moment"], e) for e in retrieval_entries if e["text"] == "search" and search_query(e["message"]) is not None]
     used: set[int] = set()
     out: list[dict[str, Any]] = []
@@ -55,7 +60,7 @@ def collect_requests(agent_entries: list[dict[str, Any]], retrieval_entries: lis
                         "log": log_ref("agent", e["line"]), "run_id": None})
             break
     for m, s in searches:
-        if s["line"] not in used and _inside(m, w) and _no_hits(s["message"]):
+        if s["line"] not in used and _inside(m, w) and _no_hits(s["message"]) and s["fields"].get("run_id") not in eval_run_ids:
             out.append({"text": search_query(s["message"]), "kind": "no_match", "origin": "retrieval", "moment": m,
                         "log": log_ref("retrieval", s["line"]), "run_id": None})
     for run in eval_runs:
@@ -74,10 +79,10 @@ def collect_requests(agent_entries: list[dict[str, Any]], retrieval_entries: lis
 
 
 def gaps_report(agent_entries: list[dict[str, Any]], retrieval_entries: list[dict[str, Any]],
-                eval_runs: list[dict[str, Any]], now: datetime, range_: str) -> dict[str, Any]:
+                eval_runs: list[dict[str, Any]], now: datetime, range_: str, eval_run_ids: Collection[str] = ()) -> dict[str, Any]:
     w = range_window(range_, now)
     groups: dict[str, dict[str, Any]] = {}
-    for r in sorted(collect_requests(agent_entries, retrieval_entries, eval_runs, w), key=lambda r: r["moment"]):
+    for r in sorted(collect_requests(agent_entries, retrieval_entries, eval_runs, w, eval_run_ids), key=lambda r: r["moment"]):
         key = normalize(r["text"])
         if not key:
             continue

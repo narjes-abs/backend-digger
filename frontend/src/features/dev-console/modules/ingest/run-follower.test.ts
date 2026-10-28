@@ -90,6 +90,20 @@ describe('RunFollower.follow', () => {
     expect(await out2).toEqual({ current: false, error: undefined })
   })
 
+  it('stop() cancels a map load in flight and drops its late result', async () => {
+    let signal!: AbortSignal
+    let resolve!: (m: VectorMap) => void
+    const fetchMap = vi.fn((s: AbortSignal) => { signal = s; return new Promise<VectorMap>((r) => { resolve = r }) })
+    const f = new RunFollower({ streamEvents: () => ({ [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => {}) }) }), fetchMap })
+    f.setMapWanted(true)
+    f.stop()
+    expect(signal.aborted).toBe(true)
+    resolve(mapOf('a', 'b'))
+    await flush()
+    expect(f.getState().map).toBeNull()
+    expect(vi.getTimerCount()).toBe(0) // no ring timer armed after the page is gone
+  })
+
   it('a lost connection keeps the run locked and still follows the remaining runs', async () => {
     const { f, run } = setup()
     const out = f.follow(['r1', 'r2'], newRunRecord('r1', 'x', []))

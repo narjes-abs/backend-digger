@@ -24,7 +24,7 @@ describe('real playground api', () => {
     const api = realPlaygroundApi(offline(), { chat: chatOf(send) })
     const steps = await collect(api.ask(profile, 'hi', 'sess-1'))
     expect(steps.map((s) => s.kind)).toEqual(['event', 'event'])
-    expect(send).toHaveBeenCalledWith({ session_id: 'sess-1', message: 'hi', profile_id: 'p1' })
+    expect(send).toHaveBeenCalledWith({ session_id: 'sess-1', message: 'hi', profile_id: 'p1' }, undefined)
   })
 
   it('falls back to the offline sample on a network TypeError before any event', async () => {
@@ -65,6 +65,23 @@ describe('real playground api', () => {
     expect(await bad.pricing('p1')).toBeNull()
     await bad.pricing('p1')
     expect(failingCfg).toHaveBeenCalledTimes(2)
+  })
+
+  it('looks prices up again after dropPricing (a profile was edited)', async () => {
+    const config = vi.fn().mockResolvedValue({ prices: { chat_in: 1, chat_out: 2, unit: 'usd_per_1m_tokens' } })
+    const api = realPlaygroundApi(offline(), { chat: chatOf(vi.fn()), config })
+    await api.pricing('p1')
+    api.dropPricing()
+    await api.pricing('p1')
+    expect(config).toHaveBeenCalledTimes(2)
+  })
+
+  it('hands the abort signal to the chat stream so leaving the page ends it', async () => {
+    const ac = new AbortController()
+    let seen: AbortSignal | undefined
+    const send = vi.fn(async function* (_req: unknown, signal?: AbortSignal) { seen = signal; yield ev(1) })
+    await collect(realPlaygroundApi(offline(), { chat: chatOf(send as ChatClient['send']) }).ask(profile, 'q', 's', ac.signal))
+    expect(seen).toBe(ac.signal)
   })
 })
 

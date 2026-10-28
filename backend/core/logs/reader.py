@@ -6,6 +6,7 @@ Lines that do not match the format (a partial write, a stray traceback) are kept
 
 import ast
 import re
+import threading
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -73,30 +74,64 @@ def _files(area: str, logs_dir: Path | None) -> list[Path]:
     return [base / n for n in names if (base / n).is_file()]
 
 
+_CACHE: dict[Path, tuple[int, int, list[str], list[dict[str, Any]]]] = {}
+_CACHE_LOCK = threading.Lock()
+
+
+def _file_parsed(path: Path) -> tuple[list[str], list[dict[str, Any]]]:
+    """The lines and well-formed entries (with `idx`, the 0-based line in the file) of one file, cached by mtime and size.
+
+    The stat is taken before the read, so a write that lands mid-read changes the key and the next call re-reads.
+    """
+    try:
+        st = path.stat()
+    except OSError:
+        return [], []
+    key = (st.st_mtime_ns, st.st_size)
+    with _CACHE_LOCK:
+        hit = _CACHE.get(path)
+    if hit and hit[:2] == key:
+        return hit[2], hit[3]
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return [], []
+    parts = text.split("\n")
+    if parts and parts[-1] == "":
+        parts.pop()
+    lines = [p.rstrip("\r") for p in parts]
+    entries = []
+    for idx, raw in enumerate(lines):
+        e = parse_line(raw)
+        if e:
+            e["idx"] = idx
+            e["moment"] = parse_time(e["time"])
+            entries.append(e)
+    with _CACHE_LOCK:
+        _CACHE[path] = (*key, lines, entries)
+    return lines, entries
+
+
 def _all_lines(area: str, logs_dir: Path | None = None) -> list[str]:
     out: list[str] = []
     for path in _files(area, logs_dir):
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        parts = text.split("\n")
-        if parts and parts[-1] == "":
-            parts.pop()
-        out.extend(p.rstrip("\r") for p in parts)
+        out.extend(_file_parsed(path)[0])
     return out
 
 
 def _parsed(area: str, logs_dir: Path | None = None) -> list[dict[str, Any]]:
-    """Every well-formed entry in file order, with its 1-based `line` and a parsed `moment`."""
-    entries = []
-    for n, raw in enumerate(_all_lines(area, logs_dir), start=1):
-        e = parse_line(raw)
-        if e:
-            e["line"] = n
-            e["moment"] = parse_time(e["time"])
-            entries.append(e)
-    return entries
+    """Every well-formed entry in file order, with its 1-based `line` and a parsed `moment`.
+
+    Line numbers count across the files as they are on disk now; a rotation between two requests shifts them,
+    which is why each reply carries its own numbering (raw_lines) rather than promising stable ids.
+    """
+    out: list[dict[str, Any]] = []
+    offset = 0
+    for path in _files(area, logs_dir):
+        lines, entries = _file_parsed(path)
+        out.extend({**e, "line": offset + e["idx"] + 1} for e in entries)
+        offset += len(lines)
+    return out
 
 
 def search_query(message: str) -> str | None:

@@ -51,9 +51,11 @@ def parse_pick(text: str) -> str | None:
 def default_picker(settings: Settings) -> Picker:
     def pick(prompt: str) -> str:
         from core.agent.model import make_chat_model
+        from core.llm.policy import record_tokens
 
         llm = make_chat_model(settings, model=PICKER_MODEL, effort="", timeout=PICKER_TIMEOUT_S, max_retries=0)
         out = llm.invoke(prompt)
+        record_tokens("jev", PICKER_MODEL, out.usage_metadata)  # a paid call of the turn (not a fallback pair)
         return out.content if isinstance(out.content, str) else str(out.content)
 
     return pick

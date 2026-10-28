@@ -141,3 +141,28 @@ def test_feed_log_lines_follow_the_readers_numbering_after_a_rotation(tmp_path, 
     for (run_id, name), n in found.items():
         assert f"run_id={run_id}" in raw_lines("ingest")["lines"][n - 1]["text"]
     assert [e["line"] for e in find_entries("ingest", ("file done",))] == [1, 3]
+
+
+def test_parsed_entries_are_cached_per_file_until_it_changes(tmp_path, monkeypatch):
+    from core.logs import reader
+
+    (tmp_path / "agent.log").write_text("\n".join(CUR[:2]) + "\n", encoding="utf-8")
+    calls = []
+    real = reader.parse_line
+    monkeypatch.setattr(reader, "parse_line", lambda line: calls.append(line) or real(line))
+    first = read_entries("agent", logs_dir=tmp_path)
+    n = len(calls)
+    assert n and read_entries("agent", logs_dir=tmp_path) == first and len(calls) == n  # nothing re-parsed
+    with (tmp_path / "agent.log").open("a", encoding="utf-8") as f:
+        f.write(CUR[4] + "\n")
+    after = read_entries("agent", logs_dir=tmp_path)
+    assert after["total"] == first["total"] + 1 and [e["line"] for e in after["entries"]] == [3, 2, 1]
+
+
+def test_cached_line_numbers_follow_a_rotation(tmp_path):
+    (tmp_path / "agent.log").write_text("\n".join(CUR[:2]) + "\n", encoding="utf-8")
+    assert [e["line"] for e in read_entries("agent", logs_dir=tmp_path, order="asc")["entries"]] == [1, 2]
+    (tmp_path / "agent.log").rename(tmp_path / "agent.log.1")
+    (tmp_path / "agent.log").write_text(CUR[4] + "\n", encoding="utf-8")
+    rows = read_entries("agent", logs_dir=tmp_path, order="asc")["entries"]
+    assert [e["line"] for e in rows] == [1, 2, 3] and rows[2]["message"].startswith("turn failed")

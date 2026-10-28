@@ -183,6 +183,24 @@ def test_log_line_per_turn(tmp_data_dir, monkeypatch):
     assert "session=s-log" in line and "tools=search_knowledge_base" in line and "input_tokens=20" in line and "status=ok" in line
 
 
+def test_a_client_that_leaves_mid_answer_still_gets_a_turn_line(tmp_data_dir, monkeypatch):
+    """Closing the stream (the client went away) writes the `turn` line once, with what was spent so far."""
+    monkeypatch.setenv("LOGS_DIR", str(tmp_data_dir / "logs"))
+    from core.logs import reset_loggers
+
+    reset_loggers()
+    env, *_ = make_env(tmp_data_dir, [tool_msg(("search_knowledge_base", {"query": "c"})), AIMessage(content="ok")])
+    stream = chat("s-gone", "Which APIs does checkout use?", None, **env)
+    for ev in stream:
+        if ev.type == "tool_result":
+            break
+    stream.close()
+    reset_loggers()
+    lines = [ln for ln in (tmp_data_dir / "logs" / "agent.log").read_text().splitlines() if " turn " in ln]
+    assert len(lines) == 1 and "session=s-gone" in lines[0] and "status=cancelled" in lines[0]
+    assert "input_tokens=10 " in lines[0]
+
+
 def test_runaway_tool_loop_is_cut_to_one_round_and_still_answers(tmp_data_dir):
     from fakes import AnswerLLM
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChartTip } from './ChartTip'
-import { formatNumber, labelStep, niceMax, ticks, toneVar, useElementWidth } from './chart-utils'
+import { formatNumber, labelShown, niceMax, ticks, toneVar, useElementWidth } from './chart-utils'
 import type { TipState, Tone } from './chart-utils'
 import './charts.css'
 
@@ -70,7 +70,7 @@ export function BarChart({ data, title, desc, orientation = 'vertical', height =
   const ih = h - M.top - M.bottom
   const slot = iw / Math.max(1, data.length)
   const bw = Math.max(3, Math.min(40, slot * 0.64))
-  const step = labelStep(data.length, Math.floor(iw / 52))
+  const showLabel = labelShown(data.length, Math.floor(iw / 52))
   return (
     <div className="chart" ref={ref}>
       <svg width={width} height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={title}>
@@ -92,7 +92,7 @@ export function BarChart({ data, title, desc, orientation = 'vertical', height =
             <g key={d.label + i} onPointerEnter={() => show(i, cx, M.top + ih - bh - 6)} onPointerLeave={hide}>
               <rect x={M.left + slot * i} y={M.top} width={slot} height={ih} fill="none" pointerEvents="all" />
               <rect x={cx - bw / 2} y={M.top + ih - bh} width={bw} height={Math.max(bh, d.value > 0 ? 1 : 0)} rx={2} fill={toneVar(d.tone ?? tone)} opacity={hover === null || hover === i ? 1 : 0.55} />
-              {i % step === 0 && <text className="chart__axis" x={cx} y={h - 6} textAnchor="middle">{d.label}</text>}
+              {showLabel(i) && <text className="chart__axis" x={cx} y={h - 6} textAnchor="middle">{d.label}</text>}
             </g>
           )
         })}

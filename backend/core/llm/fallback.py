@@ -14,7 +14,8 @@ Sticky backup (`StickyBackup`, process-wide per (use, main id)): a provider fail
 `llm_backup_cooldown_s` (read per request; 0 = off). Until it ends, calls of that use go to the backup first (the main
 is not tried); a provider failure of the backup then tries the main once. After the cooldown the main is tried again:
 success closes it (INFO `model_sticky_end`), failure re-opens it. Opening logs WARN `model_sticky .. until=<ISO>`.
-The model that actually answered is noted in the turn's recorder (`use_recorder`), read for the turn line and `done`.
+The model that actually answered is noted in the turn's recorder (`use_recorder`), read for the turn line and `done`,
+together with the call's tokens under that model (`record_tokens`): every paid call of a turn is counted once, here.
 The policy itself (errors, recorder, cooldown, `FallbackRun`) is in `policy.py`; this module only makes the calls.
 """
 
@@ -37,6 +38,8 @@ from core.llm.policy import (
     STICKY,
     FallbackRun,
     _Pair,
+    messages_usage,
+    record_tokens,
     record_used,
 )
 
@@ -128,6 +131,7 @@ class FallbackChatModel(BaseChatModel):
             lambda: self.main._generate(messages, stop=stop, run_manager=run_manager, **kwargs),
             lambda: self.backup._generate(messages, stop=stop, run_manager=run_manager, **kwargs))  # type: ignore[union-attr]
         record_used(self.use, used)
+        record_tokens(self.use, used, messages_usage([g.message for g in out.generations]))
         return out
 
     async def _agenerate(self, messages: list[BaseMessage], stop: list[str] | None = None,
@@ -138,6 +142,7 @@ class FallbackChatModel(BaseChatModel):
             lambda: self.main._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs),
             lambda: self.backup._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs))  # type: ignore[union-attr]
         record_used(self.use, used)
+        record_tokens(self.use, used, messages_usage([g.message for g in out.generations]))
         return out
 
     def _stream(self, messages: list[BaseMessage], stop: list[str] | None = None,
@@ -158,8 +163,14 @@ class FallbackChatModel(BaseChatModel):
         record_used(self.use, used)
         if first is _DONE:
             return
-        yield first
-        yield from it
+        chunks = [first.message]
+        try:
+            yield first
+            for chunk in it:
+                chunks.append(chunk.message)
+                yield chunk
+        finally:  # a stream stopped early still spent what it streamed
+            record_tokens(self.use, used, messages_usage(chunks))
 
     async def _astream(self, messages: list[BaseMessage], stop: list[str] | None = None,
                        run_manager: AsyncCallbackManagerForLLMRun | None = None,
@@ -179,9 +190,14 @@ class FallbackChatModel(BaseChatModel):
         record_used(self.use, used)
         if first is _DONE:
             return
-        yield first
-        async for chunk in it:
-            yield chunk
+        chunks = [first.message]
+        try:
+            yield first
+            async for chunk in it:
+                chunks.append(chunk.message)
+                yield chunk
+        finally:
+            record_tokens(self.use, used, messages_usage(chunks))
 
 
 # ---- the agent ----------------------------------------------------------------------------------------------------
@@ -228,6 +244,7 @@ class ProviderFallbackMiddleware(ModelFallbackMiddleware):
         out, used = _attempt(self._pair(request), lambda: handler(request),
                              lambda: handler(_for_backup(request, self.models[0])))
         record_used(self.use, used, agent=True)
+        record_tokens(self.use, used, messages_usage(getattr(out, "result", out)))
         return out
 
     async def awrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
@@ -239,4 +256,5 @@ class ProviderFallbackMiddleware(ModelFallbackMiddleware):
 
         out, used = await _aattempt(self._pair(request), main, backup)
         record_used(self.use, used, agent=True)
+        record_tokens(self.use, used, messages_usage(getattr(out, "result", out)))
         return out

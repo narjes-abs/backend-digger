@@ -6,7 +6,7 @@ from typing import Any
 from core.config import get_settings
 from core.ingest.errors import path_safe
 from core.ingest.feeds import file_entries
-from core.ingest.quarantine import safe_name
+from core.ingest.quarantine import name_variants
 from core.logs.reader import run_index
 from core.storage import SQLiteRecordStore
 
@@ -28,8 +28,8 @@ def list_failed(records: SQLiteRecordStore) -> dict[str, list[dict[str, Any]]]:
     errors = records.query("ingest_errors", order_by="at DESC")
     flags = records.query("ingest_flags", order_by="at DESC")
     for f in flags:  # flags are stored without a folder; it follows the quarantine layout
-        rel = f"{settings.failed_dir.name}/{f['run_id']}/{safe_name(f['file'])}"
-        f["failed_dir"] = rel if (settings.failed_dir / f["run_id"] / safe_name(f["file"])).is_dir() else None
+        found = next((n for n in name_variants(f["file"]) if (settings.failed_dir / f["run_id"] / n).is_dir()), None)
+        f["failed_dir"] = f"{settings.failed_dir.name}/{f['run_id']}/{found}" if found else None
     entries = file_entries()
     for e in errors:
         e["failed_dir"] = e.get("failed_dir") or None

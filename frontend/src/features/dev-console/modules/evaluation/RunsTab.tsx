@@ -53,7 +53,7 @@ const metricNames = (group: string) => METRICS.filter((m) => m.group === group &
 const GROUP_HELP: Record<string, string> = { retrieval: metricNames('retrieval'), ragas: metricNames('ragas'), tools: 'called the right tools' }
 
 export function RunsTab() {
-  const { runs, sorted, error, active, questions, runningId, selected, select, reload, started, remove } = useRunList()
+  const { runs, sorted, error, removeError, active, questions, runningId, selected, select, reload, started, remove } = useRunList()
   const [removeId, setRemoveId] = useState<string | null>(null)
   const page = useShown(sorted.length, 25)
   const done = useMemo(() => sorted.filter((r) => r.status === 'done'), [sorted])
@@ -78,6 +78,7 @@ export function RunsTab() {
       {active?.status === 'failed' && <p className="eval-msg eval-msg--bad" role="alert">Run "{active.label || active.run_id}" failed{active.error ? `: ${active.error}` : '.'}</p>}
 
       {error && <p className="dc-card dc-error" role="alert">Could not load runs: {error} <button type="button" className="dc-btn dc-btn--sm" onClick={reload}>Retry</button></p>}
+      {removeError && <p className="dc-card dc-error" role="alert">Could not remove the run: {removeError}</p>}
       <section className="dc-card" data-assist-id="eval-runs-table" aria-label="Runs" style={{ marginBottom: 16 }}>
         <div className="dc-card__head"><h2 className="dc-card__title">Runs</h2><span className="dc-faint">{sorted.length} runs</span></div>
         {!runs && !error && <p className="dc-empty" role="status">Loading...</p>}

@@ -3,14 +3,15 @@ check with its retries (`check_and_retry`) and the earlier results the answer po
 takes the runtime as an argument; `chat()` (core/agent/chat.py) orchestrates them. See docs/agent-module.md.
 
 Turn state lives with the code that changes it: `Emitter` numbers the events and records the steps, `Found` holds
-what the tools found (plus the conversation's earlier results), `Tokens` the usage; the check returns an `Outcome`.
+what the tools found (plus the conversation's earlier results); the check returns an `Outcome`. Token usage is not
+turn state: every paid call notes its tokens under the model that answered in the turn's recorder (core/llm/policy.py).
 """
 
 import contextvars
 import json
 import time
 from collections.abc import Generator, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -98,37 +99,6 @@ class Emitter:
 
 
 @dataclass
-class Tokens:
-    """Token usage of the turn (`done.usage`); `crag_*` is the part spent by the CRAG model (the answer check's retry)."""
-
-    input: int = 0
-    output: int = 0
-    crag_input: int = 0
-    crag_output: int = 0
-
-    def add(self, usage: dict | None) -> None:
-        usage = usage or {}
-        self.input += int(usage.get("input_tokens", 0))
-        self.output += int(usage.get("output_tokens", 0))
-
-    def add_crag(self, out: Any) -> Any:
-        """Add the tokens of one structured-output call of the answer check's retry (CRAG model) made with
-        `include_raw=True` and return the parsed object. Stand-ins that ignore `include_raw` return the parsed object
-        itself (no tokens)."""
-        if isinstance(out, dict) and "raw" in out and "parsed" in out:
-            usage = getattr(out["raw"], "usage_metadata", None) or {}
-            tin, tout = int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
-            self.input += tin
-            self.output += tout
-            self.crag_input += tin
-            self.crag_output += tout
-            if out["parsed"] is None and out.get("parsing_error") is not None:
-                raise out["parsing_error"]  # as without include_raw: the caller logs it and keeps what it has
-            return out["parsed"]
-        return out
-
-
-@dataclass
 class Found:
     """What this turn's tools found, and the conversation's earlier results (`earlier`, a follow-up may answer from
     them): the tools called, their ok results, the `result` / `source` ids already sent."""
@@ -177,12 +147,13 @@ class Found:
 
 @dataclass
 class Turn:
-    """One answer turn's state, by owner (see the module docstring); `started` begins its time budget."""
+    """One answer turn's state, by owner (see the module docstring); `started` begins its time budget. `abandoned`:
+    retry calls that missed their deadline and still run, as (future, seconds they may still take)."""
 
     events: Emitter
     found: Found = field(default_factory=Found)
-    tokens: Tokens = field(default_factory=Tokens)
     started: float = field(default_factory=time.perf_counter)
+    abandoned: list[tuple[Future, float]] = field(default_factory=list)
 
 
 @dataclass
@@ -230,7 +201,6 @@ def stream_answer(turn: Turn, runtime: AgentRuntime, content: str, config: dict,
                     if node == "model" and isinstance(msg, AIMessage):
                         if str(msg.text):  # kept for the free-text fallback; the answer is sent after the check
                             parts.append(str(msg.text))
-                        turn.tokens.add(msg.usage_metadata)
                         for call in msg.tool_calls:
                             if call["name"] == SCHEMA_TOOL:
                                 continue
@@ -298,7 +268,6 @@ def _fallback_answer(turn: Turn, question: str, llm: Any, drop_weak: bool) -> st
                 text = str(chunk.text)
                 if text:
                     parts.append(text)
-                turn.tokens.add(getattr(chunk, "usage_metadata", None))
         except Exception as exc:  # noqa: BLE001
             get_logger("agent").warning("fallback answer failed: %s: %s", type(exc).__name__, exc)
             parts = []
@@ -515,22 +484,9 @@ def _results_digest(results: list[ResultData], limit: int = 6000) -> str:
     return "\n".join(lines)[:limit]
 
 
-def _uncounted(llm: Any) -> Any:
-    """The model without its own callbacks, for the answer check's calls: their tokens are added to the turn's usage
-    (`done.usage`), so a usage handler attached to the model (evaluation's translator) must not count them again."""
-    if not getattr(llm, "callbacks", None) or not hasattr(llm, "model_copy"):
-        return llm
-    try:
-        return llm.model_copy(update={"callbacks": None})
-    except Exception:  # noqa: BLE001
-        return llm
-
-
 def retry_model(llm: Any, settings: Settings, timeout: float) -> Any:
     """The CRAG model at the CRAG reasoning effort, each request limited to `timeout` seconds, when it has those
-    settings (a real chat model, or both models of a main + backup pair); else as it is. Never with the model's own
-    callbacks (`_uncounted`)."""
-    llm = _uncounted(llm)
+    settings (a real chat model, or both models of a main + backup pair); else as it is."""
     if isinstance(llm, FallbackChatModel):
         if llm.backup is None:
             return llm.map_models(lambda m: retry_model(m, settings, timeout))
@@ -565,16 +521,18 @@ def _retry_timeout(turn: Turn, settings: Settings) -> float:
     return max(MIN_RETRY_TIMEOUT_S, left)
 
 
-def _invoke_with_deadline(runnable: Any, msgs: Any, timeout: float) -> Any:
+def _invoke_with_deadline(turn: Turn, runnable: Any, msgs: Any, timeout: float) -> Any:
     """`runnable.invoke(msgs)` that gives up after `timeout` seconds (RetryTimeout). The call runs in a worker thread
-    (with this context, so the active profile carries over); on timeout it is left to finish on its own (its own
-    request timeout ends it) and the turn goes on without it."""
+    (with this context, so the active profile and the turn's recorder carry over); on timeout it is left to finish on
+    its own (its own request timeouts end it, within about `timeout` more seconds: the backup's one client retry) and
+    goes to `turn.abandoned`, so the turn line can still count what it spent."""
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="answer-retry")
     try:
         future = pool.submit(contextvars.copy_context().run, runnable.invoke, msgs)
         try:
             return future.result(timeout=timeout)
         except FutureTimeout as exc:
+            turn.abandoned.append((future, timeout))
             raise RetryTimeout(f"no answer within {timeout:.1f} s") from exc
     finally:
         pool.shutdown(wait=False)
@@ -598,9 +556,8 @@ def _regenerate(turn: Turn, question: str, answer: AgentAnswer, result: CheckRes
     # function calling, the same mechanism the agent's ToolStrategy answer uses (verified with the chat model); the
     # json_schema default would send defaults that strict providers reject
     timeout = _retry_timeout(turn, settings)
-    runnable = retry_model(llm, settings, timeout).with_structured_output(_retry_schema(keys), method="function_calling",
-                                                                          include_raw=True)
-    out = turn.tokens.add_crag(_invoke_with_deadline(runnable, msgs, timeout))
+    runnable = retry_model(llm, settings, timeout).with_structured_output(_retry_schema(keys), method="function_calling")
+    out = _invoke_with_deadline(turn, runnable, msgs, timeout)
     if out is None:
         return None
     return _as_answer(out)
@@ -617,9 +574,9 @@ def _research(turn: Turn, question: str, llm: Any, keyword: Any, settings: Setti
     queries: list[str] = []
     if llm is not None:
         try:
-            out = turn.tokens.add_crag(_uncounted(llm).with_structured_output(RetryQueries, include_raw=True).invoke(
+            out = llm.with_structured_output(RetryQueries).invoke(
                 "The search for this question about backend APIs found nothing strong. Write 1 or 2 different search "
-                f"queries (synonyms; the exact METHOD /path if the question names one).\nQuestion: {question}"))
+                f"queries (synonyms; the exact METHOD /path if the question names one).\nQuestion: {question}")
             raw = out.queries if isinstance(out, RetryQueries) else list(out.get("queries", []))
             queries = [q.strip() for q in raw if isinstance(q, str) and q.strip()][:2]
         except ModelUnavailable as exc:  # the CRAG model and its backup both failed: search with the question itself

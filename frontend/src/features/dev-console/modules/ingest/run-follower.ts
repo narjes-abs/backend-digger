@@ -50,7 +50,7 @@ const realClock: Clock = { now: () => Date.now(), setTimeout: (fn, ms) => global
 
 export interface FollowerDeps {
   streamEvents: (runId: string, signal: AbortSignal) => AsyncIterable<IngestEvent>
-  fetchMap: () => Promise<VectorMap>
+  fetchMap: (signal: AbortSignal) => Promise<VectorMap>
   clock?: Clock
 }
 
@@ -66,6 +66,7 @@ export class RunFollower {
   private followed = false
   private mapWanted = false
   private mapSeq = 0
+  private mapAbort?: AbortController
   private lastMapAt: number | null = null
   private mapTimer?: Timer
   private ringTimer?: Timer
@@ -107,8 +108,11 @@ export class RunFollower {
 
   private loadMap() {
     const seq = ++this.mapSeq
+    this.mapAbort?.abort() // a newer load supersedes the one in flight
+    const ac = new AbortController()
+    this.mapAbort = ac
     this.lastMapAt = this.clock.now()
-    return this.deps.fetchMap().then(
+    return this.deps.fetchMap(ac.signal).then(
       (map) => { if (seq === this.mapSeq) this.dispatch({ type: 'map', map }) },
       (e: unknown) => { if (seq === this.mapSeq) this.dispatch({ type: 'mapFailed', message: e instanceof Error ? e.message : 'Could not load the map.' }) },
     )
@@ -163,6 +167,9 @@ export class RunFollower {
   stop() {
     this.abort?.abort()
     this.abort = undefined
+    this.mapSeq++ // a map load still in flight is cancelled and its late result dropped
+    this.mapAbort?.abort()
+    this.mapAbort = undefined
     this.clearMapTimer()
     this.clock.clearTimeout(this.ringTimer)
   }

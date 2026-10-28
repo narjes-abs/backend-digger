@@ -1,9 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { failedErrorUrl, feedFileHref, feedMock, getMockFile, mockFolderName, openMockFolder, parseSse, rawFileUrl, streamRunEvents } from './ingest-api'
+import { failedErrorUrl, feedFileHref, feedMock, getMockFile, mockFolderName, openMockFolder, parseSse, rawFileUrl, streamRunEvents, uploadFiles } from './ingest-api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+})
+
+describe('upload call', () => {
+  it('sends the custom header that makes the browser preflight a cross-site upload', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ run_id: 'r1', files: ['a.md'] }), { status: 202 }))
+    vi.stubGlobal('fetch', f)
+    await uploadFiles([new File(['x'], 'a.md')], true)
+    const [url, init] = f.mock.calls[0]
+    expect(String(url)).toMatch(/\/ingest\/upload\?slow=true$/)
+    expect(init.method).toBe('POST')
+    expect(init.headers['X-Requested-With']).toBe('backend-digger')
+    expect(init.headers['Content-Type']).toBeUndefined() // the browser sets the multipart boundary itself
+  })
 })
 
 describe('mock feed calls', () => {

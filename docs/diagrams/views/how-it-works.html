@@ -171,27 +171,33 @@ const MAP = {
     EXTERNAL:{glyph:'◌',label:'External'}, QUARANTINE:{glyph:'⊗',label:'Quarantine'}
   },
 
-  /* views: layout = columns left to right. Items: node id | {gap:n} | {group,label,cols:[[items],...]} */
+  /* views: layout = columns left to right. Items: node id | {gap:n} | {group,label,cols:[[items],...]}
+     or grid = {id:[col,row]} with route:'ortho'; then each edge names its exit and entry side and where along it (out:'t.4' = top, 40% in)
+     and an optional via track in grid units (a row for top/bottom exits, a column for left/right exits) and lf = label spot on its longest leg. */
   views: {
     root: { name:'Backend Digger', info:'The whole system in a few blocks. A developer feeds the knowledge base, tunes the chat, runs evaluation and asks the assistant; users chat against the knowledge base; Monitoring collects logs and feedback and shows them back to the developer. Open a block to see its parts.',
-      layout:[ {items:[{gap:1},'developer',{gap:1},'assistant']}, {items:[{gap:.2},'ingest',{gap:.8},'monitoring']}, {items:[{gap:.2},'kb',{gap:1.8},'openrouter']}, {items:[{gap:1},'chat','eval']}, {items:[{gap:1},'user']} ],
+      /* Lanes left to right: who feeds it (Developer, its Assistant, OpenRouter), Ingest, Knowledge base, Chat (with its User), Evaluation.
+         Monitoring sits above the pipeline it reads from. Developer, Monitoring and OpenRouter each link to Ingest, Chat and Evaluation,
+         a K3,3 that no flat drawing can untangle, so Evaluation → Monitoring crosses Developer → Chat once. */
+      route:'ortho',
+      grid:{ developer:[0,1], assistant:[0,2], openrouter:[0,3], ingest:[1,1], monitoring:[2,0], kb:[2,1], chat:[3,1], user:[3,2], eval:[4,1] },
       edges:[
-        {from:'developer',to:'ingest',label:'console upload'},
-        {from:'developer',to:'chat',label:'tunes Pipeline profiles'},
-        {from:'developer',to:'eval',label:'starts runs'},
-        {from:'developer',to:'assistant',label:'asks / answers',both:true},
-        {from:'ingest',to:'kb',label:'chunks, vectors, keywords'},
-        {from:'kb',to:'chat',label:'retrieved chunks'},
-        {from:'user',to:'chat',label:'question / answer',both:true},
-        {from:'openrouter',to:'ingest',label:'embeddings'},
-        {from:'openrouter',to:'chat',label:'models'},
-        {from:'openrouter',to:'eval',label:'judge'},
-        {from:'openrouter',to:'assistant',label:'model + embeddings'},
-        {from:'eval',to:'chat',label:'runs the agent'},
-        {from:'chat',to:'monitoring',label:'logs, feedback'},
-        {from:'ingest',to:'monitoring',label:'logs'},
-        {from:'eval',to:'monitoring',label:'logs, run results'},
-        {from:'monitoring',to:'developer',label:'Overview'}
+        {from:'developer',to:'ingest',label:'console upload',out:'r',in:'l'},
+        {from:'developer',to:'chat',label:'tunes Pipeline profiles',out:'t.4',in:'t.7',via:-.3},
+        {from:'developer',to:'eval',label:'starts runs',out:'t.15',in:'t.7',via:-.45},
+        {from:'developer',to:'assistant',label:'asks / answers',both:true,out:'b',in:'t'},
+        {from:'ingest',to:'kb',label:'chunks, vectors, keywords',out:'r',in:'l'},
+        {from:'kb',to:'chat',label:'retrieved chunks',out:'r',in:'l'},
+        {from:'user',to:'chat',label:'question / answer',both:true,out:'t',in:'b'},
+        {from:'openrouter',to:'ingest',label:'embeddings',out:'r.3',in:'b'},
+        {from:'openrouter',to:'chat',label:'models',out:'r.5',in:'l.8',via:2.78},
+        {from:'openrouter',to:'eval',label:'judge',out:'r.7',in:'b',lf:.75},
+        {from:'openrouter',to:'assistant',label:'model + embeddings',out:'t',in:'b'},
+        {from:'eval',to:'chat',label:'runs the agent',out:'l',in:'r'},
+        {from:'chat',to:'monitoring',label:'logs, feedback',out:'t.2',in:'r.7'},
+        {from:'ingest',to:'monitoring',label:'logs',out:'t',in:'l'},
+        {from:'eval',to:'monitoring',label:'logs, run results',out:'t.25',in:'r.3',lf:.25},
+        {from:'monitoring',to:'developer',label:'Overview',out:'t',in:'t.75',via:-.15}
       ]},
 
     ingest: { name:'Ingest', parent:'root', parentNode:'ingest', info:'Each uploaded file passes six stages: received, loading, chunking, embedding, writing vectors, saving. Every stage has a guard; one bad file never stops the rest.',
@@ -658,6 +664,7 @@ function viewEdges(v) {
 /* ===================== RENDERER (how it is drawn) ===================== */
 const GHH = 66, GGY = 26;
 const NW = 232, NH = 92, GX = 130, GY = 66, GXG = 70, GP = 18, GH = 32, HDR = 34, OFF = 90;
+const GRX = 180, GRY = 60, GRTOP = 80;
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = id => document.getElementById(id);
 const vp = $('viewport');
@@ -676,8 +683,8 @@ function layoutNodeIds(items, out) {
 }
 for (const [vid, v] of Object.entries(VIEWS)) {
   v.id = vid;
-  v.order = [];
-  v.layout.forEach(c => layoutNodeIds(c.items, v.order));
+  v.order = v.grid ? Object.keys(v.grid) : [];
+  if (!v.grid) v.layout.forEach(c => layoutNodeIds(c.items, v.order));
   v.order.forEach(n => { home[n] = vid; });
 }
 function depthChain(vid) { const c = []; while (vid) { c.unshift(vid); vid = VIEWS[vid].parent; } return c; }
@@ -709,7 +716,15 @@ function placeCol(col, x, y, out, colW) {
     cy += m.h + GY;
   });
 }
+function layoutGrid(v) {
+  const out = {rects: {}, groups: [], headers: [], gx: c => c * (NW + GRX), gy: r => GRTOP + r * (NH + GRY)};
+  for (const [id, [c, r]] of Object.entries(v.grid)) out.rects[id] = {x: out.gx(c), y: out.gy(r), w: NW, h: NH};
+  const rs = Object.values(out.rects);
+  out.width = Math.max(...rs.map(r => r.x + r.w)); out.height = Math.max(...rs.map(r => r.y + r.h));
+  return out;
+}
 function layoutView(v) {
+  if (v.grid) return layoutGrid(v);
   const out = {rects: {}, groups: [], headers: []};
   const titled = v.layout.some(c => c.title);
   const cols = v.layout.map(c => ({title: c.title, ...measureCol(c.items)}));
@@ -768,6 +783,32 @@ function ports(a, b, e) {
           mid: [(p0[0] + 3 * c1[0] + 3 * c2[0] + p3[0]) / 8, (p0[1] + 3 * c1[1] + 3 * c2[1] + p3[1]) / 8]};
 }
 
+function sidePt(r, spec) {
+  const s = spec[0], f = spec.length > 1 ? parseFloat(spec.slice(1)) : .5;
+  return s === 't' ? [r.x + r.w * f, r.y] : s === 'b' ? [r.x + r.w * f, r.y + r.h] : s === 'l' ? [r.x, r.y + r.h * f] : [r.x + r.w, r.y + r.h * f];
+}
+function ortho(a, b, e, lay) {
+  const p0 = sidePt(a, e.out), p3 = sidePt(b, e.in), v0 = 'tb'.includes(e.out[0]), v3 = 'tb'.includes(e.in[0]);
+  let pts;
+  if (v0 && v3) { const y = e.via != null ? lay.gy(e.via) + OFF : (p0[1] + p3[1]) / 2; pts = [p0, [p0[0], y], [p3[0], y], p3]; }
+  else if (!v0 && !v3) { const x = e.via != null ? lay.gx(e.via) + OFF : (p0[0] + p3[0]) / 2; pts = [p0, [x, p0[1]], [x, p3[1]], p3]; }
+  else pts = v0 ? [p0, [p0[0], p3[1]], p3] : [p0, [p3[0], p0[1]], p3];
+  pts = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > .5);
+  pts = pts.filter((p, i) => i === 0 || i === pts.length - 1 || Math.abs((p[0] - pts[i - 1][0]) * (pts[i + 1][1] - p[1]) - (p[1] - pts[i - 1][1]) * (pts[i + 1][0] - p[0])) > .5);
+  const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+  let d = 'M' + f(pts[0]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [p, c, n] = [pts[i - 1], pts[i], pts[i + 1]], d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), d2 = Math.hypot(n[0] - c[0], n[1] - c[1]);
+    const r = Math.min(12, d1 / 2, d2 / 2), at = (q, len) => [c[0] + (q[0] - c[0]) * r / len, c[1] + (q[1] - c[1]) * r / len];
+    d += ` L${f(at(p, d1))} Q${f(c)} ${f(at(n, d2))}`;
+  }
+  d += ' L' + f(pts[pts.length - 1]);
+  let li = 0;
+  for (let i = 1; i + 1 < pts.length; i++) if (Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) > Math.hypot(pts[li + 1][0] - pts[li][0], pts[li + 1][1] - pts[li][1])) li = i;
+  const t = e.lf ?? .5, s0 = pts[li], s1 = pts[li + 1];
+  return {d, mid: [s0[0] + (s1[0] - s0[0]) * t, s0[1] + (s1[1] - s0[1]) * t]};
+}
+
 /* state */
 const S = {view: null, node: null, k: 1, x: 0, y: 0, mode: 'fit', layer: null, lay: null};
 
@@ -816,7 +857,7 @@ function buildLayer(vid) {
   const off = r => ({x: r.x + OFF, y: r.y + OFF, w: r.w, h: r.h});
   viewEdges(v).forEach(e => {
     const a = rect(e.from), b = rect(e.to); if (!a || !b) return;
-    const pr = ports(off(a), off(b), e);
+    const pr = v.route === 'ortho' && e.out ? ortho(off(a), off(b), e, lay) : ports(off(a), off(b), e);
     addPath(pr.d, e.dashed, e.both);
     if (e.label) labels.push({t: e.label, x: pr.mid[0], y: pr.mid[1]});
   });

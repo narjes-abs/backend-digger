@@ -10,10 +10,13 @@ call is never shown as a tool call. Every failure becomes `error` + `done`; noth
 The agent run, the check and its retries are the answer turn (core/agent/turn.py); this module orchestrates it.
 """
 
+import contextvars
 import dataclasses
+import threading
 import time
 import uuid
 from collections.abc import Generator, Iterator
+from concurrent.futures import wait
 from dataclasses import dataclass
 from typing import Any
 
@@ -40,13 +43,14 @@ from core.contracts.chat_events import (
     DoneEvent,
     ErrorData,
     ErrorEvent,
+    ModelUsage,
     ResultData,
     TokenData,
     TokenEvent,
     Usage,
 )
 from core.guards.input_check import GuardError, validate_question
-from core.llm.policy import new_recorder, use_recorder
+from core.llm.policy import new_recorder, tokens_of, use_recorder
 from core.logs import get_logger, log_event
 from core.profiles import resolve_settings, use_profile
 from core.retrieval.query_translation import rewrite_followup, split_question
@@ -211,54 +215,92 @@ def chat(
     `search` is the answer check's extra search (`search_knowledge_base` by default). The settings come from the
     profile `profile_id` (default: the active one) unless `settings` is given."""
     turn = Turn(Emitter(session_id))
-    status = "ok"
+    status = "cancelled"  # until the stream ends on its own (a client that leaves closes it at a `yield`)
     message_id = uuid.uuid4().hex
     recorder = new_recorder()
     resolved: Settings | None = None
     reply: _Reply | None = None
+    ms: int | None = None
     try:
-        resolved = settings or resolve_settings(profile_id)
-        inner = _run(turn, message, focus_id, runtime, keyword, records, resolved, use_default_agent=settings is None,
-                     search=search)
-        while True:  # the profile is set only while the generator runs, so the agent's tools search with it
-            with use_profile(profile_id), use_turn_settings(resolved), use_recorder(recorder):
-                try:
-                    event = next(inner)
-                except StopIteration as stop:
-                    reply = stop.value
-                    break
-            yield event
-    except GuardError as exc:
-        status = f"blocked:{exc.code}"
-        yield turn.events.ev(ErrorEvent, ErrorData(code=exc.code, message=exc.message, recoverable=True))
-    except Exception as exc:  # noqa: BLE001  the stream must always end with `done`
-        status = f"error:{type(exc).__name__}"
-        log_event(get_logger("agent"), "ERROR", "turn failed", session=session_id, error=f"{type(exc).__name__}: {exc}")
-        yield turn.events.ev(ErrorEvent, _friendly(exc))
-    found, tokens = turn.found, turn.tokens
-    ms = round((time.perf_counter() - turn.started) * 1000)
+        try:
+            resolved = settings or resolve_settings(profile_id)
+            inner = _run(turn, message, focus_id, runtime, keyword, records, resolved,
+                         use_default_agent=settings is None, search=search)
+            while True:  # the profile is set only while the generator runs, so the agent's tools search with it
+                with use_profile(profile_id), use_turn_settings(resolved), use_recorder(recorder):
+                    try:
+                        event = next(inner)
+                    except StopIteration as stop:
+                        reply = stop.value
+                        break
+                yield event
+            status = "ok"
+        except GuardError as exc:
+            status = f"blocked:{exc.code}"
+            yield turn.events.ev(ErrorEvent, ErrorData(code=exc.code, message=exc.message, recoverable=True))
+        except Exception as exc:  # noqa: BLE001  the stream must always end with `done`
+            status = f"error:{type(exc).__name__}"
+            log_event(get_logger("agent"), "ERROR", "turn failed", session=session_id,
+                      error=f"{type(exc).__name__}: {exc}")
+            yield turn.events.ev(ErrorEvent, _friendly(exc))
+        found = turn.found
+        ms = round((time.perf_counter() - turn.started) * 1000)
+        ok = status == "ok" and reply is not None
+        if ok and reply.outcome.final is not None:
+            _save_answer(session_id, message_id, reply, found.results)
+        yield turn.events.ev(DoneEvent, DoneData(
+            message_id=message_id,
+            usage=_usage(tokens_of(recorder)),
+            follow_ups=reply.follow_ups if ok else None,
+            coverage=_coverage(reply.records) if ok and found.used_retrieval else None,
+            answer_check=reply.outcome.check if ok else None,
+            model=recorder["agent"],  # only a model that answered; omitted (None) when none did
+        ))
+    finally:  # also when the client left mid-stream: every turn writes its `turn` line, once
+        _log_turn(turn, recorder, status, resolved, ms)
+
+
+def _usage(tokens: list[tuple[str, str, int, int]]) -> Usage:
+    return Usage(input_tokens=sum(t[2] for t in tokens), output_tokens=sum(t[3] for t in tokens),
+                 by_model=[ModelUsage(use=u, model=m or None, input_tokens=i, output_tokens=o) for u, m, i, o in tokens])
+
+
+def _log_turn(turn: Turn, recorder: dict, status: str, resolved: Settings | None, ms: int | None) -> None:
+    """The agent's `turn` line (read by the Usage analytics, core/analytics/usage.py): `input_tokens` / `output_tokens`
+    are every paid call of the turn, `by_model` splits them as `use|model|in|out` entries (priced each at its own
+    model), `model` is the agent model that answered, `crag_*` the answer check's retry. A retry that missed its
+    deadline still runs and is paid, though `done` went without it: the line is then written from a background thread
+    once it ends (bounded by its timeout), so the stream closes at once and its tokens are still counted."""
+    ms = ms if ms is not None else round((time.perf_counter() - turn.started) * 1000)
+    if not turn.abandoned:
+        _write_turn(turn, recorder, status, resolved, ms)
+        return
+
+    def after_abandoned() -> None:
+        wait([f for f, _ in turn.abandoned], timeout=max(left for _, left in turn.abandoned))
+        _write_turn(turn, recorder, status, resolved, ms)
+
+    ctx = contextvars.copy_context()  # the line keeps this request's run fields
+    threading.Thread(target=ctx.run, args=(after_abandoned,), name="turn-log", daemon=True).start()
+
+
+def _write_turn(turn: Turn, recorder: dict, status: str, resolved: Settings | None, ms: int) -> None:
+    tokens = tokens_of(recorder)
+    usage = _usage(tokens)
     model = recorder["agent"] or (resolved.chat_model if resolved is not None else None)
-    crag = {}
-    if tokens.crag_input or tokens.crag_output:
+    crag = [t for t in tokens if t[0] == "crag"]
+    fields: dict[str, Any] = {}
+    if crag:
         crag_model = next((m for u, m in reversed(recorder["calls"]) if u == "crag"), None) or \
             (resolved.llm_crag_model if resolved is not None else None)
-        crag = {"crag_model": crag_model or "-", "crag_input_tokens": tokens.crag_input,
-                "crag_output_tokens": tokens.crag_output}
-    log_event(get_logger("agent"), "INFO" if status == "ok" else "WARN", "turn", session=session_id,
-              tools=",".join(found.tools) or "-", ms=ms, input_tokens=tokens.input, output_tokens=tokens.output,
-              results=len(found.results), status=status, model=model or "-", steps=",".join(turn.events.steps) or "-",
-              **crag)
-    ok = status == "ok" and reply is not None
-    if ok and reply.outcome.final is not None:
-        _save_answer(session_id, message_id, reply, found.results)
-    yield turn.events.ev(DoneEvent, DoneData(
-        message_id=message_id,
-        usage=Usage(input_tokens=tokens.input, output_tokens=tokens.output),
-        follow_ups=reply.follow_ups if ok else None,
-        coverage=_coverage(reply.records) if ok and found.used_retrieval else None,
-        answer_check=reply.outcome.check if ok else None,
-        model=recorder["agent"],  # only a model that answered; omitted (None) when none did
-    ))
+        fields = {"crag_model": crag_model or "-", "crag_input_tokens": sum(t[2] for t in crag),
+                  "crag_output_tokens": sum(t[3] for t in crag)}
+    if tokens:
+        fields["by_model"] = ",".join(f"{u}|{m or '-'}|{i}|{o}" for u, m, i, o in tokens)
+    found = turn.found
+    log_event(get_logger("agent"), "INFO" if status == "ok" else "WARN", "turn", session=turn.events.session_id,
+              tools=",".join(found.tools) or "-", ms=ms, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens, results=len(found.results),
+              status=status, model=model or "-", steps=",".join(turn.events.steps) or "-", **fields)
 
 
 def _save_answer(session_id: str, message_id: str, reply: _Reply, results: list[ResultData]) -> None:
@@ -282,7 +324,8 @@ def _run(turn: Turn, message: str, focus_id: str | None, runtime: AgentRuntime |
 
         settings = resolve_uses(settings, ("chat", "crag"), question)
         runtime = runtime_for(settings) if use_default_agent else default_runtime()
-    runtime = dataclasses.replace(runtime, keyword=keyword or runtime.keyword, records=records or runtime.records)
+    runtime = dataclasses.replace(runtime, llm=_uncounted(runtime.llm), keyword=keyword or runtime.keyword,
+                                  records=records or runtime.records)
     agent, llm, out = runtime.agent, runtime.llm, turn.events
     config = {"configurable": {"thread_id": out.session_id}, "recursion_limit": RECURSION_LIMIT}
 
@@ -316,6 +359,17 @@ def _run(turn: Turn, message: str, focus_id: str | None, runtime: AgentRuntime |
     _remember_answer(agent, config, outcome.text)
     follow_ups = make_follow_ups(llm, standalone, outcome.text, turn.found.results) if outcome.text.strip() else None
     return _Reply(question, outcome, follow_ups, runtime.records)
+
+
+def _uncounted(llm: Any) -> Any:
+    """The model without its own callbacks for this turn: every call's tokens are in `done.usage` already (the
+    recorder), so a usage handler attached to the model (evaluation's translator meter) must not count them again."""
+    if not getattr(llm, "callbacks", None) or not hasattr(llm, "model_copy"):
+        return llm
+    try:
+        return llm.model_copy(update={"callbacks": None})
+    except Exception:  # noqa: BLE001
+        return llm
 
 
 def _remember_answer(agent: Any, config: dict, text: str) -> None:

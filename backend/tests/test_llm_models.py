@@ -9,7 +9,14 @@ from datetime import UTC, datetime
 import httpx
 import openai
 import pytest
-from fakes import STUB_TOOLS, ScriptedChatModel, TranslatorLLM, make_env, tool_msg
+from fakes import (
+    STUB_TOOLS,
+    ScriptedChatModel,
+    TranslatorLLM,
+    counted_llm,
+    make_env,
+    tool_msg,
+)
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel
 
@@ -263,13 +270,13 @@ def test_agent_both_failing_is_model_unavailable(tmp_data_dir):
 
 def test_crag_retry_uses_the_crag_model(tmp_data_dir):
     chat_llm = TranslatorLLM(answers=[GOOD])
-    crag_llm = TranslatorLLM(answers=[GOOD], usage={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10})
+    crag_llm = counted_llm(tool_msg(("AgentAnswer", GOOD), usage={"input_tokens": 7, "output_tokens": 3}), model_id=BACKUP)
     env, *_ = agent_env(tmp_data_dir, [SEARCH, answer_msg(INVENTED)], [], llm=chat_llm)
     ev = run(env, crag_llm=crag_llm)
     assert ev[-1].data.answer_check.status == "retried"
-    assert len(crag_llm.retry_prompts) == 1 and chat_llm.retry_prompts == []
+    assert crag_llm.main.calls == 1 and chat_llm.retry_prompts == []
     turn = [ln for ln in log_lines() if " turn " in ln][-1]
-    assert "crag_input_tokens=7" in turn and "crag_output_tokens=3" in turn and "crag_model=" in turn
+    assert f"crag_model={BACKUP} crag_input_tokens=7 crag_output_tokens=3" in turn
 
 
 def test_crag_retry_failing_on_both_models_is_partial_with_retry_failed(tmp_data_dir):
@@ -413,6 +420,92 @@ def test_usage_cost_per_model(tmp_path):
     r = usage.usage_report(agent, NOW, "24h", "openai/gpt-4.1-mini")  # lines without model= at the chat model's price
     assert r["totals"]["cost"] == pytest.approx(1.00 + 0.40 + (0.25 + 1.00))
     assert sum(p["cost"] for p in r["points"]) == pytest.approx(r["totals"]["cost"])
+
+
+def test_usage_cost_prices_each_by_model_part_at_its_own_model(tmp_path):
+    """A turn whose agent fell back mid-turn and whose translation ran on another model: each part at its price; a
+    part whose model is not known at the answering model's."""
+    from core.analytics import usage
+
+    agent = _entries(tmp_path, [
+        ("2026-10-25T09:00:00.000Z INFO  [agent] turn session=a tools=- ms=1 input_tokens=3000000 output_tokens=1000000 "
+         "results=0 status=ok model=anthropic/claude-haiku-4.5 crag_model=anthropic/claude-haiku-5.5 "
+         "crag_input_tokens=1000000 crag_output_tokens=0 by_model=chat|openai/gpt-5-mini|1000000|0,"
+         "chat|anthropic/claude-haiku-4.5|0|1000000,crag|anthropic/claude-haiku-5.5|1000000|0,jev|-|1000000|0"),
+    ])
+    r = usage.usage_report(agent, NOW, "24h", "openai/gpt-4.1-mini")
+    assert r["totals"]["cost"] == pytest.approx(0.25 + 5.00 + 0.10 + 1.00)
+    assert r["totals"]["tokens_in"] == 3_000_000
+
+
+def test_a_mid_turn_fallback_counts_each_models_tokens_under_that_model(tmp_data_dir, monkeypatch):
+    monkeypatch.setenv("LLM_BACKUP_COOLDOWN_S", "0")
+    env, *_ = agent_env(tmp_data_dir, [SEARCH, status_error(503)], [answer_msg(GOOD)])
+    ev = run(env)
+    usage = ev[-1].data.usage
+    assert [(p.use, p.model, p.input_tokens, p.output_tokens) for p in usage.by_model] == \
+        [("chat", MAIN, 10, 5), ("chat", BACKUP, 10, 5)]
+    assert (usage.input_tokens, usage.output_tokens) == (20, 10) and ev[-1].data.model == BACKUP
+    turn = [ln for ln in log_lines() if " turn " in ln][-1]
+    assert f"by_model=chat|{MAIN}|10|5,chat|{BACKUP}|10|5" in turn
+
+
+def test_an_abandoned_crag_retry_still_counts_in_the_turn_line(tmp_data_dir, monkeypatch):
+    """The retry misses its deadline and the turn answers without it (the stream does not wait), but the call still
+    runs and is paid: the `turn` line is written once it ends and counts its tokens."""
+    import threading
+    import time
+
+    import core.agent.turn as turn_mod
+
+    monkeypatch.setattr(turn_mod, "_retry_timeout", lambda turn, settings: 0.2)
+    release = threading.Event()
+
+    class Slow(ScriptedChatModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            release.wait(2)
+            return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+    crag = FallbackChatModel(main=Slow(script=[tool_msg(("AgentAnswer", GOOD), usage={"input_tokens": 7, "output_tokens": 3})]),
+                             use="crag", main_id=BACKUP)
+    env, *_ = agent_env(tmp_data_dir, [SEARCH, answer_msg(INVENTED)], [])
+    from core.agent.chat import chat
+
+    t0 = time.perf_counter()
+    events = list(chat("s1", "Which APIs does checkout use?", None, runtime=replace(env["runtime"], crag=crag),
+                       settings=settings()))
+    assert time.perf_counter() - t0 < 1.5  # the stream closed without waiting for the abandoned call
+    done = events[-1].data
+    assert done.answer_check.reasons[-1] == "retry_timeout" and [p.use for p in done.usage.by_model] == ["chat"]
+    release.set()  # the retry finishes after the stream ended
+    path, turns = get_settings().logs_dir / "agent.log", []
+    for _ in range(50):  # the line comes from a background thread; each record is flushed as it is written
+        turns = [ln for ln in path.read_text().splitlines() if " turn " in ln] if path.exists() else []
+        if turns:
+            break
+        time.sleep(0.05)
+    assert len(turns) == 1
+    assert f"crag_model={BACKUP} crag_input_tokens=7 crag_output_tokens=3" in turns[0] and "input_tokens=27 " in turns[0]
+
+
+def test_runtime_key_covers_timeout_and_cooldown_and_keeps_few_runtimes(monkeypatch):
+    import core.agent.runtime as rt
+
+    built: list[tuple] = []
+    monkeypatch.setattr(rt, "_chat_runtime", lambda s, *a: built.append(rt.runtime_key(s)) or rt.AgentRuntime(agent=s))
+    rt.reset_runtimes()
+    try:
+        base = get_settings()
+        assert rt.runtime_key(replace(base, request_timeout=base.request_timeout + 1)) != rt.runtime_key(base)
+        assert rt.runtime_key(replace(base, llm_backup_cooldown_s=base.llm_backup_cooldown_s + 1)) != rt.runtime_key(base)
+        first = rt.runtime_for(replace(base, request_timeout=999))
+        assert first.agent.request_timeout == 999 and rt.runtime_for(replace(base, request_timeout=999)) is first
+        for i in range(rt.MAX_PROFILE_RUNTIMES):
+            rt.runtime_for(replace(base, request_timeout=1000 + i))
+        assert len(rt._by_key) == rt.MAX_PROFILE_RUNTIMES
+        assert rt.runtime_for(replace(base, request_timeout=999)) is not first  # least recently used: evicted, rebuilt
+    finally:
+        rt.reset_runtimes()
 
 
 def test_errors_report_counts_fallbacks(tmp_path):

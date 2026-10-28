@@ -80,6 +80,16 @@ class ChromaVectorStore:
         with self._lock:
             self._chroma.delete(where=where)
 
+    def delete_stale(self, doc_id: str, keep_ids: Sequence[str]) -> int:
+        """Delete the chunks of one document whose ids are not in `keep_ids`; returns how many were removed."""
+        with self._lock:
+            old = self._chroma._collection.get(where={"doc_id": doc_id}, include=[])["ids"]
+            keep = set(keep_ids)
+            stale = [i for i in old if i not in keep]
+            if stale:
+                self._chroma.delete(ids=stale)
+            return len(stale)
+
     def similarity_search(
         self, query: str, k: int = 4, filter: dict[str, Any] | None = None
     ) -> list[tuple[Document, float]]:

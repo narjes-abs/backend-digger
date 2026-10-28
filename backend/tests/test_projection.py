@@ -148,3 +148,45 @@ def test_api_map_query_chunk(client):
     assert c["text"].startswith("POST") and c["metadata"]["team"] == "orders"
     assert client.get("/vectors/chunk", params={"id": "nope"}).status_code == 404
     assert client.post("/vectors/query", json={"query": ""}).status_code == 422
+
+
+def test_duplicates_are_capped_per_chunk():
+    v = np.tile(np.array([[1.0, 0.0, 0.0]]), (40, 1))  # 40 identical chunks: 780 pairs without a cap
+    pairs = duplicate_pairs(v, max_per_chunk=3)
+    assert len(pairs) <= 40 * 3
+    count = np.zeros(40, dtype=int)
+    for i, j, _ in pairs:
+        count[i] += 1
+        count[j] += 1
+    assert count.min() >= 1  # every chunk that has a duplicate is still marked
+
+
+def test_cap_keeps_the_most_similar_pair():
+    v = np.array([[1.0, 0, 0], [0.999, 0.05, 0], [0.99, 0.14, 0], [0.98, 0.2, 0]])
+    pairs = duplicate_pairs(v, threshold=0.9, max_per_chunk=1)
+    assert pairs[0][:2] == (0, 1)
+
+
+def test_projection_is_built_outside_the_lock(monkeypatch):
+    from core.retrieval import projection as proj
+
+    emb = DeterministicFakeEmbedding(size=8)
+
+    class Store:
+        def snapshot(self, with_vectors=True):
+            out = {"ids": ["a", "b"], "documents": ["x", "y"], "metadatas": [{"indexed_at": "1"}, {"indexed_at": "1"}]}
+            if with_vectors:
+                out["embeddings"] = [emb.embed_query("x"), emb.embed_query("y")]
+            return out
+
+    p = proj.VectorProjector(Store())
+    held = []
+    real = proj.build_projection
+
+    def spy(*a):
+        held.append(p._lock.locked())  # the cache lock must be free while the map is computed
+        return real(*a)
+
+    monkeypatch.setattr(proj, "build_projection", spy)
+    assert p.get().ids == ["a", "b"] and held == [False]
+    assert p.get() is p.get() and held == [False]  # cached

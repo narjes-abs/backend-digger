@@ -1,4 +1,4 @@
-import type { AnswerCheck, AnswerData, ChatEvent } from '../../../../api/types'
+import type { AnswerCheck, AnswerData, ChatEvent, Usage } from '../../../../api/types'
 import { FIRST_LINE, pushProgress } from '../../../chat-page/progress-logic'
 import type { DebugTrace } from '../../../../api/dev-types'
 import type { Pricing } from '../../../../api/playground-api'
@@ -54,6 +54,19 @@ export function estimateCost(inputTokens: number, outputTokens: number, pricing?
   return (inputTokens * p.in + outputTokens * p.out) / 1_000_000
 }
 
+/** USD of a turn's `done.usage`: each `by_model` part at its own model's price (a part whose model is not known at
+ * the answering `model`'s); from an older backend without `by_model`, the totals at `model`'s. Null when a price is unknown. */
+function usageCost(usage: Usage | undefined, pricing?: Pricing | null, model?: string | null): number | null {
+  const parts = usage?.by_model?.length ? usage.by_model : [{ model, input_tokens: usage?.input_tokens ?? 0, output_tokens: usage?.output_tokens ?? 0 }]
+  let total = 0
+  for (const p of parts) {
+    const c = estimateCost(p.input_tokens, p.output_tokens, pricing, p.model ?? model)
+    if (c === null) return null
+    total += c
+  }
+  return total
+}
+
 /** Folds the events of one answer into a debug trace. `totalMs` is the arrival time of the last event unless given. */
 export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | null; totalMs?: number } = {}): PlaygroundTrace {
   const stages: Array<{ stage: string; label: string; start: number }> = []
@@ -63,8 +76,7 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
   let answer = ''
   let structured: AnswerData | null = null
   let progress = [FIRST_LINE]
-  let inputTokens = 0
-  let outputTokens = 0
+  let usage: Usage | undefined
   let error: string | null = null
   let done = false
   let check: AnswerCheck | null = null
@@ -85,15 +97,16 @@ export function foldEvents(events: TimedEvent[], opts: { pricing?: Pricing | nul
       case 'answer': structured = event.data; break
       case 'token': answer += event.data.text; break
       case 'error': error = event.data.message; break
-      case 'done': done = true; check = event.data.answer_check ?? null; inputTokens = event.data.usage?.input_tokens ?? 0; outputTokens = event.data.usage?.output_tokens ?? 0; model = event.data.model ?? null; break
+      case 'done': done = true; check = event.data.answer_check ?? null; usage = event.data.usage; model = event.data.model ?? null; break
     }
   }
   const totalMs = opts.totalMs ?? last
   const closed: TraceStageItem[] = stages.map((s, i) => ({ stage: s.stage, label: s.label, ms: Math.max(0, Math.round((stages[i + 1]?.start ?? totalMs) - s.start)) }))
   const searched = [...tools.values()].some((t) => t.ok !== null)
   return {
-    answer, structured, progress, stages: closed, tools: [...tools.values()], sources, results, inputTokens, outputTokens, model,
-    cost: estimateCost(inputTokens, outputTokens, opts.pricing, model), totalMs: Math.round(totalMs),
+    answer, structured, progress, stages: closed, tools: [...tools.values()], sources, results,
+    inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0, model,
+    cost: usageCost(usage, opts.pricing, model), totalMs: Math.round(totalMs),
     noGoodMatch: !error && (results.length === 0 && sources.length === 0) && (searched || done),
     error, done, check,
   }

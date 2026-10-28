@@ -309,20 +309,24 @@ def test_generation_retry_works_from_trimmed_results():
 
 def test_check_and_retry_runs_on_the_given_runtime_without_a_stream():
     """The retry model comes from the runtime (crag, else llm); its tokens count as CRAG tokens of the turn."""
+    from fakes import counted_llm
+
     from core.agent.answer import AgentAnswer
     from core.agent.runtime import AgentRuntime
     from core.agent.turn import Draft, Emitter, Found, Turn, check_and_retry
+    from core.llm.policy import tokens_of, use_recorder
 
     chat_llm = TranslatorLLM(answers=[GOOD])
-    crag = TranslatorLLM(answers=[GOOD], usage={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10})
+    crag = counted_llm(tool_msg(("AgentAnswer", GOOD), usage={"input_tokens": 7, "output_tokens": 3}), model_id="m-crag")
     turn = Turn(Emitter("s-rt", seq=5), found=Found(results=[_result("POST /v2/checkout", 0.9, "a")]))
-    events, out = drain(check_and_retry(turn, Draft(AgentAnswer.model_validate(INVENTED)), "q",
-                                        AgentRuntime(agent=None, llm=chat_llm, crag=crag), settings()))
+    with use_recorder() as rec:
+        events, out = drain(check_and_retry(turn, Draft(AgentAnswer.model_validate(INVENTED)), "q",
+                                            AgentRuntime(agent=None, llm=chat_llm, crag=crag), settings()))
     assert [(e.seq, e.data.step) for e in events] == [(5, "recheck")] and turn.events.steps == ["recheck"]
     assert out.check.status == "retried" and out.check.reasons == ["unknown_api"]
     assert [i.api_key for i in out.final.items] == ["POST /v2/checkout"] and out.text.startswith("Checkout uses one API.")
-    assert len(crag.retry_prompts) == 1 and chat_llm.retry_prompts == []
-    assert (turn.tokens.input, turn.tokens.crag_input, turn.tokens.crag_output) == (7, 7, 3)
+    assert crag.main.calls == 1 and chat_llm.retry_prompts == []
+    assert tokens_of(rec) == [("crag", "m-crag", 7, 3)]
 
 
 def test_retry_turn_event_order(tmp_data_dir):
@@ -456,6 +460,6 @@ def test_partial_keeps_items_that_name_no_api_when_retrieval_was_strong():
     for strong, expected in ((True, ["Storefront team", "Payments team"]), (False, [])):
         hits = [{"id": "a:0", "weak": not strong}]
         turn = Turn(Emitter("s-teams"), found=Found(results=[], tool_results=[("search_knowledge_base", {"results": hits})]))
-        events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
+        _events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
         assert [i.label for i in out.final.items] == expected
         assert ("Not found in the results: POST /v2/gift-cards." in out.final.not_covered) == strong

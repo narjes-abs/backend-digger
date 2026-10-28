@@ -47,6 +47,19 @@ describe('foldEvents', () => {
     expect(formatCost(null)).toBe('cost unknown')
     expect(formatCost(0.0012)).toBe('$0.0012')
   })
+  it('prices each model of done.usage.by_model at its own price, an unknown one at the answering model', () => {
+    const pricing = { in: 0.25, out: 2, models: { 'openai/gpt-5-mini': { in: 0.25, out: 2 }, 'anthropic/claude-haiku-4.5': { in: 1, out: 5 } } }
+    const usage = {
+      input_tokens: 3_000_000, output_tokens: 1_000_000, by_model: [
+        { use: 'chat', model: 'openai/gpt-5-mini', input_tokens: 1_000_000, output_tokens: 0 },
+        { use: 'crag', model: 'jev/anthropic/claude-haiku-4.5', input_tokens: 1_000_000, output_tokens: 1_000_000 },
+        { use: 'chat', model: null, input_tokens: 1_000_000, output_tokens: 0 },
+      ],
+    }
+    const t = foldEvents([ev('done', { message_id: 'm', model: 'openai/gpt-5-mini', usage }, 5)], { pricing })
+    expect(t.cost).toBeCloseTo(0.25 + 1 + 5 + 0.25)
+    expect([t.inputTokens, t.outputTokens]).toEqual([3_000_000, 1_000_000])
+  })
   it('flags no good match when a search found nothing', () => {
     const empty = foldEvents([ev('tool_call', { call_id: 'c', name: 'find_api', args: {} }, 0), ev('tool_result', { call_id: 'c', name: 'find_api', ok: true, result: {}, ms: 5 }, 10), ev('done', { message_id: 'm' }, 20)])
     expect(empty.noGoodMatch).toBe(true)

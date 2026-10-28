@@ -70,11 +70,12 @@ export async function* readSse<T>(response: Response): AsyncIterable<T> {
 /** Real mode: POST the request, read server-sent events. */
 export function createHttpClient(baseUrl: string): ChatClient {
   return {
-    async *send(request: ChatRequest): AsyncIterable<ChatEvent> {
+    async *send(request: ChatRequest, signal?: AbortSignal): AsyncIterable<ChatEvent> {
       const response = await fetch(`${baseUrl}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify(request),
+        signal,
       })
       if (!response.ok || !response.body) throw new Error(`Request failed (${response.status})`)
       yield* readSse<ChatEvent>(response)

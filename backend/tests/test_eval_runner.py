@@ -151,6 +151,28 @@ def test_config_validation():
     assert EvalConfig(answerer="agent", groups=["retrieval", "ragas", "tools"]).answerer == "agent"
 
 
+def test_agent_answer_cost_prices_each_models_tokens_at_its_own_price(stores, settings, tmp_data_dir):
+    """The turn's direct calls (query translation, follow-ups) ran on a pricier model than the agent: each model's
+    tokens are priced at its own price, and counted once."""
+    from fakes import counted_llm, make_env, tool_msg
+    from langchain_core.callbacks import UsageMetadataCallbackHandler
+    from langchain_core.messages import AIMessage
+
+    from core.llm.registry import cost
+
+    handler = UsageMetadataCallbackHandler()
+    llm = counted_llm(tool_msg(("FollowUps", {"questions": ["Who owns it?"]}), usage={"input_tokens": 1_000_000, "output_tokens": 0}),
+                      use="eval_answer", model_id="anthropic/claude-haiku-4.5").model_copy(update={"callbacks": [handler]})
+    env, *_ = make_env(tmp_data_dir, [tool_msg(("search_knowledge_base", {"query": "checkout"})), AIMessage(content="Use it.")],
+                       llm=llm)
+    run = run_eval(EvalConfig(answerer="agent", groups=["retrieval"]), "t", stores=stores, testset=ITEMS[:1],
+                   store=EvalRunStore(tmp_data_dir / "e.sqlite", tmp_data_dir / "runs"), settings=settings,
+                   runtime=env["runtime"])
+    agent_part = cost(get_settings().chat_model, 20, 10)  # the scripted agent answers as the chat use's model
+    assert run["summary"]["cost_usd"] == pytest.approx(agent_part + llm.main.calls * 1.00, abs=1e-5)
+    assert llm.main.calls >= 1 and handler.usage_metadata == {}
+
+
 def test_tool_facts_carry_what_chunks_do_not():
     from core.eval.runner import tool_facts
 
@@ -533,3 +555,108 @@ def test_meter_survives_models_added_while_it_counts():
     meter.judge.usage_metadata = Growing({"openai/gpt-4.1-mini": {"input_tokens": 10, "output_tokens": 1}})
     meter.check_cap()  # must not raise "dictionary changed size during iteration"
     assert meter.stopped is None
+
+
+def _event(kind, **data):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(type=kind, data=SimpleNamespace(**data))
+
+
+def test_a_stop_ends_an_answering_agent_turn_at_its_next_event(monkeypatch):
+    from core.agent import chat as chat_module
+    from core.eval import runner
+
+    pulled = []
+
+    def fake_chat(*a, **k):
+        for i in range(10):
+            pulled.append(i)
+            if i == 2:
+                meter.cancel()  # another row pushed the spend past the cap while this turn runs
+            yield _event("token", text="x")
+
+    monkeypatch.setattr(chat_module, "chat", fake_chat)
+    meter = runner.RunMeter(1, "a", "b")
+    row = {"tools": {"called": []}, "error": None}
+    call = runner.AgentCall(AgentRuntime(agent=None), None, "p")
+    runner._answer_with_agent(ITEMS[0], row, "r", call, meter)
+    assert len(pulled) <= 3
+    assert row["error"] and row["error"].startswith("skipped")
+
+
+def test_cancel_stops_a_reserved_run_and_fails_it(stores, settings):
+    from core.eval import runner
+
+    calls = []
+
+    class Cancelling(FakeListChatModel):
+        def invoke(self, *a, **k):
+            calls.append(1)
+            runner.cancel_run("run-cancel")
+            return super().invoke(*a, **k)
+
+    scored = []
+
+    async def scorer(name, inp):
+        scored.append(name)
+        return 0.5
+
+    runner.reserve_run("run-cancel")
+    try:
+        run = run_eval({}, stores=stores, testset=ITEMS + [ITEMS[0].model_copy(update={"id": "q3"})], settings=settings,
+                       chat_llm=Cancelling(responses=["x"]), scorer=scorer, workers=1, run_id="run-cancel")
+    finally:
+        runner._release("run-cancel")
+    assert run["status"] == "failed" and run["error"] == runner.CANCELLED
+    assert len(calls) == 1 and not scored
+    assert [bool(r["error"]) for r in run["rows"]] == [False, True, True]
+
+
+def test_cancel_before_the_run_has_a_meter_still_applies(stores, settings):
+    from core.eval import runner
+
+    runner.reserve_run("run-early")
+    assert runner.cancel_run("run-early")
+    try:
+        run = run_eval({}, stores=stores, testset=ITEMS, settings=settings, chat_llm=_chat(), scorer=fake_scorer,
+                       run_id="run-early")
+    finally:
+        runner._release("run-early")
+    assert run["status"] == "failed" and all(r["error"] for r in run["rows"])
+    assert not runner.cancel_run("run-early")  # released: nothing active any more
+
+
+def test_concurrent_runs_are_limited():
+    from core.eval import runner
+
+    runner.reserve_run("r-a", 2)
+    runner.reserve_run("r-b", 2)
+    try:
+        with pytest.raises(runner.RunLimitError):
+            runner.reserve_run("r-c", 2)
+    finally:
+        runner._release("r-a")
+        runner._release("r-b")
+    runner.reserve_run("r-c", 2)
+    runner._release("r-c")
+
+
+def test_a_run_whose_judge_failed_on_every_row_is_failed(stores, settings):
+    async def broken(name, inp):
+        raise RuntimeError("401 invalid api key")
+
+    run = run_eval({}, stores=stores, testset=ITEMS, settings=settings, chat_llm=_chat(), scorer=broken)
+    assert run["status"] == "failed"
+    assert "every judge call failed" in run["error"] and "401" in run["error"]
+    assert all(r["error"] is None for r in run["rows"])  # the answers themselves are kept
+
+
+def test_a_judge_that_scored_some_rows_keeps_the_run_done(stores, settings):
+    async def flaky(name, inp):
+        if "rate" in inp.question:
+            raise RuntimeError("boom")
+        return 0.7
+
+    run = run_eval({}, stores=stores, testset=ITEMS, settings=settings, chat_llm=_chat(), scorer=flaky)
+    assert run["status"] == "done" and run["error"] is None

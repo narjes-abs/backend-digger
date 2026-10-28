@@ -95,3 +95,37 @@ def test_run_without_a_cap_gets_the_server_default(client, monkeypatch):
     monkeypatch.setenv("EVAL_MAX_COST_USD", "none")
     assert client.post("/eval/runs", json={"answerer": "none", "groups": ["retrieval"]}).status_code == 200
     assert seen == [1.5, 0.5, None]
+
+
+def test_a_running_run_cannot_be_deleted_and_can_be_cancelled(client):
+    from core.eval import runner
+
+    store = client.app.state.eval_runs
+    store.create({"run_id": "r-live", "label": "live", "started_at": "2026-01-01T00:00:00Z", "status": "running",
+                  "total": 1, "config": {"answerer": "none"}})
+    runner.reserve_run("r-live")
+    try:
+        res = client.delete("/eval/runs/r-live")
+        assert res.status_code == 409 and "cancel" in res.json()["detail"].lower()
+        assert store.get("r-live") is not None
+        assert client.post("/eval/runs/r-live/cancel").json() == {"cancelling": "r-live"}
+        assert client.post("/eval/runs/nope/cancel").status_code == 404
+    finally:
+        runner._release("r-live")
+    store.finish({"run_id": "r-live", "status": "failed", "config": {"answerer": "none"}, "rows": []})
+    assert client.delete("/eval/runs/r-live").status_code == 200
+
+
+def test_starting_too_many_runs_is_a_409(client):
+    from core.eval import runner
+
+    client.put("/eval/testset", json=[{"id": "q1", "question": "POST /v2/checkout", "expected_apis": []}])
+    ids = ["lim-a", "lim-b"]
+    for i in ids:
+        runner.reserve_run(i)
+    try:
+        res = client.post("/eval/runs", json={"answerer": "none", "modes": ["keyword"], "groups": ["retrieval"]})
+        assert res.status_code == 409 and "limit" in res.json()["detail"]
+    finally:
+        for i in ids:
+            runner._release(i)

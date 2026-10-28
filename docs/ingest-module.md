@@ -121,7 +121,10 @@ Records: table `ingest_flags` (run_id, file, chunk_index, location, rule, excerp
 **Raw store.** A file that is ingested successfully (including one with some flagged chunks) is copied to
 `<RAW_DIR>/<run_id>/<safe name>` (`RAW_DIR`, default `data/raw`, git-ignored) by `core/ingest/raw_store.py`. The safe
 name is the quarantine one (`quarantine.safe_name`: relative path, "/" -> "__", unusual characters -> "_"), and the
-file keeps its extension. Failed files are not copied here (they stay in `data/failed/`); unchanged files that are
+file keeps its extension. The name is one per source: a name that needed any change also carries `~<doc id>` before the
+extension (`my doc.md` -> `my_doc~<id>.md`), so `My Notes.md` and `My_Notes.md`, or `a/b.md` and `a__b.md`, no longer
+share a file. A plain name (`orders.md`) is unchanged. Files and folders written by older versions under the lossy
+name stay readable: lookups try the current name, then the old one. Failed files are not copied here (they stay in `data/failed/`); unchanged files that are
 skipped get no new copy (the earlier run keeps it). A failed copy is logged as a warning and never fails the file.
 There is no extra column: the location is derived from run id + name, and shown as `raw_path` only if the file exists.
 
@@ -181,6 +184,9 @@ originals, removal).
 - `POST /ingest/upload` (multipart `files`: json, md, txt, tex, pdf; `MAX_UPLOAD_MB`, default 20 per file): 202 with
   `{run_id, files}`. Bad type, duplicate name, no files -> 422; too large -> 413. File names are reduced to the bare
   name. The run starts in a background thread; the staging folder is removed afterwards (originals stay in `data/raw`).
+  Cross-site writes are refused (`api/origin_guard.py`): a `POST`/`PUT`/`DELETE` under `/ingest` or `/eval` whose
+  `Origin` header is present and not in `CORS_ORIGINS` gets 403. The upload also needs `X-Requested-With: backend-digger`
+  when an `Origin` is sent, so a browser preflights it (the front end sends it). Requests without `Origin` (curl, scripts) pass.
 - `GET /ingest/runs/{run_id}/events`: SSE, one `{v, session_id, seq, type, data}` JSON per `data:` line, from the start
   of the run; ends after `ingest_done`. A run this process does not know is rebuilt from the records (404 if unknown;
   a run left `running` by a restart ends with an `interrupted` error).
@@ -188,8 +194,15 @@ originals, removal).
   last_indexed, status (indexing, failed, stale, indexed). Stale = indexed more than `STALE_DAYS` (7) ago.
 - `GET /ingest/documents?status=`: id, name, source, chunks, status, updated_at, error.
 - `POST /ingest/reindex` `{doc_ids?, files?, force?}` (nothing selected = all): re-runs the kept originals under the
-  same names; one run per source; answers `{run_id, run_ids, files, skipped}`.
-- `DELETE /ingest/documents/{doc_id}`: removes vectors, keyword rows and the record; originals stay.
+  same names; one run per source; answers `{run_id, run_ids, files, skipped}`. The copy staged is the one whose hash
+  matches the indexed version; a failed document is retried from its quarantined (failed) copy, not an older raw one.
+- `DELETE /ingest/documents/{doc_id}`: removes vectors, keyword rows and the record; originals stay. The record is
+  marked `failed` / `delete_incomplete` first and removed last, so a failure half way leaves a document that can be deleted again.
+
+**Write order and failures.** A (re-)index writes the new chunks first (record marked `indexing`), then deletes the
+document's stale chunks, then saves the record as `indexed`. If a write fails, both stores are cleared of that document
+and the record becomes `failed` with `chunks=0` and no hash (so a retry is never skipped as unchanged). A run that dies
+in between leaves the record `indexing`; at startup `fail_stale_runs` marks it `failed` / `interrupted`.
 
 ## Feed mock (`backend/mockgen/`, `backend/api/routers/mockgen.py`)
 

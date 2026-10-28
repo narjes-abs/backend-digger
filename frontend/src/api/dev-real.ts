@@ -108,7 +108,7 @@ export interface VectorMap { points: VectorPoint[]; duplicates: Array<{ a: strin
   neighbours?: Array<{ a: string; b: string; cosine: number }>
 }
 export interface VectorQueryResult { query: string; x: number; y: number; mode: string; top: Array<{ id: string; score: number; rank: number }> }
-export const getVectorMap = () => request<VectorMap>('/vectors/map')
+export const getVectorMap = (signal?: AbortSignal) => request<VectorMap>('/vectors/map', { signal })
 
 // ---------- logs (GET /logs/..., backend/api/routers/logs.py) ----------
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { FormEvent } from 'react'
 import type { Profile } from '../../../../api/dev-types'
@@ -34,6 +34,13 @@ export function Playground({ profiles, profileId, onProfile, active }: { profile
   const [otherId, setOtherId] = useState(() => (profiles.find((p) => p.id !== profileId) ?? profiles[0]).id)
   const api = useMemo(() => createPlaygroundApi(devClient), [devClient])
   const conv = useConversation()
+  const leaving = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const ac = new AbortController()
+    leaving.current = ac
+    return () => ac.abort() // leaving the page stops the paid answer streams
+  }, [])
+  useEffect(() => { api.dropPricing() }, [api, profiles]) // an edited profile may now use another model, so its cached prices are stale
   const busy = conv.busy
   const nextId = useRef(1)
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? id
@@ -48,9 +55,10 @@ export function Playground({ profiles, profileId, onProfile, active }: { profile
     const side: Side = { profileId: pid, state: 'running' }
     patch(id, key, side)
     const profile = profiles.find((p) => p.id === pid) ?? profiles[0]
+    const signal = leaving.current?.signal
     const pricing = await api.pricing(pid)
     try {
-      for await (const step of api.ask(profile, question, conv.sessionId(key))) {
+      for await (const step of api.ask(profile, question, conv.sessionId(key), signal)) {
         if (step.kind === 'offline') {
           const m = step.answer
           patch(id, key, { profileId: pid, state: 'done', offline: true, trace: traceFromMock(m.answer, m.trace, pricing, m.structured) })
@@ -61,6 +69,7 @@ export function Playground({ profiles, profileId, onProfile, active }: { profile
       }
       patch(id, key, { ...side, state: 'done', trace: foldEvents(events, { pricing, totalMs: performance.now() - t0 }) })
     } catch (e) {
+      if (signal?.aborted) return
       patch(id, key, { ...side, state: 'failed', failure: events.length ? friendly(e) : `Could not reach the backend. ${friendly(e)}`, trace: events.length ? foldEvents(events, { pricing, totalMs: performance.now() - t0 }) : undefined })
     }
   }

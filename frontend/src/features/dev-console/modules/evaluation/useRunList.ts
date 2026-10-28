@@ -37,6 +37,7 @@ export function useRunList() {
   const rawSelected = params.get('run')
   const [runs, setRuns] = useState<EvalRun[]>()
   const [error, setError] = useState('')
+  const [removeError, setRemoveError] = useState('')
   const [active, setActive] = useState<EvalRun>()
   const [questions, setQuestions] = useState(0)
 
@@ -67,7 +68,7 @@ export function useRunList() {
     reload()
   }
   const remove = async (id: string) => {
-    try { await deleteRun(id); if (selected === id) select(null); reload() } catch (e) { setError(message(e)) }
+    try { await deleteRun(id); setRemoveError(''); if (selected === id) select(null); reload() } catch (e) { setRemoveError(message(e)) }
   }
-  return { runs, sorted, error, active, questions, runningId, selected, select, reload, started, remove }
+  return { runs, sorted, error, removeError, active, questions, runningId, selected, select, reload, started, remove }
 }

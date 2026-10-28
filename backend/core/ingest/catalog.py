@@ -5,6 +5,7 @@ A *source* groups documents by the name of the run that last indexed them ("Uplo
 The API only passes these functions through.
 """
 
+import hashlib
 import re
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
@@ -12,8 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import get_settings
-from core.ingest.quarantine import safe_name
-from core.ingest.raw_store import raw_path
+from core.ingest.quarantine import name_variants
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
 from core.timeutil import parse_time
 
@@ -96,32 +96,61 @@ def list_sources(
     return sorted(out, key=lambda g: g["last_indexed"] or "", reverse=True)
 
 
-def find_original(source: str, last_run_id: str | None) -> Path | None:
-    """The kept original of a document: raw store first (its last run, then any run), then the quarantine copy."""
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while block := f.read(1 << 20):
+            h.update(block)
+    return h.hexdigest()
+
+
+def find_original(source: str, last_run_id: str | None, sha256: str | None = None, failed: bool = False) -> Path | None:
+    """The kept original of a document, searched tier by tier (newest file wins inside a tier).
+
+    A document that is not failed looks in the raw store (its last run, then any run), then the quarantine copies.
+    A failed document looks first at the quarantine copy of its last run, which holds the version that failed, and
+    only then at the raw store. With `sha256`, a copy of another version (or of another document whose name was
+    squeezed to the same file name by older versions) is never returned, except a failed document's own failed copy.
+    """
     settings = get_settings()
-    name = safe_name(source)
-    if last_run_id:
-        p = raw_path(last_run_id, source)
-        if p.is_file():
-            return p
-    candidates = [p for p in settings.raw_dir.glob(f"*/{name}") if p.is_file()] if settings.raw_dir.is_dir() else []
-    if not candidates and settings.failed_dir.is_dir():
-        folders = [settings.failed_dir / last_run_id / name] if last_run_id else []
-        folders += sorted(settings.failed_dir.glob(f"*/{name}"))
-        for folder in folders:
-            candidates += [p for p in folder.glob("original.*") if p.is_file()]
-            if candidates:
-                break
-    return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
+
+    def raw_tier(run: str | None, name: str) -> list[Path]:
+        if not settings.raw_dir.is_dir():
+            return []
+        runs = [settings.raw_dir / run] if run else [d for d in settings.raw_dir.iterdir() if d.is_dir()]
+        return [p for r in runs if (p := r / name).is_file()]
+
+    def failed_tier(run: str | None, name: str) -> list[Path]:
+        if not settings.failed_dir.is_dir():
+            return []
+        runs = [settings.failed_dir / run] if run else [d for d in settings.failed_dir.iterdir() if d.is_dir()]
+        return [p for r in runs for p in (r / name).glob("original.*") if p.is_file()]
+
+    own = bool(last_run_id)
+    raw = ([(lambda n: raw_tier(last_run_id, n), True)] if own else []) + [(lambda n: raw_tier(None, n), True)]
+    quarantine = ([(lambda n: failed_tier(last_run_id, n), not failed)] if own else []) + [(lambda n: failed_tier(None, n), not failed)]
+    for tier, checked in (quarantine[:own] + raw + quarantine[own:] if failed else raw + quarantine):
+        for name in name_variants(source):  # the current name first: the old lossy name may belong to another document
+            paths = tier(name)
+            if sha256 and checked:
+                paths = [p for p in paths if _sha256(p) == sha256]
+            if paths:
+                return max(paths, key=lambda p: p.stat().st_mtime)
+    return None
 
 
 def remove_document(
     doc_id: str, records: SQLiteRecordStore, vector: ChromaVectorStore, keyword: SQLiteKeywordStore
 ) -> dict[str, Any] | None:
-    """Delete vectors, keyword rows and the record of one document (originals stay). None if it is unknown."""
+    """Delete vectors, keyword rows and the record of one document (originals stay). None if it is unknown.
+
+    The record is marked failed first and removed last, so a failure half way leaves a visible, retryable document
+    (delete it again) and never an 'indexed' record whose chunks are partly gone.
+    """
     doc = records.get("documents", doc_id)
     if doc is None:
         return None
+    records.update("documents", doc_id, {"status": "failed", "error_code": "delete_incomplete"})
     vector.delete_where({"doc_id": doc_id})
     keyword.delete_where(doc_id=doc_id)
     records.delete("documents", doc_id)

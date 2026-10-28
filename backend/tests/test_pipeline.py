@@ -14,6 +14,7 @@ from core.config import get_settings
 from core.contracts.ingest_events import IngestDone, IngestError, IngestProgress
 from core.ingest import run_ingest
 from core.ingest.embedder import EmbeddingError, embed_in_batches, make_embeddings
+from core.ingest.quarantine import safe_name
 from core.logs import reset_loggers
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
 
@@ -400,7 +401,7 @@ def test_success_copies_original_to_raw_store(env, docs_dir):
     run_id = env["record_store"].query("ingest_runs")[0]["run_id"]
     assert (env["raw"] / run_id / "a.md").read_bytes() == (docs_dir / "a.md").read_bytes()
     assert (env["raw"] / run_id / "b.txt").exists()
-    assert (env["raw"] / run_id / "sub__c.md").exists()  # same safe name as the quarantine folders
+    assert (env["raw"] / run_id / safe_name("sub/c.md")).exists()  # same safe name as the quarantine folders
     assert not (env["raw"] / run_id / "_skip.txt").exists()
 
 

@@ -132,3 +132,33 @@ def test_briefing_caps_and_pads():
     assert "5 sources stale (> 7 days): a, b, c and 2 more" in [x["text"] for x in briefing.build_attention(many)]
     assert [x["id"] for x in briefing.build_attention(many)].count("docs-failed") == 0  # a failed run wins over failed docs
     assert briefing.build_briefing({"stale_days": 7, "questions_24h": 1}, NOW)["lines"][0]["text"] == "1 question in the last 24 h"
+
+
+def test_gap_runs_filter_by_window_not_by_the_newest_ten(logs):
+    runs = [{"run_id": f"r{i:02d}", "status": "done", "started_at": f"2026-10-{20 + i % 5:02d}T00:00:00Z", "label": "x", "summary": {},
+             "rows": [{"question": f"question {i}", "metrics": {"hit_at_k": 0}}]} for i in range(14)]
+    r = build_report("gaps", "30d", _Records(), _EvalStore(runs), NOW, logs, chat_model="m", stale_days=7)
+    assert r["summary"]["requests"] == 14
+
+
+def test_overview_week_cost_and_gaps_use_the_report_window(logs):
+    run_in = {"run_id": "in", "status": "done", "started_at": "2026-10-19T00:00:00Z", "label": "x", "summary": {}, "rows": [
+        {"question": "in the window", "metrics": {"hit_at_k": 0}}]}
+    run_out = {"run_id": "out", "status": "done", "started_at": "2026-10-18T23:59:00Z", "label": "x", "summary": {}, "rows": [
+        {"question": "before the window", "metrics": {"hit_at_k": 0}}]}
+    o = _overview(logs, eval_store=_EvalStore([run_in, run_out]))
+    assert [x["text"] for x in o["attention"] if x["id"] == "api-gap"] == ["Most asked missing API: 'in the window' (asked 1 x)"]
+    week = build_report("gaps", "7d", _Records(), _EvalStore([run_in, run_out]), NOW, logs, chat_model="m", stale_days=7)
+    assert week["summary"]["requests"] == 1
+
+
+def test_eval_run_searches_are_not_people_asking_for_a_missing_api(tmp_path):
+    (tmp_path / "agent.log").write_text("", encoding="utf-8")
+    (tmp_path / "retrieval.log").write_text(
+        "2026-10-25T10:00:00.000Z INFO  [retrieval] search q='Hello!' modes=hybrid hits={'hybrid': 0} overlap=0 run_id=eval-1\n"
+        "2026-10-25T10:01:00.000Z INFO  [retrieval] search q='refund to a card' modes=hybrid hits={'hybrid': 0} overlap=0 run_id=chat-9\n",
+        encoding="utf-8")
+    greeting = {"run_id": "eval-1", "status": "done", "started_at": "2026-10-25T09:59:00Z", "label": "x", "summary": {}, "rows": [
+        {"question": "Hello!", "metrics": {"hit_at_k": None}, "tools": {"called": [], "expected": []}}]}
+    r = build_report("gaps", "7d", _Records(), _EvalStore([greeting]), NOW, tmp_path, chat_model="m", stale_days=7)
+    assert [g["api"] for g in r["rows"]] == ["refund to a card"]
