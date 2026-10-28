@@ -390,6 +390,24 @@
        }
       },
       {
+       "id": "eval-tile-semantic-similarity",
+       "label": "semantic similarity tile",
+       "description": "Value of semantic_similarity for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
+       "id": "eval-tile-factual-correctness",
+       "label": "factual correctness tile",
+       "description": "Value of factual_correctness for the selected run.",
+       "params": {
+        "tab": "runs",
+        "run": "latest"
+       }
+      },
+      {
        "id": "eval-tile-selection-accuracy",
        "label": "selection accuracy tile",
        "description": "Value of selection_accuracy for the selected run.",
@@ -536,6 +554,22 @@
        "id": "eval-metric-answer-relevancy",
        "label": "answer relevancy row",
        "description": "A, B, delta and winner for answer_relevancy.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-semantic-similarity",
+       "label": "semantic similarity row",
+       "description": "A, B, delta and winner for semantic_similarity.",
+       "params": {
+        "tab": "compare"
+       }
+      },
+      {
+       "id": "eval-metric-factual-correctness",
+       "label": "factual correctness row",
+       "description": "A, B, delta and winner for factual_correctness.",
        "params": {
         "tab": "compare"
        }

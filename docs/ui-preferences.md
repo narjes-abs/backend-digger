@@ -63,6 +63,7 @@ Apply to any page. Rules come from owner decisions on the Pipeline config, Inges
 ## 7. Delete controls
 - [ ] Evaluation lists: red text "Delete" (`DeleteLink`) that asks "are you sure" in the shared confirm dialog. Elsewhere: the minimal trash icon (`DeleteConfirm`), first click arms it, second Confirm deletes.
 - [ ] Show an error line if the delete fails.
+- [ ] Row actions in any list: pass `actions` to `ScrollList` (coloured text: `ActionLink` accent / warn, `DeleteLink` or `tone="bad"` for delete). Paging (`page`) and fixed widths (`tableWidth`, column `width`) are optional per use.
 
 ## 8. Analytics and comparison
 - [ ] Every view with results lets the owner compare (modes, profiles, runs, models).

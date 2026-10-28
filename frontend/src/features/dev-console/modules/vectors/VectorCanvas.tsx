@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as RPointerEvent } from 'react'
 import type { VectorMap, VectorPoint, VectorQueryResult } from '../../../../api/dev-real'
-import { ChartTip } from '../../../../components/charts/ChartTip'
-import { toneVar, useElementWidth } from '../../../../components/charts/chart-utils'
-import type { TipState } from '../../../../components/charts/chart-utils'
 import { IDENTITY, centerOn, duplicateIds, isStale, panBy, pointLabel, toScreen, zoomAt } from './vectors-logic'
 import type { PointTone, View } from './vectors-logic'
+import { ChartTip, toneVar, useElementWidth } from '../../../../design-system'
+import type { TipState } from '../../../../design-system'
 
 const PAD = 28
 const DOT = 5
@@ -20,6 +19,8 @@ interface Props {
   query: VectorQueryResult | null
   focusSeq: number // changes when the page wants the selected dot centred (focus link, list click)
   now: number
+  /** optional: only these points are drawn in colour, the rest fade (Sources map demo) */
+  highlight?: ReadonlySet<string> | null
 }
 
 function starPath(cx: number, cy: number, r: number): string {
@@ -32,7 +33,7 @@ function starPath(cx: number, cy: number, r: number): string {
 }
 
 /** Hand-written SVG scatter: zoom (wheel, buttons), pan (drag), hover tooltip. Colours are token references only. */
-export function VectorCanvas({ map, toneOf, labelOf, colourLabel, selected, onSelect, query, focusSeq, now }: Props) {
+export function VectorCanvas({ map, toneOf, labelOf, colourLabel, selected, onSelect, query, focusSeq, now, highlight }: Props) {
   const [boxRef, width] = useElementWidth<HTMLDivElement>(640)
   const height = width < 520 ? 320 : 460
   const box = useMemo(() => ({ w: width, h: height, pad: PAD }), [width, height])
@@ -114,12 +115,13 @@ export function VectorCanvas({ map, toneOf, labelOf, colourLabel, selected, onSe
           const [x, y] = at(p.x, p.y)
           if (x < -20 || y < -20 || x > width + 20 || y > height + 20) return null
           const stale = isStale(p.indexed_at, now)
+          const dim = highlight ? !highlight.has(p.id) : false
           const tone = toneOf.get(p.id) ?? 'muted'
           return (
             <g key={p.id}>
               {dups.has(p.id) && <circle cx={x} cy={y} r={DOT + 5} className="vm-dup" />}
               {p.id === selected && <circle cx={x} cy={y} r={DOT + 4} className="vm-sel" />}
-              <circle cx={x} cy={y} r={DOT} className={stale ? 'vm-dot vm-dot--stale' : 'vm-dot'} style={stale ? undefined : { fill: toneVar(tone) }}
+              <circle cx={x} cy={y} r={DOT} className={stale ? 'vm-dot vm-dot--stale' : dim ? 'vm-dot vm-dot--dim' : 'vm-dot'} style={stale ? undefined : { fill: dim ? 'var(--text-faint)' : toneVar(tone) }}
                 tabIndex={0} role="button" aria-label={`${pointLabel(p)}, ${labelOf.get(p.id) ?? ''}`}
                 onClick={() => click(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.id) } }}
                 onPointerEnter={() => showTip(p)} onPointerLeave={() => setTip(null)} onFocus={() => showTip(p)} onBlur={() => setTip(null)} />

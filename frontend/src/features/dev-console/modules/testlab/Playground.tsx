@@ -4,12 +4,12 @@ import type { FormEvent } from 'react'
 import type { Profile } from '../../../../api/dev-types'
 import { createHttpClient } from '../../../../api/client'
 import { DEV_API_URL, getRetrievalConfig } from '../../../../api/dev-real'
-import { StageStrip } from '../../../../components/charts'
 import { useDevClient } from '../../context'
-import { CheckChip, RawLogLink } from '../../components'
+import { RawLogLink } from '../../components'
 import { formatMs } from './lab-logic'
 import { bestSummary, checkSummary, compareTraces, foldEvents, formatCost, pricingFromConfig, traceFromMock } from './playground-logic'
 import type { PlaygroundTrace, Pricing, TimedEvent } from './playground-logic'
+import { CheckChip, Fold, StageStrip } from '../../../../design-system'
 
 interface Side { profileId: string; state: 'running' | 'done' | 'failed'; trace?: PlaygroundTrace; failure?: string; offline?: boolean }
 interface ChatItem { id: number; question: string; a: Side; b?: Side }
@@ -199,8 +199,7 @@ function Summary({ t, running }: { t: PlaygroundTrace; running: boolean }) {
 function Trace({ t, open }: { t: PlaygroundTrace; open: boolean }) {
   const stages = t.stages.map((s, i) => ({ id: `${s.stage}-${i}`, label: s.label, status: 'done' as const, detail: formatMs(s.ms) }))
   return (
-    <details className="testlab-trace" data-assist-id="playground-trace" open={open}>
-      <summary>Debug trace: {formatMs(t.totalMs)}, {t.inputTokens.toLocaleString('en-US')} in / {t.outputTokens.toLocaleString('en-US')} out tokens, {t.cost === null ? 'cost n/a' : formatCost(t.cost)}</summary>
+    <Fold boxed data-assist-id="playground-trace" open={open} title={<>Debug trace: {formatMs(t.totalMs)}, {t.inputTokens.toLocaleString('en-US')} in / {t.outputTokens.toLocaleString('en-US')} out tokens, {t.cost === null ? 'cost n/a' : formatCost(t.cost)}</>}>
       <div className="testlab-trace__body">
         {t.check && (
           <div>
@@ -220,11 +219,10 @@ function Trace({ t, open }: { t: PlaygroundTrace; open: boolean }) {
                 {x.ms !== null && <span className="dc-faint">{formatMs(x.ms)}</span>}
                 {x.resultSize !== null && <span className="dc-faint">{x.resultSize.toLocaleString('en-US')} chars</span>}
               </div>
-              <details>
-                <summary className="testlab-meta">Arguments and result</summary>
-                <pre className="testlab-code">{JSON.stringify(x.args, null, 2)}</pre>
-                {x.result && <pre className="testlab-code">{JSON.stringify(x.result, null, 2)}</pre>}
-              </details>
+              <Fold title="Arguments and result">
+                <pre className="dc-code testlab-code">{JSON.stringify(x.args, null, 2)}</pre>
+                {x.result && <pre className="dc-code testlab-code">{JSON.stringify(x.result, null, 2)}</pre>}
+              </Fold>
             </div>
           ))}
           {t.tools.length > 0 && <p className="testlab-meta"><RawLogLink log={{ area: 'agent' }}>Open agent log</RawLogLink></p>}
@@ -235,7 +233,7 @@ function Trace({ t, open }: { t: PlaygroundTrace; open: boolean }) {
             <div className="dc-table-wrap">
               <table className="dc-table">
                 <thead><tr><th scope="col">Score</th><th scope="col">Source</th><th scope="col">Location</th></tr></thead>
-                <tbody>{t.sources.map((s) => <tr key={s.id}><td>{s.score.toFixed(2)}</td><td>{s.source}</td><td className="testlab-mono">{s.location}</td></tr>)}</tbody>
+                <tbody>{t.sources.map((s) => <tr key={s.id}><td>{s.score.toFixed(2)}</td><td>{s.source}</td><td className="dc-mono">{s.location}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -248,7 +246,7 @@ function Trace({ t, open }: { t: PlaygroundTrace; open: boolean }) {
           )}
         </div>
       </div>
-    </details>
+    </Fold>
   )
 }
 

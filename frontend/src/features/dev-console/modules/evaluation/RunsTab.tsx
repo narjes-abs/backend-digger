@@ -11,7 +11,7 @@ import { CheckChip, ConfirmDialog, ScrollList, useShown } from '../../components
 import { listRealProfiles } from '../pipeline/profile-api'
 import { deleteRun, getRun, getTestset, listRuns, startRun } from './eval-api'
 import {
-  GROUPS, METRICS, RAGAS_METRICS, groupSummaryLabel, ragasMetricsBody, toggleRagasGroup, toggleRagasMetric, answererLabel, costParts, FREE_COLOR, llmColors, llmRoles, NO_MODEL, NOT_MEASURED, ROW_ONLY, answerFormatOf, checkRates, configChips, formatCalls, formatCost, formatMetric, formatMs, formatTokens, keyMetrics, metricInfo, metricLabel,
+  GROUPS, METRICS, RAGAS_ALL, RAGAS_METRICS, RAGAS_OPTIONAL, groupSummaryLabel, ragasMetricsBody, toggleRagasGroup, toggleRagasMetric, answererLabel, costParts, FREE_COLOR, llmColors, llmRoles, NO_MODEL, NOT_MEASURED, ROW_ONLY, answerFormatOf, checkRates, configChips, formatCalls, formatCost, formatMetric, formatMs, formatTokens, keyMetrics, metricInfo, metricLabel,
   metricStatus, progressOf, resolveRunAlias, rowMetricNames, runMetrics, targetText, toolsVerdict, toolsSummary, weakestQuestions,
 } from './eval-logic'
 import type { Answerer, EvalRun, JudgeMode, RunRow } from './eval-types'
@@ -343,10 +343,10 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
                       <input type="checkbox" checked={groups.includes(g.id)} disabled={off} onChange={() => { if (g.id === 'ragas') { const n = toggleRagasGroup({ groups, ragasMetrics }); setGroups(n.groups); setRagasMetrics(n.ragasMetrics) } else setGroups((l) => toggle(l, g.id)) }} />
                       <span><b>{g.id}</b>{off && <span className="dc-faint"> (agent only)</span>}<br /><span className="dc-faint">{GROUP_HELP[g.id]}</span></span>
                     </label>
-                    {g.id === 'ragas' && RAGAS_METRICS.map((name) => (
+                    {g.id === 'ragas' && RAGAS_ALL.map((name) => (
                       <label key={name} className="eval-drop__item eval-drop__item--sub" style={{ paddingLeft: 24 }} title={metricInfo(name)?.hint}>
                         <input type="checkbox" checked={groups.includes('ragas') && ragasMetrics.includes(name)} onChange={() => { const n = toggleRagasMetric({ groups, ragasMetrics: groups.includes('ragas') ? ragasMetrics : [] }, name); setGroups(n.groups); setRagasMetrics(n.ragasMetrics) }} />
-                        <span>{metricLabel(name)}<br /><span className="dc-faint">{metricInfo(name)?.hint}</span></span>
+                        <span>{metricLabel(name)}{(RAGAS_OPTIONAL as readonly string[]).includes(name) && <span className="dc-faint"> (optional)</span>}<br /><span className="dc-faint">{metricInfo(name)?.hint}</span></span>
                       </label>
                     ))}
                   </div>
@@ -355,7 +355,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
             </div>
           </details>
           <ol className="eval-flow" aria-live="polite">
-            {GROUPS.filter((g) => groups.includes(g.id)).map((g) => <li key={g.id}><span className="eval-flow__model">{g.id}</span><span className="dc-faint">{g.id === 'ragas' ? RAGAS_METRICS.filter((m) => ragasMetrics.includes(m)).map(metricLabel).join(', ') : GROUP_HELP[g.id]}</span></li>)}
+            {GROUPS.filter((g) => groups.includes(g.id)).map((g) => <li key={g.id}><span className="eval-flow__model">{g.id}</span><span className="dc-faint">{g.id === 'ragas' ? RAGAS_ALL.filter((m) => ragasMetrics.includes(m)).map(metricLabel).join(', ') : GROUP_HELP[g.id]}</span></li>)}
             {groups.length === 0 && <li><span className="dc-faint">Pick at least one group.</span></li>}
           </ol>
         </fieldset>

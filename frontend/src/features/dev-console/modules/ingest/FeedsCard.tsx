@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Feed, FeedFile, FeedFileStatus } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
-import { RawLogLink, ScrollList } from '../../components'
+import { RawLogLink } from '../../components'
 import { useDevClient } from '../../context'
 import { DEV_API_URL, isRealDevApi } from '../../../../api/dev-real'
 import { ActionsMenu, MenuLink } from './ActionsMenu'
@@ -10,6 +10,7 @@ import type { MenuItem } from './ActionsMenu'
 import { CATEGORY_LABEL, FEED_FILE_STATUSES, FEEDS_PAGE, FILES_PAGE, failedErrorUrl, feedActions, feedCounts, fileActions, filterFiles, groupByCategory, nextShown, paginate, rawFileUrl, showCategoryHeadings } from './feeds-logic'
 import type { FeedStatusFilter } from './feeds-logic'
 import { batchLog, errorLineLog } from './logrefs'
+import { ScrollList } from '../../../../design-system'
 
 const FILE_TONE: Record<FeedFileStatus, string> = { indexed: 'dc-tag--ok', failed: 'dc-tag--bad', flagged: 'dc-tag--warn' }
 const FEED_TONE = (s: string) => (s === 'failed' ? 'dc-tag--bad' : s === 'completed' ? 'dc-tag--ok' : '')

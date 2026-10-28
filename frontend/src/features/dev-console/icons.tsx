@@ -1,4 +1,4 @@
-export type IconName = 'overview' | 'ingest' | 'pipeline' | 'testlab' | 'evaluation' | 'vectors' | 'reports' | 'logs' | 'diagrams'
+export type IconName = 'overview' | 'ingest' | 'pipeline' | 'testlab' | 'evaluation' | 'vectors' | 'reports' | 'logs' | 'diagrams' | 'designsystem'
 
 const PATHS: Record<IconName, string> = {
   overview: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
@@ -9,6 +9,7 @@ const PATHS: Record<IconName, string> = {
   vectors: 'M6 17a2 2 0 1 0 0 .01M17 7a2 2 0 1 0 0 .01M18 18a2 2 0 1 0 0 .01M10 10a2 2 0 1 0 0 .01M4 4v16h16',
   reports: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   logs: 'M5 6h14M5 12h14M5 18h9',
+  designsystem: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
   diagrams: 'M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3',
 }
 

@@ -30,7 +30,7 @@ evaluation (expected-tool test set) in the Evaluation module, then A/B simple RA
 `frontend/` on mock data: run `npm run dev --prefix frontend`, open `http://localhost:5173/?scenario=normal|many|suggest|nothing`.
 Developer console demo also built (spec `docs/design-dev-console.md`): `http://localhost:5173/dev` with 6 modules
 (overview, data sources & ingest, pipeline config, test lab, reports, logs + raw log viewer), mock data in
-`mocks/dev/` and `mocks/logs/`. Colours: `frontend/src/styles/tokens.css` (themes glass-dark, glass-light). Diagrams page at `/dev/diagrams` shows `docs/diagrams/views/`. Next: owner reviews the demo; then add the
+`mocks/dev/` and `mocks/logs/`. Colours: `frontend/src/design-system/tokens.css` (themes glass-dark, glass-light). Diagrams page at `/dev/diagrams` shows `docs/diagrams/views/`. Next: owner reviews the demo; then add the
 `result` event, `focus_id`, `follow_ups`, `coverage` to `contract.md` (spec §9), and pick what moves to later slices.
 
 Session rules (also in `CLAUDE.md`): subagents by default; before implementing, present tools, time, cost and

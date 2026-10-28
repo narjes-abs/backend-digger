@@ -58,11 +58,6 @@ export interface RegistryModel { id: string; label: string; price_in: number | n
 export interface ModelPick { model: string; backup: string; effort: string }
 export interface RetrievalConfig { modes: string[]; default_mode: string; k: number; fusion_weight: number; prices?: RetrievalPrices; models?: RegistryModel[]; /** what a new evaluation run starts with */ eval_defaults?: { answer: ModelPick; judge: ModelPick } }
 
-export interface IngestRun {
-  run_id: string; name?: string; started_at: string; finished_at?: string | null
-  files: number; chunks: number; failed: number; status: string
-}
-
 export interface FailedItemBase {
   run_id: string
   file: string
@@ -97,7 +92,6 @@ export const searchRetrieval = (body: SearchRequestBody) =>
   request<SearchReport>('/retrieval/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 export const getRetrievalConfig = (profileId?: string) =>
   request<RetrievalConfig>(profileId ? `/retrieval/config?profile_id=${encodeURIComponent(profileId)}` : '/retrieval/config')
-export const getIngestRuns = () => request<IngestRun[]>('/ingest/runs')
 export const getIngestFailed = () => request<IngestFailed>('/ingest/failed')
 /** Link to a quarantined file; `path` is relative to the data folder, as the API returns it. */
 export const failedFileUrl = (path: string) => `${DEV_API_URL}/ingest/failed/file?path=${encodeURIComponent(path)}`
@@ -167,11 +161,9 @@ export interface LogStats {
   /** true when the statistics only count entries matching a `q` filter */
   filtered?: boolean
 }
-export interface LogAreaRow { area: RealLogArea; lines: number; errors_24h: number; last_entry: LogEntryRow | null }
 export interface LogRawLine { n: number; text: string; level: LogLevel | null }
 export interface LogRawPage { total: number; from: number; to: number; lines: LogRawLine[] }
 
-export const getLogAreas = () => request<LogAreaRow[]>('/logs/areas')
 export function getLogStats(area: RealLogArea, range: LogRange, q?: string) {
   const p = new URLSearchParams({ range })
   if (q?.trim()) p.set('q', q.trim())

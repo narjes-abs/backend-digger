@@ -101,3 +101,15 @@ def test_testset_expected_sources_default_and_roundtrip(tmp_path):
     save_testset([{"id": "q1", "question": "Why?", "expected_sources": ["webhooks.md"]}, {"id": "q2", "question": "x"}], path)
     got = load_testset(path)
     assert got[0].expected_sources == ["webhooks.md"] and got[1].expected_sources == []
+
+
+def test_optional_generation_metrics_have_thresholds_and_old_runs_still_compare():
+    assert status_for("semantic_similarity", 0.8) == "good" and status_for("semantic_similarity", 0.5) == "bad"
+    assert status_for("factual_correctness", 0.6) == "warn" and status_for("factual_correctness", 0.4) == "bad"
+    old = _run("a", {"hit_at_k": 0.8}, {"faithfulness": 0.9})  # saved before the metrics existed: keys absent
+    new = _run("b", {"hit_at_k": 0.8}, {"faithfulness": 0.8, "semantic_similarity": 0.7, "factual_correctness": 0.5})
+    by = {m["name"]: m for m in compare(old, new)["metrics"]}
+    assert by["faithfulness"]["better"] == "a"
+    for name in ("semantic_similarity", "factual_correctness"):  # measured on one side only: listed, not comparable
+        assert by[name]["delta"] is None and by[name]["better"] == "tie"
+    assert "semantic_similarity" not in {m["name"] for m in compare(old, old)["metrics"]}

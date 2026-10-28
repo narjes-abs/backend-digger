@@ -70,3 +70,8 @@
 .dc-dialog__title { margin: 0; font-size: 17px; }
 .dc-dialog__text { color: var(--text-muted); font-weight: 300; }
 .dc-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Code text: .dc-mono inline (add dc-mono--chip for a boxed token), .dc-code block (a <pre>; set max-height per use). */
+.dc-mono { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.dc-mono--chip { padding: 0 4px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); }
+.dc-code { margin: 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }

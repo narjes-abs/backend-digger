@@ -152,7 +152,6 @@
   text-transform: uppercase;
 }
 .card__big { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.card__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .card p { margin: 0; }
 .muted { color: var(--text-muted); font-size: 13px; }
 .intro__lead { margin: 0; font-size: 14px; line-height: 1.5; }

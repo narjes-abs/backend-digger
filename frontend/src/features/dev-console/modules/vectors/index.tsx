@@ -4,8 +4,7 @@ import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ALL_MODES, getVectorChunk, getVectorMap, queryVectors, useBackendStatus } from '../../../../api/dev-real'
 import type { RetrievalMode, VectorChunk, VectorMap, VectorPoint, VectorQueryResult } from '../../../../api/dev-real'
-import { Callout, Fold, Legend, MetricRow, MetricTile } from '../../../../design-system'
-import { toneVar } from '../../../../components/charts/chart-utils'
+import { Callout, Fold, Legend, MetricRow, MetricTile, toneVar } from '../../../../design-system'
 import { BackendOffline, ModulePage } from '../../components'
 import { VectorCanvas } from './VectorCanvas'
 import { COLOUR_KEYS, duplicateIds, explainedNote, focusId, groupPoints, isStale, pointLabel, summarize } from './vectors-logic'
@@ -200,7 +199,7 @@ function Panel({ point, map, now, query, onSelect, onClose }: { point?: VectorPo
         {point.team && <span className="dc-tag">{point.team}</span>}
         {point.status && <span className="dc-tag">{point.status}</span>}
       </div>
-      {failed ? <p className="dc-error" role="alert">Could not load the chunk: {failed}</p> : <pre className="vm-text" tabIndex={0}>{chunk ? chunk.text : point.snippet}</pre>}
+      {failed ? <p className="dc-error" role="alert">Could not load the chunk: {failed}</p> : <pre className="dc-code vm-text" tabIndex={0}>{chunk ? chunk.text : point.snippet}</pre>}
       {partners.length > 0 && (
         <p className="vm-partners">Near-identical to: {partners.map((p) => <Fragment key={p.id}><button type="button" className="dc-btn dc-btn--ghost" onClick={() => onSelect(p.id)}>{p.id}</button> ({p.cosine.toFixed(2)}) </Fragment>)}</p>
       )}

@@ -193,7 +193,7 @@ x to remove it; text and chips are always the same thing), syntax errors underli
 
 ## 8. Builder answers **[call]**
 
-- **What exists:** the chat page is built in `frontend/` (Vite + React + TS): `src/styles/tokens.css` (themes via
+- **What exists:** the chat page is built in `frontend/` (Vite + React + TS): `src/design-system/tokens.css` (themes via
   `data-theme` on `<html>`, values `midnight` and `reference`), `src/api/types.ts` and `client.ts` (mock/real
   switch via `VITE_API_MODE`), `src/features/chat-page/`. Reuse the tokens and theme switch; do not change chat files
   except adding the "Developer console" link in its top bar.

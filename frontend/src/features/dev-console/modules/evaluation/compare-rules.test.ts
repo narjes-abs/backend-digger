@@ -152,3 +152,20 @@ describe('resultFor and winnerIn', () => {
     expect(winnerIn([a], ['faithfulness'], 'balanced')).toBeNull()
   })
 })
+
+describe('optional Generation metrics', () => {
+  const NEW = { semantic_similarity: 0.8, factual_correctness: 0.7 }
+  it('two runs that both have them get a Generation radar (4 metrics)', () => {
+    const plans = planPhases(sharedPool([run('a', { ...RET, ...GEN, ...NEW }), run('b', { ...RET, ...GEN, ...NEW })]))
+    expect(plans.find((p) => p.id === 'generation')).toMatchObject({ chart: 'radar', axes: ['faithfulness', 'answer_relevancy', 'semantic_similarity', 'factual_correctness'] })
+  })
+  it('an old run without them keeps Generation at two metrics (line chart), nothing breaks', () => {
+    const o = evaluateCompare([run('old', { ...RET, ...GEN }), run('new', { ...RET, ...GEN, ...NEW })])
+    expect(o.phases.find((p) => p.id === 'generation')).toMatchObject({ chart: 'line', axes: ['faithfulness', 'answer_relevancy'] })
+    expect(o.dropped.map((d) => d.metric)).toEqual(['semantic_similarity', 'factual_correctness'])
+  })
+  it('one optional metric alone gives three Generation metrics: a radar', () => {
+    const plans = planPhases(sharedPool([run('a', { ...GEN, semantic_similarity: 0.8 }), run('b', { ...GEN, semantic_similarity: 0.6 })]))
+    expect(plans).toEqual([expect.objectContaining({ id: 'generation', chart: 'radar' })])
+  })
+})

@@ -3,12 +3,12 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isRealDevApi, useBackendStatus } from '../../../../api/dev-real'
 import type { PipelineSchema, Profile, SettingValue } from '../../../../api/dev-types'
-import { applyDefaults, Callout, diffValues, isSliceLocked, SchemaForm, Tile, TileGrid, validate } from '../../../../design-system'
+import { Callout, ConfirmDialog, DeleteLink, SchemaForm, Tile, TileGrid, applyDefaults, diffValues, isSliceLocked, validate } from '../../../../design-system'
 import { formatAgo } from '../../../../api/dev-logic'
 import { usePageContext } from '../../assistant/page-context'
 import { useDevClient } from '../../context'
 import { useAsync } from '../../hooks'
-import { AsyncView, ConfirmDialog, ModulePage } from '../../components'
+import { AsyncView, ModulePage } from '../../components'
 import { backupErrors, changedByGroup, copyName, defaultGroup, modeErrors, renameError, showValue, visibleSettings } from './profile-logic'
 import { FlowStrip, ModePicker } from './summary'
 import { StepWinner } from './StepWinner'
@@ -64,7 +64,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [pendingSwitch, setPendingSwitch] = useState<string | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const [failure, setFailure] = useState('')
 
   const changed = useMemo(() => new Set(diffValues(draft, saved).map((d) => d.key)), [draft, saved])
@@ -160,7 +159,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   }
 
   async function remove() {
-    setConfirmDelete(false)
     const next = await run(() => api.remove(selected.id), 'Could not delete')
     if (!next) return
     setProfiles(next)
@@ -205,7 +203,9 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
         <div className="dc-row">
           <button type="button" className="dc-btn dc-btn--sm" onClick={() => { setRenaming(true); setRenameValue(selected.name) }} disabled={busy || renaming || readOnly}>Rename</button>
           <button type="button" className="dc-btn dc-btn--sm" onClick={duplicate} disabled={busy}>Duplicate</button>
-          <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmDelete(true)} disabled={busy || profiles.length < 2 || readOnly}>Delete</button>
+          <DeleteLink name={selected.name} noun="profile" disabled={busy || profiles.length < 2 || readOnly}
+            message={`Profile "${selected.name}" will be removed${api.real ? '. Evaluation runs keep a copy of the values they used' : ' from this demo'}.`}
+            onConfirm={() => { void remove() }} />
           {api.activate && <button type="button" className="dc-btn dc-btn--sm" onClick={() => { void makeActive() }} disabled={busy || selected.active === true}>{selected.active ? 'Active' : 'Make active'}</button>}
         </div>
         <span className="pipeline-bar__spacer" />
@@ -271,8 +271,8 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
                   {diff.map((d) => (
                     <tr key={d.key}>
                       <td>{labelOf.get(d.key) ?? d.key}<div className="dc-faint">{d.key}</div></td>
-                      <td className="pipeline-diff__val">{showValue(d.left)}</td>
-                      <td className="pipeline-diff__val">{showValue(d.right)}</td>
+                      <td className="dc-mono">{showValue(d.left)}</td>
+                      <td className="dc-mono">{showValue(d.right)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -366,9 +366,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
         onCancel={() => setPendingSwitch(null)}
       >
         <p>"{selected.name}" has {changed.size} unsaved change{changed.size === 1 ? '' : 's'}. Switching profile drops them.</p>
-      </ConfirmDialog>
-      <ConfirmDialog open={confirmDelete} title="Delete this profile?" confirmLabel="Delete" danger onConfirm={() => { void remove() }} onCancel={() => setConfirmDelete(false)}>
-        <p>Profile "{selected.name}" will be removed{api.real ? '. Evaluation runs keep a copy of the values they used' : ' from this demo'}.</p>
       </ConfirmDialog>
     </>
   )

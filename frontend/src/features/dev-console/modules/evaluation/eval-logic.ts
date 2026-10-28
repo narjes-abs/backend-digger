@@ -14,6 +14,8 @@ export const METRICS: MetricInfo[] = [
   { name: 'context_recall', label: 'context recall', group: 'ragas', good: 0.8, bad: 0.7, hint: 'needed facts that were retrieved (below 0.7: fix retrieval first)' },
   { name: 'faithfulness', label: 'faithfulness', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer sticks to the retrieved context (below 0.6 is a problem)' },
   { name: 'answer_relevancy', label: 'answer relevancy', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer addresses the question' },
+  { name: 'semantic_similarity', label: 'semantic similarity', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer is close in meaning to the reference answer (needs a reference)' },
+  { name: 'factual_correctness', label: 'factual correctness', group: 'ragas', good: 0.7, bad: 0.5, hint: 'claims of the answer and the reference agree, both ways (needs a reference)' },
   { name: 'selection_accuracy', label: 'tool selection', group: 'tools', good: 0.85, bad: 0.7, hint: 'share of questions where the agent called exactly the expected tools (none for a no-tool question)' },
   { name: 'args_accuracy', label: 'argument match', group: 'tools', good: 0.8, bad: 0.6, hint: 'share of the expected arguments the agent passed (partial, lenient checks)' },
   { name: 'no_tool_accuracy', label: 'no-tool cases', group: 'tools', good: 0.85, bad: 0.7, hint: 'no-tool questions (greeting, joke, off-domain) where the agent correctly called nothing' },
@@ -29,8 +31,14 @@ export const GROUPS: Array<{ id: MetricGroup; label: string }> = [
   { id: 'ragas', label: 'RAGAs' },
   { id: 'tools', label: 'Tools' },
 ]
-/** The four RAGAs metrics in the backend's canonical order. */
+/** The four standard RAGAs metrics in the backend's canonical order: the default choice. */
 export const RAGAS_METRICS = ['faithfulness', 'answer_relevancy', 'context_precision', 'context_recall'] as const
+/** Opt-in Generation metrics that compare the answer with the reference answer; never part of the default choice. */
+export const RAGAS_OPTIONAL = ['semantic_similarity', 'factual_correctness'] as const
+/** Every choosable RAGAs metric, canonical order. */
+export const RAGAS_ALL = [...RAGAS_METRICS, ...RAGAS_OPTIONAL] as const
+/** True when the choice is exactly the default four. */
+const isDefaultChoice = (chosen: readonly string[]): boolean => chosen.length === RAGAS_METRICS.length && RAGAS_METRICS.every((m) => chosen.includes(m))
 export interface RagasChoice { groups: string[]; ragasMetrics: string[] }
 /** Tick or untick the whole RAGAs group: ticking chooses all four metrics, unticking resets the choice to all four. */
 export function toggleRagasGroup(c: RagasChoice): RagasChoice {
@@ -40,18 +48,20 @@ export function toggleRagasGroup(c: RagasChoice): RagasChoice {
 /** Tick or untick one RAGAs metric (canonical order kept). Ticking one adds the group; unticking the last one removes it. */
 export function toggleRagasMetric(c: RagasChoice, name: string): RagasChoice {
   const has = c.ragasMetrics.includes(name)
-  const chosen = RAGAS_METRICS.filter((m) => (m === name ? !has : c.ragasMetrics.includes(m)))
+  const chosen = RAGAS_ALL.filter((m) => (m === name ? !has : c.ragasMetrics.includes(m)))
   if (chosen.length === 0) return { groups: c.groups.filter((g) => g !== 'ragas'), ragasMetrics: [...RAGAS_METRICS] }
   return { groups: c.groups.includes('ragas') ? c.groups : [...c.groups, 'ragas'], ragasMetrics: chosen }
 }
-/** `ragas_metrics` of the new-run body: only when the group is ticked and the choice is a proper subset. */
+/** `ragas_metrics` of the new-run body: only when the group is ticked and the choice is not exactly the default four. */
 export function ragasMetricsBody(groups: string[], chosen: string[]): { ragas_metrics?: string[] } {
-  const subset = RAGAS_METRICS.filter((m) => chosen.includes(m))
-  return groups.includes('ragas') && subset.length > 0 && subset.length < RAGAS_METRICS.length ? { ragas_metrics: subset } : {}
+  const subset = RAGAS_ALL.filter((m) => chosen.includes(m))
+  return groups.includes('ragas') && subset.length > 0 && !isDefaultChoice(subset) ? { ragas_metrics: subset } : {}
 }
-/** "ragas (2 of 4)" for a proper subset, else the group id. */
+/** "ragas (2 of 4)" when the choice is not the default four ("of 6" once an optional metric is among them), else the group id. */
 export function groupSummaryLabel(id: string, chosen: string[]): string {
-  return id === 'ragas' && chosen.length < RAGAS_METRICS.length ? `ragas (${chosen.length} of ${RAGAS_METRICS.length})` : id
+  if (id !== 'ragas' || isDefaultChoice(chosen)) return id
+  const total = chosen.some((m) => (RAGAS_OPTIONAL as readonly string[]).includes(m)) ? RAGAS_ALL.length : RAGAS_METRICS.length
+  return `ragas (${chosen.length} of ${total})`
 }
 export const NOT_MEASURED = 'not measured in this run'
 
@@ -255,7 +265,7 @@ export function answererLabel(answerer: string, crag?: boolean | null): string {
 }
 export function configChips(run: Pick<EvalRun, 'config'>): string[] {
   const c = run.config
-  return [...(c.profile ? [`profile ${c.profile.name}`] : []), answererLabel(c.answerer, c.crag), ...c.modes, `k=${c.k}`, ...c.groups, ...(c.groups.includes('ragas') && c.ragas_metrics && c.ragas_metrics.length > 0 && c.ragas_metrics.length < RAGAS_METRICS.length ? [`${c.ragas_metrics.length} of ${RAGAS_METRICS.length} RAGAs metrics`] : []), ...(c.judge_mode === 'ragas' ? ['stock RAGAs'] : c.judge_mode === 'single' && c.groups.includes('ragas') ? ['custom judge'] : [])]
+  return [...(c.profile ? [`profile ${c.profile.name}`] : []), answererLabel(c.answerer, c.crag), ...c.modes, `k=${c.k}`, ...c.groups, ...(c.groups.includes('ragas') && c.ragas_metrics && c.ragas_metrics.length > 0 && !isDefaultChoice(c.ragas_metrics) ? [`${c.ragas_metrics.length} of ${c.ragas_metrics.some((m) => (RAGAS_OPTIONAL as readonly string[]).includes(m)) ? RAGAS_ALL.length : RAGAS_METRICS.length} RAGAs metrics`] : []), ...(c.judge_mode === 'ragas' ? ['stock RAGAs'] : c.judge_mode === 'single' && c.groups.includes('ragas') ? ['custom judge'] : [])]
 }
 /** Progress 0..1 of a running run. */
 export function progressOf(run: Pick<EvalRun, 'done' | 'total'>): number {
@@ -299,12 +309,14 @@ export function costParts(questions: number, groups: string[], modes: number, an
   }
   if (groups.includes('ragas')) {
     const k = Math.max(1, opts.k ?? 8)
-    const chosen = RAGAS_METRICS.filter((m) => !opts.ragasMetrics || opts.ragasMetrics.includes(m))
+    const chosen = RAGAS_ALL.filter((m) => (opts.ragasMetrics ? opts.ragasMetrics.includes(m) : (RAGAS_METRICS as readonly string[]).includes(m)))
+    const judged = chosen.filter((m) => m !== 'semantic_similarity') // semantic similarity compares two embeddings: no judge call
     if (chosen.length === 0) { /* nothing to judge: no calls */ }
+    else if (judged.length === 0) parts.push({ title: 'RAGAs judging', per: '0 (embeddings only)', who: 'embeddings', total: `${questions * 2} embeddings` })
     else if (opts.judgeMode !== 'ragas') parts.push({ title: 'RAGAs judging', per: '1', who: llm(opts.judge), total: `~${questions} judge calls` })
     else {
-      const calls: Array<[string, string, number]> = [['faithfulness', 'faithfulness', 2], ['answer_relevancy', 'relevancy', 1], ['context_recall', 'recall', 1], ['context_precision', 'precision', k]]
-      const used = calls.filter(([m]) => chosen.includes(m as (typeof RAGAS_METRICS)[number]))
+      const calls: Array<[string, string, number]> = [['faithfulness', 'faithfulness', 2], ['answer_relevancy', 'relevancy', 1], ['context_recall', 'recall', 1], ['context_precision', 'precision', k], ['factual_correctness', 'factual', 4]]
+      const used = calls.filter(([m]) => chosen.includes(m as (typeof RAGAS_ALL)[number]))
       const per = used.reduce((s, c) => s + c[2], 0)
       const detail = used.map(([, label, n]) => `${label} ${n}`).join(', ')
       parts.push({ title: 'RAGAs judging', per: `${per} (${detail})`, who: llm(opts.judge), total: `~${questions * per} judge calls` })

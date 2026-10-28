@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { ActionLink, ConfirmDialog, RowActions, TileGrid, tileAt } from '../../../../design-system'
 import { usePageContext } from '../../assistant/page-context'
 import type { IngestEvent, IngestInput, IngestRunRecord, SourceItem, SourceStatus } from '../../../../api/dev-types'
 import { applyIngestEvent, formatAgo, newRunRecord } from '../../../../api/dev-logic'
-import { AsyncView, ConfirmDialog, ModulePage, RawLogLink } from '../../components'
+import { AsyncView, ModulePage, RawLogLink } from '../../components'
 import { useDevClient } from '../../context'
 import { useAsync } from '../../hooks'
 import { AddData } from './AddData'
@@ -12,7 +13,6 @@ import { IngestOrb, RunViewToggle } from './IngestOrb'
 import type { RunView } from './IngestOrb'
 import { RunPanel } from './RunPanel'
 import { sourceLog } from './logrefs'
-import { TileGrid, tileAt } from '../../../../design-system'
 import './ingest.css'
 
 const KIND_LABEL: Record<SourceItem['kind'], string> = { file_upload: 'File upload', swagger_url: 'Swagger URL', postman_url: 'Postman URL', git_repo: 'Git repo' }
@@ -133,11 +133,11 @@ export function MockIngest() {
                           <td>{formatAgo(s.last_indexed)}</td>
                           <td><span className={`dc-tag ${STATUS_TONE[s.status]}`}>{s.status}</span></td>
                           <td>
-                            <div className="ingest-actions">
-                              <button type="button" className="dc-btn dc-btn--sm" disabled={busy || s.status === 'paused'} onClick={() => void act(s.id, 'reindex')} aria-label={`Re-index ${s.name}`}>{busy ? 'Working…' : 'Re-index'}</button>
-                              <button type="button" className="dc-btn dc-btn--sm" disabled={busy} onClick={() => void act(s.id, s.status === 'paused' ? 'resume' : 'pause')} aria-label={`${s.status === 'paused' ? 'Resume' : 'Pause'} ${s.name}`}>{s.status === 'paused' ? 'Resume' : 'Pause'}</button>
-                              <button type="button" className="dc-btn dc-btn--sm" disabled={busy} onClick={() => setToRemove(s)} aria-label={`Remove ${s.name}`}>Remove</button>
-                            </div>
+                            <RowActions>
+                              <ActionLink disabled={busy || s.status === 'paused'} onClick={() => void act(s.id, 'reindex')} aria-label={`Re-index ${s.name}`}>{busy ? 'Working…' : 'Re-index'}</ActionLink>
+                              <ActionLink tone="warn" disabled={busy} onClick={() => void act(s.id, s.status === 'paused' ? 'resume' : 'pause')} aria-label={`${s.status === 'paused' ? 'Resume' : 'Pause'} ${s.name}`}>{s.status === 'paused' ? 'Resume' : 'Pause'}</ActionLink>
+                              <ActionLink tone="bad" disabled={busy} onClick={() => setToRemove(s)} aria-label={`Remove ${s.name}`}>Remove</ActionLink>
+                            </RowActions>
                           </td>
                         </tr>
                       )

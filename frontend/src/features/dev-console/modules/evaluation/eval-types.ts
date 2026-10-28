@@ -38,7 +38,7 @@ export interface RunConfig {
   /** how the RAGAs metrics were judged; runs saved before the switch are 'ragas' */
   judge_mode?: JudgeMode | null
   groups: string[]
-  /** the RAGAs metrics the run scored; null/absent = all four */
+  /** the RAGAs metrics the run scored; null/absent = the four standard ones (semantic_similarity and factual_correctness are opt-in) */
   ragas_metrics?: string[] | null
   /** the pipeline profile the run used, with its values at run time */
   profile?: { id: string; name: string; values: Record<string, number | string | boolean> } | null
@@ -119,7 +119,7 @@ export interface NewRunBody {
   k: number
   fusion_weight?: number
   groups: string[]
-  /** only when a proper subset of the four RAGAs metrics is chosen */
+  /** only when the choice is not the default four (a subset, or with the optional semantic_similarity / factual_correctness) */
   ragas_metrics?: string[]
   profile_id?: string
 }

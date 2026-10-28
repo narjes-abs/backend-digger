@@ -1,4 +1,5 @@
-"""RAGAs wrapper: faithfulness, answer_relevancy, context_precision, context_recall per row.
+"""RAGAs wrapper: faithfulness, answer_relevancy, context_precision, context_recall per row, plus the optional
+generation metrics semantic_similarity and factual_correctness (both compare the answer with the reference answer).
 
 ragas 0.4.3 (legacy LangChain-wrapper metrics): Faithfulness, ResponseRelevancy, LLMContextPrecisionWithReference,
 LLMContextRecall, with LangchainLLMWrapper / LangchainEmbeddingsWrapper. A metric whose input is missing (no
@@ -18,7 +19,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, create_model
 
-METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
+METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")  # the default selection
+OPTIONAL_METRICS = ("semantic_similarity", "factual_correctness")  # only scored when chosen; need a reference answer
+ALL_METRICS = (*METRICS, *OPTIONAL_METRICS)  # canonical order
 Scorer = Callable[[str, "RagasInput"], Awaitable[float | tuple[float, str | None]]]
 
 
@@ -52,6 +55,8 @@ def _missing(name: str, inp: RagasInput) -> bool:
         return not (has_answer and has_ctx)
     if name == "answer_relevancy":
         return not has_answer
+    if name in OPTIONAL_METRICS:  # answer vs reference answer: no contexts needed, skipped without a reference
+        return not (has_answer and has_ref)
     return not (has_ref and has_ctx)  # context_precision, context_recall
 
 
@@ -130,6 +135,14 @@ class JudgeVerdicts(BaseModel):
     generated_question: str = ""
 
 
+class JudgeVerdictsFull(JudgeVerdicts):
+    """JudgeVerdicts plus the two lists factual_correctness reads; kept apart so the default four-metric judge call
+    (and its schema) stay exactly as they were."""
+
+    answer_claims: list[_Claim] = Field(default_factory=list)  # ANSWER claims: supported = the REFERENCE backs them
+    reference_claims: list[_Claim] = Field(default_factory=list)  # REFERENCE claims: supported = the ANSWER states them
+
+
 _JUDGE_HEAD = """You are a strict evaluation judge for a retrieval-augmented answering system. Judge only from the \
 material below and return the requested verdicts, never scores.
 
@@ -151,7 +164,15 @@ _PARTS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "answer_relevancy": ("generated_question", ("answer",),
                          "- generated_question: the question the ANSWER would respond to, written from the ANSWER alone "
                          "without looking at the QUESTION."),
+    "factual_correctness": ("answer_claims", ("answer", "reference"),
+                            "- answer_claims: split the ANSWER into atomic claims. supported is true only if the "
+                            "REFERENCE ANSWER backs the claim.\n"
+                            "- reference_claims: split the REFERENCE ANSWER into atomic claims. supported is true only "
+                            "if the ANSWER states the claim."),
 }
+# metric -> every JudgeVerdicts field it reads (the line above names the first; factual_correctness reads two)
+_FIELDS = {n: (p[0],) for n, p in _PARTS.items()} | {"factual_correctness": ("answer_claims", "reference_claims")}
+_NO_JUDGE = ("semantic_similarity",)  # scored from embeddings alone: no judge call
 _SECTIONS = {
     "answer": "ANSWER:\n{answer}",
     "chunks": "RETRIEVED CHUNKS (numbered):\n{chunks}",
@@ -164,7 +185,7 @@ def _judge_prompt(inp: RagasInput, names: tuple[str, ...] = METRICS) -> str:
     """The judge prompt for the requested metrics only: just the material and the verdict lists they need."""
     chunks = "\n".join(f"[{i}] {c}" for i, c in enumerate(inp.contexts)) or "(none)"
     facts = "\n".join(f"- {f}" for f in inp.tool_facts) or "(none)"
-    wanted = [n for n in METRICS if n in names]
+    wanted = [n for n in ALL_METRICS if n in names and n in _PARTS]
     needs = [k for k in _SECTIONS if any(k in _PARTS[n][1] for n in wanted)]
     parts = [_JUDGE_HEAD.format(question=inp.question)]
     parts += [_SECTIONS[k].format(answer=inp.answer or "(none)", chunks=chunks, facts=facts,
@@ -175,12 +196,12 @@ def _judge_prompt(inp: RagasInput, names: tuple[str, ...] = METRICS) -> str:
 
 
 def _verdict_schema(names: tuple[str, ...]) -> type[BaseModel]:
-    """JudgeVerdicts, cut down to the fields the requested metrics need (all four: JudgeVerdicts itself)."""
-    keep = {_PARTS[n][0] for n in METRICS if n in names}
-    if keep == {p[0] for p in _PARTS.values()}:
-        return JudgeVerdicts
+    """JudgeVerdicts, cut down to the fields the requested metrics need (the four standard ones: JudgeVerdicts itself)."""
+    keep = {f for n in ALL_METRICS if n in names and n in _FIELDS for f in _FIELDS[n]}
+    if keep == set(JudgeVerdicts.model_fields):
+        return JudgeVerdicts  # the four standard metrics
     fields: dict[str, Any] = {}
-    for f, info in JudgeVerdicts.model_fields.items():
+    for f, info in JudgeVerdictsFull.model_fields.items():
         if f in keep:
             fields[f] = (info.annotation, Field(default_factory=list) if info.default_factory else info.default)
     return create_model("JudgeVerdictsSubset", **fields)
@@ -201,22 +222,22 @@ def _cosine(a: list[float], b: list[float]) -> float:
 
 
 def single_call_scorer(llm: Any, embeddings: Any, names: tuple[str, ...] = METRICS) -> Scorer:
-    """Scorer that judges the requested metrics (default all four) with ONE structured-output call per question (the
+    """Scorer that judges the requested metrics (default the four standard ones) with ONE structured-output call per question (the
     call is shared by the concurrent metric lookups of a row) that asks only for what those metrics need. The judge
     returns verdicts; the scores are computed here."""
     schema = _verdict_schema(names)
     judge = llm.with_structured_output(schema)
     calls: dict[int, tuple[RagasInput, asyncio.Future]] = {}
 
-    async def verdicts_for(inp: RagasInput) -> JudgeVerdicts:
+    async def verdicts_for(inp: RagasInput) -> JudgeVerdictsFull:
         hit = calls.get(id(inp))
         if hit is None:  # no await between the check and the set, so one call per input
             fut = asyncio.get_running_loop().create_future()
             calls[id(inp)] = (inp, fut)
             try:
                 got = await judge.ainvoke(_judge_prompt(inp, names))
-                fut.set_result(got if isinstance(got, JudgeVerdicts)
-                               else JudgeVerdicts.model_validate(got.model_dump() if isinstance(got, BaseModel) else got))
+                fut.set_result(got if isinstance(got, JudgeVerdictsFull)
+                               else JudgeVerdictsFull.model_validate(got.model_dump() if isinstance(got, BaseModel) else got))
             except Exception as exc:  # noqa: BLE001  every waiting metric sees the same failure
                 fut.set_exception(exc)
                 fut.exception()  # mark retrieved so an unawaited future does not warn
@@ -225,7 +246,16 @@ def single_call_scorer(llm: Any, embeddings: Any, names: tuple[str, ...] = METRI
         return await fut
 
     async def score(name: str, inp: RagasInput) -> float | tuple[float, str | None]:
+        if name == "semantic_similarity":  # cosine of the answer and reference embeddings; no judge call
+            a, b = await asyncio.gather(embeddings.aembed_query(inp.answer or ""), embeddings.aembed_query(inp.reference or ""))
+            return _cosine(list(a), list(b))
         v = await verdicts_for(inp)
+        if name == "factual_correctness":  # F1 of claim precision (answer vs reference) and recall (reference vs answer)
+            if not v.answer_claims or not v.reference_claims:
+                return float("nan")
+            p = sum(c.supported for c in v.answer_claims) / len(v.answer_claims)
+            r = sum(c.supported for c in v.reference_claims) / len(v.reference_claims)
+            return 2 * p * r / (p + r) if p + r else 0.0
         if name == "faithfulness":
             if not v.claims:
                 return float("nan"), None
@@ -256,6 +286,8 @@ def _build_metrics(m: Any, r_llm: Any, r_emb: Any) -> dict[str, Any]:
         "answer_relevancy": m.ResponseRelevancy(llm=r_llm, embeddings=r_emb, strictness=1),
         "context_precision": m.LLMContextPrecisionWithReference(llm=r_llm),
         "context_recall": m.LLMContextRecall(llm=r_llm),
+        "semantic_similarity": m.SemanticSimilarity(embeddings=r_emb),
+        "factual_correctness": m.FactualCorrectness(llm=r_llm),
     }
 
 

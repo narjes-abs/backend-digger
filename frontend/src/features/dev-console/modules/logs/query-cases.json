@@ -1,0 +1,832 @@
+{
+ "note": "Shared by backend/tests/test_logs_query.py and query-lang.test.ts: both parsers must give these ASTs, errors and matches.",
+ "now": "2026-10-25T12:30:00.000Z",
+ "entries": [
+  {
+   "line": 1,
+   "time": "2026-10-25T11:05:00.000Z",
+   "level": "INFO",
+   "area": "agent",
+   "message": "turn session=c ms=20 status=ok",
+   "fields": {
+    "session": "c",
+    "ms": "20",
+    "status": "ok"
+   }
+  },
+  {
+   "line": 2,
+   "time": "2026-10-25T11:10:00.000Z",
+   "level": "ERROR",
+   "area": "agent",
+   "message": "turn failed session=d error=\"GraphRecursionError: limit\"",
+   "fields": {
+    "session": "d",
+    "error": "GraphRecursionError: limit"
+   }
+  },
+  {
+   "line": 3,
+   "time": "2026-10-25T11:20:00.000Z",
+   "level": "WARN",
+   "area": "agent",
+   "message": "slow ms=999",
+   "fields": {
+    "ms": "999"
+   }
+  },
+  {
+   "line": 4,
+   "time": "2026-10-25T11:30:00.000Z",
+   "level": "ERROR",
+   "area": "api",
+   "message": "POST /chat session=eval-7 ms=1500 last=error",
+   "fields": {
+    "session": "eval-7",
+    "ms": "1500",
+    "last": "error"
+   }
+  },
+  {
+   "line": 5,
+   "time": "2026-10-25T11:45:00.000Z",
+   "level": "INFO",
+   "area": "retrieval",
+   "message": "search session=eval-9 ms=50 stage=loading file=a.json",
+   "fields": {
+    "session": "eval-9",
+    "ms": "50",
+    "stage": "loading",
+    "file": "a.json"
+   }
+  },
+  {
+   "line": 6,
+   "time": "2026-10-25T12:00:00.000Z",
+   "level": "DEBUG",
+   "area": "ingest",
+   "message": "embedding batch ms=1000 file=b.json stage=chunking",
+   "fields": {
+    "ms": "1000",
+    "file": "b.json",
+    "stage": "chunking"
+   }
+  },
+  {
+   "line": 7,
+   "time": "2026-10-25T12:20:00.000Z",
+   "level": "INFO",
+   "area": "agent",
+   "message": "tool call tool=search_knowledge_base ms=434",
+   "fields": {
+    "tool": "search_knowledge_base",
+    "ms": "434"
+   }
+  }
+ ],
+ "parse": [
+  {
+   "q": "timeout",
+   "ast": {
+    "t": "text",
+    "v": "timeout",
+    "phrase": false,
+    "wild": false
+   }
+  },
+  {
+   "q": "\"exact phrase\"",
+   "ast": {
+    "t": "text",
+    "v": "exact phrase",
+    "phrase": true,
+    "wild": false
+   }
+  },
+  {
+   "q": "level:error",
+   "ast": {
+    "t": "field",
+    "f": "level",
+    "op": ":",
+    "v": "error",
+    "wild": false
+   }
+  },
+  {
+   "q": "ms>=1000",
+   "ast": {
+    "t": "field",
+    "f": "ms",
+    "op": ">=",
+    "v": "1000",
+    "wild": false
+   }
+  },
+  {
+   "q": "ms<=50",
+   "ast": {
+    "t": "field",
+    "f": "ms",
+    "op": "<=",
+    "v": "50",
+    "wild": false
+   }
+  },
+  {
+   "q": "session:eval-*",
+   "ast": {
+    "t": "field",
+    "f": "session",
+    "op": ":",
+    "v": "eval-*",
+    "wild": true
+   }
+  },
+  {
+   "q": "session=real-check-5750",
+   "ast": {
+    "t": "field",
+    "f": "session",
+    "op": "=",
+    "v": "real-check-5750",
+    "wild": false
+   }
+  },
+  {
+   "q": "status!=ok",
+   "ast": {
+    "t": "field",
+    "f": "status",
+    "op": "!=",
+    "v": "ok",
+    "wild": false
+   }
+  },
+  {
+   "q": "-level:debug",
+   "ast": {
+    "t": "not",
+    "c": {
+     "t": "field",
+     "f": "level",
+     "op": ":",
+     "v": "debug",
+     "wild": false
+    }
+   }
+  },
+  {
+   "q": "NOT level:debug",
+   "ast": {
+    "t": "not",
+    "c": {
+     "t": "field",
+     "f": "level",
+     "op": ":",
+     "v": "debug",
+     "wild": false
+    }
+   }
+  },
+  {
+   "q": "a OR b c",
+   "ast": {
+    "t": "or",
+    "c": [
+     {
+      "t": "text",
+      "v": "a",
+      "phrase": false,
+      "wild": false
+     },
+     {
+      "t": "and",
+      "c": [
+       {
+        "t": "text",
+        "v": "b",
+        "phrase": false,
+        "wild": false
+       },
+       {
+        "t": "text",
+        "v": "c",
+        "phrase": false,
+        "wild": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "q": "a b OR c",
+   "ast": {
+    "t": "or",
+    "c": [
+     {
+      "t": "and",
+      "c": [
+       {
+        "t": "text",
+        "v": "a",
+        "phrase": false,
+        "wild": false
+       },
+       {
+        "t": "text",
+        "v": "b",
+        "phrase": false,
+        "wild": false
+       }
+      ]
+     },
+     {
+      "t": "text",
+      "v": "c",
+      "phrase": false,
+      "wild": false
+     }
+    ]
+   }
+  },
+  {
+   "q": "(a OR b) c",
+   "ast": {
+    "t": "and",
+    "c": [
+     {
+      "t": "or",
+      "c": [
+       {
+        "t": "text",
+        "v": "a",
+        "phrase": false,
+        "wild": false
+       },
+       {
+        "t": "text",
+        "v": "b",
+        "phrase": false,
+        "wild": false
+       }
+      ]
+     },
+     {
+      "t": "text",
+      "v": "c",
+      "phrase": false,
+      "wild": false
+     }
+    ]
+   }
+  },
+  {
+   "q": "a AND b",
+   "ast": {
+    "t": "and",
+    "c": [
+     {
+      "t": "text",
+      "v": "a",
+      "phrase": false,
+      "wild": false
+     },
+     {
+      "t": "text",
+      "v": "b",
+      "phrase": false,
+      "wild": false
+     }
+    ]
+   }
+  },
+  {
+   "q": "a b -c",
+   "ast": {
+    "t": "and",
+    "c": [
+     {
+      "t": "text",
+      "v": "a",
+      "phrase": false,
+      "wild": false
+     },
+     {
+      "t": "text",
+      "v": "b",
+      "phrase": false,
+      "wild": false
+     },
+     {
+      "t": "not",
+      "c": {
+       "t": "text",
+       "v": "c",
+       "phrase": false,
+       "wild": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "q": "time>-1h",
+   "ast": {
+    "t": "field",
+    "f": "time",
+    "op": ">",
+    "v": "-1h",
+    "wild": false
+   }
+  },
+  {
+   "q": "time:2026-10-25T11:10",
+   "ast": {
+    "t": "field",
+    "f": "time",
+    "op": ":",
+    "v": "2026-10-25T11:10",
+    "wild": false
+   }
+  },
+  {
+   "q": "\"say \\\"hi\\\"\"",
+   "ast": {
+    "t": "text",
+    "v": "say \"hi\"",
+    "phrase": true,
+    "wild": false
+   }
+  },
+  {
+   "q": "msg:\"a b\"",
+   "ast": {
+    "t": "field",
+    "f": "msg",
+    "op": ":",
+    "v": "a b",
+    "wild": false
+   }
+  },
+  {
+   "q": "foo\\*bar",
+   "ast": {
+    "t": "text",
+    "v": "foo*bar",
+    "phrase": false,
+    "wild": false
+   }
+  },
+  {
+   "q": "foo*",
+   "ast": {
+    "t": "text",
+    "v": "foo*",
+    "phrase": false,
+    "wild": true
+   }
+  },
+  {
+   "q": "a\\*b*",
+   "ast": {
+    "t": "text",
+    "v": "a\\*b*",
+    "phrase": false,
+    "wild": true
+   }
+  },
+  {
+   "q": "or lower and",
+   "ast": {
+    "t": "and",
+    "c": [
+     {
+      "t": "text",
+      "v": "or",
+      "phrase": false,
+      "wild": false
+     },
+     {
+      "t": "text",
+      "v": "lower",
+      "phrase": false,
+      "wild": false
+     },
+     {
+      "t": "text",
+      "v": "and",
+      "phrase": false,
+      "wild": false
+     }
+    ]
+   }
+  },
+  {
+   "q": "-(a OR b)",
+   "ast": {
+    "t": "not",
+    "c": {
+     "t": "or",
+     "c": [
+      {
+       "t": "text",
+       "v": "a",
+       "phrase": false,
+       "wild": false
+      },
+      {
+       "t": "text",
+       "v": "b",
+       "phrase": false,
+       "wild": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "q": "NOT NOT a",
+   "ast": {
+    "t": "not",
+    "c": {
+     "t": "not",
+     "c": {
+      "t": "text",
+      "v": "a",
+      "phrase": false,
+      "wild": false
+     }
+    }
+   }
+  },
+  {
+   "q": "",
+   "ast": null
+  },
+  {
+   "q": "   ",
+   "ast": null
+  }
+ ],
+ "errors": [
+  {
+   "q": "\"abc",
+   "pos": 0,
+   "message": "Unclosed quote"
+  },
+  {
+   "q": "(a OR b",
+   "pos": 0,
+   "message": "Missing ')'"
+  },
+  {
+   "q": "a OR",
+   "pos": 2,
+   "message": "Expected a term after OR"
+  },
+  {
+   "q": "a OR )",
+   "pos": 2,
+   "message": "Expected a term after OR"
+  },
+  {
+   "q": "OR a",
+   "pos": 0,
+   "message": "OR needs a term before it"
+  },
+  {
+   "q": "AND a",
+   "pos": 0,
+   "message": "AND needs a term before it"
+  },
+  {
+   "q": "a AND",
+   "pos": 2,
+   "message": "Expected a term after AND"
+  },
+  {
+   "q": "ms>",
+   "pos": 2,
+   "message": "Missing value after"
+  },
+  {
+   "q": "level:loud",
+   "pos": 6,
+   "message": "Unknown level"
+  },
+  {
+   "q": "a )",
+   "pos": 2,
+   "message": "Unmatched ')'"
+  },
+  {
+   "q": "ms>abc",
+   "pos": 3,
+   "message": "needs a number"
+  },
+  {
+   "q": "time:yesterdayish",
+   "pos": 5,
+   "message": "Not a time"
+  },
+  {
+   "q": "time:2026-13-40",
+   "pos": 5,
+   "message": "Not a time"
+  },
+  {
+   "q": "time:2026-02-30",
+   "pos": 5,
+   "message": "Not a time"
+  },
+  {
+   "q": "time:2026-10-25Z",
+   "pos": 5,
+   "message": "Not a time"
+  },
+  {
+   "q": "-",
+   "pos": 0,
+   "message": "Nothing to negate"
+  },
+  {
+   "q": "NOT",
+   "pos": 0,
+   "message": "Expected a term after NOT"
+  },
+  {
+   "q": "()",
+   "pos": 0,
+   "message": "Empty parentheses"
+  },
+  {
+   "q": "a\\",
+   "pos": 1,
+   "message": "Dangling backslash"
+  },
+  {
+   "q": "area>x",
+   "pos": 4,
+   "message": "only supports"
+  }
+ ],
+ "match": [
+  {
+   "q": "",
+   "lines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "level:error",
+   "lines": [
+    2,
+    4
+   ]
+  },
+  {
+   "q": "level:ERROR",
+   "lines": [
+    2,
+    4
+   ]
+  },
+  {
+   "q": "-level:debug",
+   "lines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    7
+   ]
+  },
+  {
+   "q": "level>=warn",
+   "lines": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "q": "ms>1000",
+   "lines": [
+    4
+   ]
+  },
+  {
+   "q": "ms>=1000",
+   "lines": [
+    4,
+    6
+   ]
+  },
+  {
+   "q": "ms<=50",
+   "lines": [
+    1,
+    5
+   ]
+  },
+  {
+   "q": "ms:50",
+   "lines": [
+    5
+   ]
+  },
+  {
+   "q": "session:eval-*",
+   "lines": [
+    4,
+    5
+   ]
+  },
+  {
+   "q": "session:EVAL-7",
+   "lines": [
+    4
+   ]
+  },
+  {
+   "q": "-session:eval-*",
+   "lines": [
+    1,
+    2,
+    3,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "slow OR \"turn failed\"",
+   "lines": [
+    2,
+    3
+   ]
+  },
+  {
+   "q": "GraphRecursionError",
+   "lines": [
+    2
+   ]
+  },
+  {
+   "q": "\"limit\"",
+   "lines": [
+    2
+   ]
+  },
+  {
+   "q": "area:api OR area:retrieval",
+   "lines": [
+    4,
+    5
+   ]
+  },
+  {
+   "q": "(level:error OR level:warn) ms>1000",
+   "lines": [
+    4
+   ]
+  },
+  {
+   "q": "NOT (level:info OR level:debug)",
+   "lines": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "q": "tool:search_knowledge_base",
+   "lines": [
+    7
+   ]
+  },
+  {
+   "q": "file:*.json stage:loading",
+   "lines": [
+    5
+   ]
+  },
+  {
+   "q": "error:*",
+   "lines": [
+    2
+   ]
+  },
+  {
+   "q": "status!=ok",
+   "lines": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "line>5",
+   "lines": [
+    6,
+    7
+   ]
+  },
+  {
+   "q": "time>-1h",
+   "lines": [
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "time>=-1h",
+   "lines": [
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "time:-1h",
+   "lines": [
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "time:today",
+   "lines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "time:yesterday",
+   "lines": []
+  },
+  {
+   "q": "time:2026-10-24",
+   "lines": []
+  },
+  {
+   "q": "time<2026-10-25T11:10",
+   "lines": [
+    1
+   ]
+  },
+  {
+   "q": "time<=2026-10-25T11:10",
+   "lines": [
+    1,
+    2
+   ]
+  },
+  {
+   "q": "time:2026-10-25T11:10",
+   "lines": [
+    2
+   ]
+  },
+  {
+   "q": "time>2026-10-25",
+   "lines": []
+  },
+  {
+   "q": "time<=2026-10-25",
+   "lines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "q": "nothing-like-this",
+   "lines": []
+  }
+ ]
+}

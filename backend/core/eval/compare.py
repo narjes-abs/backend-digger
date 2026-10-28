@@ -7,7 +7,8 @@ from typing import Any
 
 GROUPS = {
     "retrieval": ("hit_at_k", "recall_at_k", "mrr"),
-    "ragas": ("faithfulness", "answer_relevancy", "context_precision", "context_recall"),
+    "ragas": ("faithfulness", "answer_relevancy", "context_precision", "context_recall",
+              "semantic_similarity", "factual_correctness"),  # the last two are optional: absent in most runs
     "tools": ("selection_accuracy", "args_accuracy", "no_tool_accuracy", "avg_calls"),
 }
 # per-question metrics of the tools group (summary names above are their means, plus avg_calls)
@@ -17,6 +18,7 @@ LOWER_IS_BETTER = {"avg_calls"}  # fewer tool calls is better; not a quality tar
 THRESHOLDS = {
     "hit_at_k": (0.8, 0.6), "recall_at_k": (0.8, 0.6), "mrr": (0.8, 0.6),
     "faithfulness": (0.8, 0.6), "answer_relevancy": (0.8, 0.6),
+    "semantic_similarity": (0.8, 0.6), "factual_correctness": (0.7, 0.5),  # answer vs reference answer
     "context_precision": (0.7, 0.5), "context_recall": (0.7, 0.5),  # < 0.7 = fix retrieval first
     "selection_accuracy": (0.85, 0.7), "no_tool_accuracy": (0.85, 0.7), "args_accuracy": (0.8, 0.6),
     "tool_selection": (0.85, 0.7), "args_match": (0.8, 0.6),  # per question: 1 = right, 0 = wrong

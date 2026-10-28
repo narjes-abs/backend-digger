@@ -13,11 +13,15 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | `NumberField`, `CompactRow`, `AdvancedFold`, `InfoIcon` | `forms/` | Compact number fields with faint range, two-per-row layout, "Advanced (n)" fold, "i" help | extracted from `SchemaForm` |
 | `SchemaForm` | `forms/` | Settings form built from a schema | existing |
 | `MetricTile`, `MetricRow` | `data/` | One summary number (label, value, hint, status tone, `children` under the value, `footer` under the hint) in an auto-fitting row | new (Ingest, Vectors, Reports, Overview) |
-| `Fold` | `data/` | Collapsed details: muted title, or `strong` inside a card | new (Reports, Vectors) |
+| `Fold` | `data/` | Collapsed details: muted title, `strong` inside a card, `boxed` for a stand-alone raised box (passes `data-*` and `onToggle`) | new (Reports, Vectors) |
+| `SwatchList` | `data/` | Selectable rows (swatch, name, one tag, one number) whose swatches are the colour key of a chart; multi-select, hover callback, `inline` chips | new (Sources map) |
+| `StatusTag` | `data/` | One word of status as a tag (ok / warn / bad / neutral) | new (Sources map) |
+| `MiniScatter` | `charts/` | Tiny axis-free dot map: a subset in colour among faint context points (small multiples) | new (Sources map) |
 | `Callout` | `data/` | Attention note with a coloured left bar (warn/ok/bad/info, `compact`) | new (Pipeline) |
-| `ScrollList`, `useShown` | `data/` | Long lists: fixed box, sticky header, "Show N more" | moved |
+| `ScrollList`, `useShown` | `data/` | The one list component. Data mode: `rows` + `columns` (+ optional `page` = records before "Show N more", `actions` = coloured-text actions column, `tableWidth` / column `width` = static layout). Own-markup mode: wrap a table and pass `moreCount` / `onMore` from `useShown`. Fixed-height box, sticky header and footer | moved, extended |
 | `Delta`, `CheckChip` | `data/` | Change arrow, check status chip | moved |
 | `DeleteConfirm` | `actions/` | Trash icon, arm, Confirm, error line (controlled) | new (Evaluation still uses `RunDeleteControl`) |
+| `ActionLink`, `RowActions` | `actions/` | Coloured text row actions (tone accent / bad / ok / warn, no border), the cell that wraps them; also with `DeleteLink` for deletes. Used through `ScrollList actions` or on their own | new (Ingest rows) |
 | `DeleteLink` | `actions/` | Red text "Delete" that asks in `ConfirmDialog` (owns its dialog state) | new (Evaluation Compare) |
 | `ConfirmDialog` | `actions/` | Modal confirm | moved |
 | `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card; `Legend` takes a colour tone, count, or a `faint` / `ring` swatch | moved |
@@ -28,6 +32,7 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | `PairedBars` | `charts/` | Run A next to run B per metric | moved (Evaluation run-vs-run compare) |
 | `HoverCard` | `charts/` | One transparent hover card per chart column: colour cube + value per series, optional tag, note, footer | new (Evaluation) |
 | `seriesColor()`, `seriesStyle()` | `charts/chart-utils` | Generated colour for the i-th series, any count (golden-angle hue, theme saturation/lightness); classes `chart-series`, `chart__swatch--series` | new (Evaluation) |
+| `dc-mono`, `dc-code` | root (`primitives.css`) | Code text: inline mono (`dc-mono--chip` boxed) and a block `<pre>` (set max-height per use) | new |
 | `primitives.css` (`dc-card`, `dc-btn`, `dc-tag`, `dc-seg`, `dc-table`, `dc-field`, `dc-input`, `dc-kpi`, `dc-dialog`) | root | Base classes | moved out of `dev-console.css` unchanged |
 
 ## Tokens (`tokens.css`)
@@ -40,5 +45,5 @@ shape `--radius-panel --radius-card`; scales (new) `--space-1..6`, `--fs-xs..xl`
 - Evaluation (Thread 3 owns it): the Compare tab uses `TileGrid`/`Tile`, `Callout`, `DeleteLink`, `ChartLegend`, `HoverCard`. Still on page-local styles: the Runs tab (`eval-bento` -> `TileGrid`, `eval-attn` -> `Callout`), `.eval-tile` is defined twice in `evaluation.css`, metric tile `eval-tile` vs `dc-kpi`.
 - `ItemList` (dot, bold title, muted text): not extracted yet.
 - Colour literals outside tokens: none left outside Evaluation (`evaluation.css` has one; thread 13 owns it). Theme-independent brand colours live in the helper block of `tokens.css`.
-- Not switched: Pipeline profile delete (`ConfirmDialog` + plain Delete button; `DeleteLink` would change its look), `<details>` folds in Test lab and Feeds (own layout), per-module mono/code text styles.
+- Not switched, with reasons: Feeds `<details class="feed">` (card with a custom summary row and an overlaid actions menu), Logs, Failed files and Feeds lists (grouped or virtual rows, own-markup `ScrollList`), the Ingest failed-files links (real links, not actions).
 - Old paths `src/components/{charts,forms}/` and `dev-console/components/` are re-export shims; delete after Evaluation is switched.

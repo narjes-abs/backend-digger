@@ -221,3 +221,98 @@ def test_subset_makes_no_call_when_the_chosen_metric_cannot_be_scored():
     res = score_row(RagasInput("q", "a", ["c0"], None), single_call_scorer(judge, EMB, ("context_recall",)),
                     ("context_recall",))
     assert res.metrics == {"context_recall": None} and judge.prompts == []
+
+
+# ---- optional generation metrics: semantic_similarity, factual_correctness ----
+
+class _VecEmb:
+    """Fake embeddings: a fixed vector per text, so the cosine is known."""
+
+    def __init__(self, vecs):
+        self.vecs = vecs
+        self.asked = []
+
+    async def aembed_query(self, text):
+        self.asked.append(text)
+        return self.vecs[text]
+
+
+def test_optional_metrics_are_not_in_the_default_selection():
+    assert rm.METRICS == ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
+    assert rm.OPTIONAL_METRICS == ("semantic_similarity", "factual_correctness")
+    assert rm.ALL_METRICS == (*rm.METRICS, *rm.OPTIONAL_METRICS)
+
+
+def test_semantic_similarity_is_the_cosine_and_needs_no_judge_call():
+    judge = FakeJudge(VERDICTS)
+    emb = _VecEmb({"answer": [1.0, 0.0], "reference": [1.0, 1.0]})
+    names = ("semantic_similarity",)
+    res = score_row(RagasInput("q", "answer", [], "reference"), single_call_scorer(judge, emb, names), names)
+    assert res.metrics["semantic_similarity"] == pytest.approx(math.sqrt(0.5))
+    assert judge.prompts == [] and emb.asked == ["answer", "reference"]
+
+
+def test_factual_correctness_is_the_f1_of_claim_precision_and_recall():
+    from core.eval.ragas_metrics import JudgeVerdictsFull
+
+    v = JudgeVerdictsFull.model_validate({
+        "answer_claims": [{"statement": "a", "supported": True}, {"statement": "b", "supported": False}],  # precision 0.5
+        "reference_claims": [{"statement": "r", "supported": True}, {"statement": "s", "supported": True},
+                             {"statement": "t", "supported": True}, {"statement": "u", "supported": False}],  # recall 0.75
+    })
+    judge = FakeJudge(v)
+    names = ("factual_correctness",)
+    res = score_row(RagasInput("q", "answer", [], "reference"), single_call_scorer(judge, EMB, names), names)
+    assert res.metrics["factual_correctness"] == pytest.approx(2 * 0.5 * 0.75 / 1.25)
+    assert len(judge.prompts) == 1 and "REFERENCE ANSWER" in judge.prompts[0] and "ANSWER:\nanswer" in judge.prompts[0]
+    assert "RETRIEVED CHUNKS" not in judge.prompts[0]
+
+
+def test_factual_correctness_with_no_claims_is_null_and_zero_overlap_is_zero():
+    from core.eval.ragas_metrics import JudgeVerdictsFull
+
+    names = ("factual_correctness",)
+    empty = score_row(RagasInput("q", "a", [], "r"), single_call_scorer(FakeJudge(JudgeVerdictsFull()), EMB, names), names)
+    assert empty.metrics["factual_correctness"] is None
+    none_match = JudgeVerdictsFull.model_validate({"answer_claims": [{"statement": "a", "supported": False}],
+                                                   "reference_claims": [{"statement": "r", "supported": False}]})
+    zero = score_row(RagasInput("q", "a", [], "r"), single_call_scorer(FakeJudge(none_match), EMB, names), names)
+    assert zero.metrics["factual_correctness"] == 0.0
+
+
+def test_optional_metrics_are_skipped_cleanly_without_a_reference_or_answer():
+    judge = FakeJudge(VERDICTS)
+    names = rm.OPTIONAL_METRICS
+    scorer = single_call_scorer(judge, EMB, names)
+    no_ref = score_row(RagasInput("q", "answer", ["c"], None), scorer, names)
+    no_answer = score_row(RagasInput("q", None, ["c"], "reference"), scorer, names)
+    assert no_ref.metrics == {n: None for n in names} == no_answer.metrics
+    assert judge.prompts == [] and all(v is None for v in no_ref.notes.values())
+
+
+def test_verdict_schema_and_prompt_for_factual_correctness_only():
+    from core.eval.ragas_metrics import _judge_prompt, _verdict_schema
+
+    assert set(_verdict_schema(("factual_correctness",)).model_fields) == {"answer_claims", "reference_claims"}
+    assert set(_verdict_schema(("semantic_similarity",)).model_fields) == set()
+    p = _judge_prompt(RagasInput("q", "answer", ["c0"], "reference"), ("factual_correctness",))
+    assert "answer_claims" in p and "reference_claims" in p and "generated_question" not in p
+    assert "- claims:" not in p
+
+
+def test_stock_ragas_builds_the_optional_metrics_without_a_call():
+    import warnings
+
+    from langchain_core.embeddings import DeterministicFakeEmbedding
+
+    from core.eval.ragas_metrics import _build_metrics, _import_ragas
+
+    m, _, LLMWrap, EmbWrap = _import_ragas()
+
+    class _Chat:  # never called: building a metric must not need the network
+        pass
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        built = _build_metrics(m, LLMWrap(_Chat()), EmbWrap(DeterministicFakeEmbedding(size=4)))
+    assert {"semantic_similarity", "factual_correctness"} <= set(built)

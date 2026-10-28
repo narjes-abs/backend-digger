@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { IngestRunRecord } from '../../../../api/dev-types'
 import { applyIngestEvent, formatAgo, newRunRecord } from '../../../../api/dev-logic'
-import { ConfirmDialog, ModulePage, ScrollList, useShown } from '../../components'
+import { ModulePage } from '../../components'
 import { AddData } from './AddData'
 import { FailedFilesCard } from './FailedFiles'
 import { FeedsCard } from './FeedsCard'
@@ -12,7 +12,7 @@ import { RunPanel } from './RunPanel'
 import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, streamRunEvents, uploadFiles } from './ingest-api'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict } from './ingest-logic'
 import type { DocFilter, LiveDocStatus, LiveDocument, LiveSource } from './ingest-logic'
-import { Callout, MetricRow, MetricTile, TileGrid, tileAt } from '../../../../design-system'
+import { ActionLink, Callout, ConfirmDialog, MetricRow, MetricTile, ScrollList, TileGrid, tileAt } from '../../../../design-system'
 import './ingest.css'
 
 const STALE_DAYS = 7 // matches the backend default (STALE_DAYS)
@@ -149,8 +149,6 @@ export function LiveIngest() {
   const v = verdict(summary, STALE_DAYS)
   const counts = statusCounts(all)
   const rows = filterDocs(all, filter, query)
-  const { shown, moreCount, more } = useShown(rows.length, DOCS_PAGE, `${query}|${filter}`)
-  const visible = rows.slice(0, shown)
 
   usePageContext({
     tab: '',
@@ -198,27 +196,19 @@ export function LiveIngest() {
             {all.length > 0 && <button type="button" className="dc-btn dc-btn--sm" disabled={busy || running} onClick={() => askReindex('all documents', all, undefined, false)}>Re-index all</button>}
           </div>
           {sources === undefined ? <p className="dc-empty" role="status">Loading...</p> : sources.length === 0 ? <p className="dc-empty">No sources yet. Add data below.</p> : (
-            <div className="dc-table-wrap">
-              <table className="dc-table">
-                <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Documents</th><th scope="col">Chunks</th><th scope="col">Last indexed</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-                <tbody>
-                  {sources.map((s) => (
-                    <tr key={s.id}>
-                      <td><span className="ingest-name">{s.name}</span></td>
-                      <td>File upload</td>
-                      <td>{s.documents}{s.failed > 0 && <span className="ingest-sub">{s.failed} failing</span>}{s.stale_docs > 0 && <span className="ingest-sub">{s.stale_docs} stale</span>}</td>
-                      <td>{s.chunks}</td>
-                      <td>{ago(s.last_indexed)}</td>
-                      <td><span className={`dc-tag ${TONE[s.status]}`}>{s.status}</span></td>
-                      <td>
-                        <button type="button" className="dc-btn dc-btn--sm" disabled={busy || running} aria-label={`Re-index ${s.name}`}
-                          onClick={() => askReindex(s.name, all.filter((d) => d.source_id === s.id), docIdsOfSource(all, s.id), true)}>Re-index</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ScrollList label="Sources" fit height={420} rows={sources} rowKey={(x) => x.id}
+              columns={[
+                { key: 'name', header: 'Name', cell: (x) => <span className="ingest-name">{x.name}</span> },
+                { key: 'kind', header: 'Kind', cell: () => 'File upload' },
+                { key: 'docs', header: 'Documents', cell: (x) => <>{x.documents}{x.failed > 0 && <span className="ingest-sub">{x.failed} failing</span>}{x.stale_docs > 0 && <span className="ingest-sub">{x.stale_docs} stale</span>}</> },
+                { key: 'chunks', header: 'Chunks', cell: (x) => x.chunks },
+                { key: 'indexed', header: 'Last indexed', cell: (x) => ago(x.last_indexed) },
+                { key: 'status', header: 'Status', cell: (x) => <span className={`dc-tag ${TONE[x.status]}`}>{x.status}</span> },
+              ]}
+              actions={(x) => (
+                <ActionLink disabled={busy || running} aria-label={`Re-index ${x.name}`}
+                  onClick={() => askReindex(x.name, all.filter((d) => d.source_id === x.id), docIdsOfSource(all, x.id), true)}>Re-index</ActionLink>
+              )} />
           )}
         </div>
       </section>
@@ -254,30 +244,18 @@ export function LiveIngest() {
             </div>
           </div>
           {docs === undefined ? <p className="dc-empty" role="status">Loading...</p> : all.length === 0 ? <p className="dc-empty">No documents yet. Add data above.</p> : rows.length === 0 ? <p className="dc-empty">No document matches the filter.</p> : (
-            <>
-              <ScrollList label="Documents" moreCount={moreCount} onMore={more} resetKey={`${query}|${filter}`}>
-                <table className="dc-table">
-                  <thead><tr><th scope="col">Name</th><th scope="col">Source</th><th scope="col">Chunks</th><th scope="col">Status</th><th scope="col">Last update</th><th scope="col">Actions</th></tr></thead>
-                  <tbody>
-                    {visible.map((d) => (
-                      <tr key={d.id}>
-                        <td><span className="ingest-name">{d.name}</span>{d.error && <span className="ingest-sub">{d.error}</span>}</td>
-                        <td>{d.source}</td>
-                        <td>{d.chunks}</td>
-                        <td><span className={`dc-tag ${TONE[d.status]}`}>{d.status}</span></td>
-                        <td>{ago(d.updated_at)}</td>
-                        <td>
-                          <div className="ingest-actions">
-                            <button type="button" className="dc-btn dc-btn--sm" disabled={busy || running} aria-label={`Re-index ${d.name}`} onClick={() => askReindex(d.name, [d], [d.id], true)}>Re-index</button>
-                            <button type="button" className="dc-btn dc-btn--sm" disabled={busy || running} aria-label={`Remove ${d.name}`} onClick={() => setPending({ kind: 'remove', doc: d })}>Remove</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollList>
-            </>
+            <ScrollList label="Documents" page={DOCS_PAGE} rows={rows} rowKey={(d) => d.id} resetKey={`${query}|${filter}`}
+              columns={[
+                { key: 'name', header: 'Name', cell: (d) => <><span className="ingest-name">{d.name}</span>{d.error && <span className="ingest-sub">{d.error}</span>}</> },
+                { key: 'source', header: 'Source', cell: (d) => d.source },
+                { key: 'chunks', header: 'Chunks', cell: (d) => d.chunks },
+                { key: 'status', header: 'Status', cell: (d) => <span className={`dc-tag ${TONE[d.status]}`}>{d.status}</span> },
+                { key: 'updated', header: 'Last update', cell: (d) => ago(d.updated_at) },
+              ]}
+              actions={(d) => (<>
+                <ActionLink disabled={busy || running} aria-label={`Re-index ${d.name}`} onClick={() => askReindex(d.name, [d], [d.id], true)}>Re-index</ActionLink>
+                <ActionLink tone="bad" disabled={busy || running} aria-label={`Remove ${d.name}`} onClick={() => setPending({ kind: 'remove', doc: d })}>Remove</ActionLink>
+              </>)} />
           )}
         </div>
       </section>

@@ -17,6 +17,7 @@ from core.config import Settings, get_settings
 from core.eval import simple_rag
 from core.eval.compare import GROUPS, id_of_testset, status_for
 from core.eval.ragas_metrics import (
+    ALL_METRICS,
     METRICS,
     RagasInput,
     RowScores,
@@ -39,7 +40,7 @@ from core.retrieval import Stores
 
 WEAKEST_COUNT = 3
 WEAK_BELOW = 0.8
-ANSWER_METRICS = ("faithfulness", "answer_relevancy")  # RAGAs metrics that read the generated answer
+ANSWER_METRICS = ("faithfulness", "answer_relevancy", "semantic_similarity", "factual_correctness")  # RAGAs metrics that read the generated answer
 CHECKED = ("pass", "retried", "partial")  # answer-check statuses that count as checked (skipped does not)
 
 
@@ -64,8 +65,9 @@ class EvalConfig(BaseModel):
     fusion_weight: float | None = Field(default=None, ge=0, le=1)
     profile_id: str | None = None  # pipeline profile to run on (default: the active one)
     groups: list[Literal["retrieval", "ragas", "tools"]] = Field(default_factory=lambda: ["retrieval", "ragas"], min_length=1)
-    # which RAGAs metrics to score (None = all four); ignored unless the ragas group is chosen
-    ragas_metrics: list[Literal["faithfulness", "answer_relevancy", "context_precision", "context_recall"]] | None = None
+    # which RAGAs metrics to score (None = the four standard ones; the two answer-vs-reference ones are opt-in); ignored unless the ragas group is chosen
+    ragas_metrics: list[Literal["faithfulness", "answer_relevancy", "context_precision", "context_recall",
+                                "semantic_similarity", "factual_correctness"]] | None = None
 
     @field_validator("ragas_metrics")
     @classmethod
@@ -74,7 +76,7 @@ class EvalConfig(BaseModel):
             return None
         if not v:
             raise ValueError("choose at least one RAGAs metric")
-        return [m for m in METRICS if m in v]  # deduped, canonical order
+        return [m for m in ALL_METRICS if m in v]  # deduped, canonical order
 
     @model_validator(mode="after")
     def _models_are_known(self) -> "EvalConfig":

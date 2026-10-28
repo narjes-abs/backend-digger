@@ -147,7 +147,7 @@ function Results({ report }: { report: SearchReport }) {
                   <th scope="row"><span className="sc-dot" data-tone={MODE_TONE[r.mode]} aria-hidden="true" />{MODE_LABEL[r.mode]}{best?.mode === r.mode && <> <span className="dc-tag dc-tag--ok">best</span></>}</th>
                   <td>{r.hits}</td>
                   <td>{r.topScore === null ? '-' : r.topScore.toFixed(2)}</td>
-                  <td className="sc-mono">{r.topSource ?? '-'}</td>
+                  <td className="dc-mono">{r.topSource ?? '-'}</td>
                   <td>{r.ms === null ? '-' : formatMs(r.ms)}</td>
                 </tr>
               ))}
@@ -174,7 +174,7 @@ function Results({ report }: { report: SearchReport }) {
 
       <div className="sc-raw">
         <button type="button" className="dc-btn dc-btn--sm" aria-expanded={raw} onClick={() => setRaw((v) => !v)}>{raw ? 'Hide raw report' : 'Show raw report'}</button>
-        {raw && <pre className="sc-code" tabIndex={0}>{JSON.stringify(report, null, 2)}</pre>}
+        {raw && <pre className="dc-code sc-code" tabIndex={0}>{JSON.stringify(report, null, 2)}</pre>}
       </div>
     </section>
   )
@@ -194,7 +194,7 @@ function Hit({ hit, mode, report }: { hit: RetrievalHit; mode: RetrievalMode; re
         </div>
         <span className="sc-score">{hit.score.toFixed(2)}</span>
       </div>
-      <div className="sc-src"><b>{hit.source || hit.id}</b>{hit.location && <span className="sc-mono"> {hit.location}</span>}</div>
+      <div className="sc-src"><b>{hit.source || hit.id}</b>{hit.location && <span className="dc-mono"> {hit.location}</span>}</div>
       <div className="sc-badges">
         {hit.exact_match && <span className="dc-tag dc-tag--ok">exact match</span>}
         {hit.weak && <span className="dc-tag dc-tag--warn">weak</span>}
@@ -208,7 +208,7 @@ function Hit({ hit, mode, report }: { hit: RetrievalHit; mode: RetrievalMode; re
           <p className="sc-snippet">{hit.snippet}</p>
           <dl className="sc-meta-list">
             <dt>Raw score</dt><dd>{hit.raw_score}</dd>
-            <dt>Chunk id</dt><dd className="sc-mono">{hit.id}</dd>
+            <dt>Chunk id</dt><dd className="dc-mono">{hit.id}</dd>
             {meta.map(([key, v]) => <Fragment key={key}><dt>{key}</dt><dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd></Fragment>)}
           </dl>
         </div>

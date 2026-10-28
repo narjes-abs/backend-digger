@@ -1,3 +1,6 @@
 .ds-fold > summary { cursor: pointer; font-size: 13px; color: var(--text-muted); padding: 4px 0; }
 .ds-fold[open] > summary { margin-bottom: 8px; }
 .ds-fold--strong > summary { color: var(--text); font-weight: 600; padding: 0; }
+.ds-fold--boxed { border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: inset 0 1px 0 var(--glass-highlight); max-width: 100%; }
+.ds-fold--boxed > summary { color: var(--text); padding: 8px 14px; font-weight: 600; }
+.ds-fold--boxed[open] > summary { margin-bottom: 0; }

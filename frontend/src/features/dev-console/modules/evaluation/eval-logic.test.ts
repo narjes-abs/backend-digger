@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CompareMetric, EvalRun, RunRow } from './eval-types'
 import {
-  answererLabel, FREE_COLOR, llmColors, NO_MODEL, llmRoles, costParts, toggleRagasGroup, toggleRagasMetric, ragasMetricsBody, groupSummaryLabel, RAGAS_METRICS, bestIndex, configChips, costHint, formatCalls, lowerIsBetter, parseToolsText, toolsSummary, toolsVerdict, defaultPair, deltaDirection, deltaOf, exportTestsetJson, formatDelta, formatFlipped, formatMetric, fromForm,
+  answererLabel, FREE_COLOR, llmColors, NO_MODEL, llmRoles, costParts, toggleRagasGroup, toggleRagasMetric, ragasMetricsBody, groupSummaryLabel, RAGAS_METRICS, RAGAS_ALL, RAGAS_OPTIONAL, metricInfo, bestIndex, configChips, costHint, formatCalls, lowerIsBetter, parseToolsText, toolsSummary, toolsVerdict, defaultPair, deltaDirection, deltaOf, exportTestsetJson, formatDelta, formatFlipped, formatMetric, fromForm,
   withPair, groupCompare, keyMetrics, metricStatus, nextId, parseTestsetJson, progressOf, resolveRunAlias, runMetrics, targetText, toForm, trendPoints, validateTestset,
   verdictLine, weakestQuestions, winnerLabel, winnerOf, answerFormatOf, checkRates, formatMismatchText,
   COMPARE_TAB_LABEL, MANY_TITLE, PAIR_TITLE, savedRunsLabel, valuesFromRunConfig, profileChanges, changeText, winnerProfileName,
@@ -411,5 +411,31 @@ describe('llmColors and cost models', () => {
     expect(parts.find((p) => p.title === 'CRAG retry')?.model).toBe('haiku')
     expect(parts.find((p) => p.title === 'Tool calls (search, lookups)')?.model).toBeUndefined()
     expect(costParts(10, ['ragas'], 1, 'simple_rag', {}).find((p) => p.title === 'Answer')?.model).toBe(NO_MODEL)
+  })
+  it('keeps the two optional Generation metrics out of the default choice', () => {
+    expect([...RAGAS_METRICS]).toEqual(['faithfulness', 'answer_relevancy', 'context_precision', 'context_recall'])
+    expect([...RAGAS_ALL]).toEqual([...RAGAS_METRICS, ...RAGAS_OPTIONAL])
+    expect(toggleRagasGroup({ groups: ['retrieval'], ragasMetrics: [] }).ragasMetrics).toEqual([...RAGAS_METRICS])
+  })
+  it('ticks an optional metric: canonical order, body and label', () => {
+    const all = { groups: ['ragas'], ragasMetrics: [...RAGAS_METRICS] }
+    const plus = toggleRagasMetric(toggleRagasMetric(all, 'factual_correctness'), 'semantic_similarity')
+    expect(plus.ragasMetrics).toEqual([...RAGAS_ALL])
+    expect(ragasMetricsBody(['ragas'], plus.ragasMetrics)).toEqual({ ragas_metrics: [...RAGAS_ALL] })
+    expect(groupSummaryLabel('ragas', plus.ragasMetrics)).toBe('ragas (6 of 6)')
+    expect(ragasMetricsBody(['ragas'], toggleRagasMetric(plus, 'semantic_similarity').ragasMetrics)).toEqual({ ragas_metrics: [...RAGAS_METRICS, 'factual_correctness'] })
+    expect(ragasMetricsBody(['ragas'], toggleRagasMetric(plus, 'semantic_similarity').ragasMetrics.filter((m) => m !== 'factual_correctness'))).toEqual({})
+  })
+  it('labels, targets and the Generation phase of the optional metrics', () => {
+    expect(metricInfo('semantic_similarity')).toMatchObject({ label: 'semantic similarity', group: 'ragas', good: 0.8, bad: 0.6 })
+    expect(metricInfo('factual_correctness')).toMatchObject({ label: 'factual correctness', group: 'ragas', good: 0.7, bad: 0.5 })
+  })
+  it('the cost hint counts the optional metrics', () => {
+    const h = (m: string[]) => costHint(10, ['ragas'], 1, 'simple_rag', { judge: 'j', judgeMode: 'ragas', k: 8, ragasMetrics: m })
+    expect(h(['semantic_similarity'])).toContain('RAGAs judging: 0 (embeddings only) per question')
+    expect(h(['semantic_similarity'])).not.toContain('judge calls')
+    expect(h(['factual_correctness'])).toContain('RAGAs judging: 4 (factual 4) per question, LLM j, ~40 judge calls')
+    expect(costHint(10, ['ragas'], 1, 'simple_rag', { judge: 'j', ragasMetrics: ['semantic_similarity', 'faithfulness'] })).toContain('RAGAs judging: 1 per question, LLM j, ~10 judge calls')
+    expect(configChips({ config: { answerer: 'simple_rag' as const, modes: ['hybrid'], k: 5, groups: ['ragas'], ragas_metrics: [...RAGAS_ALL] } }).join()).toContain('6 of 6 RAGAs metrics')
   })
 })

@@ -348,3 +348,41 @@ def test_default_run_label_is_model_and_answerer():
 def test_eval_config_accepts_the_jev_selector_as_a_model():
     cfg = EvalConfig(answer_model="jev", answer_backup="anthropic/claude-haiku-5.5", judge_model="jev")
     assert cfg.answer_model == "jev" and cfg.judge_model == "jev"
+
+
+# ---- optional generation metrics: semantic_similarity, factual_correctness ----
+
+async def _optional_scorer(name, inp):
+    return {"semantic_similarity": 0.9, "factual_correctness": 0.5}[name]
+
+
+def test_optional_metrics_validate_in_canonical_order_and_are_not_the_default():
+    c = EvalConfig(ragas_metrics=["factual_correctness", "faithfulness", "semantic_similarity", "faithfulness"])
+    assert c.ragas_metrics == ["faithfulness", "semantic_similarity", "factual_correctness"]
+    assert EvalConfig().ragas_metrics is None
+
+
+def test_optional_metrics_generate_the_answer_and_are_stored(stores, settings):
+    chat = _CountingChat(responses=["Use POST /v2/checkout [api.json, p0]"])
+    run = run_eval({"groups": ["ragas"], "modes": ["hybrid"], "ragas_metrics": ["semantic_similarity", "factual_correctness"]},
+                   stores=stores, testset=ITEMS, settings=settings, chat_llm=chat, scorer=_optional_scorer)
+    assert chat.calls == len(ITEMS) and all(r["answer"] for r in run["rows"])
+    assert run["rows"][0]["metrics"] == {"semantic_similarity": 0.9, "factual_correctness": 0.5}
+    assert run["summary"]["ragas"] == {"semantic_similarity": 0.9, "factual_correctness": 0.5}
+    assert run["summary"]["status"] == {"semantic_similarity": "good", "factual_correctness": "warn"}
+    assert run["config"]["ragas_metrics"] == ["semantic_similarity", "factual_correctness"]
+
+
+def test_optional_metric_is_null_for_a_question_without_a_reference(stores, settings):
+    items = [ITEMS[0], TestItem(id="q3", question="rate limits per minute", expected_apis=[], reference="")]
+    calls = []
+
+    async def scorer(name, inp):
+        calls.append((name, inp.question))
+        return 0.8
+
+    run = run_eval({"groups": ["ragas"], "modes": ["hybrid"], "ragas_metrics": ["semantic_similarity"]}, stores=stores,
+                   testset=items, settings=settings, chat_llm=_chat(), scorer=scorer)
+    by = {r["question_id"]: r["metrics"]["semantic_similarity"] for r in run["rows"]}
+    assert by == {"q1": 0.8, "q3": None} and calls == [("semantic_similarity", items[0].question)]
+    assert run["summary"]["ragas"]["semantic_similarity"] == 0.8  # mean over the questions that had a reference

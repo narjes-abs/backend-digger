@@ -168,7 +168,6 @@
 .eval-tile--winner { margin: 0; }
 .eval-winner__best { margin: 0; font-size: 13px; font-weight: 600; }
 .eval-tile--wide { grid-column: 1 / -1; margin: 0; }
-}
 .eval-pick__del { margin-left: auto; flex-shrink: 0; }
 
 .eval-lines-wrap { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }

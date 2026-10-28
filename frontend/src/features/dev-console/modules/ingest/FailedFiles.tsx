@@ -2,9 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { failedFileUrl, getIngestFailed, useBackendStatus } from '../../../../api/dev-real'
 import type { IngestFailed } from '../../../../api/dev-real'
 import { formatDateTime } from '../../../../api/dev-logic'
-import { BarChart } from '../../../../components/charts'
-import { MetricRow, MetricTile } from '../../../../design-system'
-import { BackendOffline, ScrollList, useShown } from '../../components'
+import { BarChart, MetricRow, MetricTile, ScrollList, useShown } from '../../../../design-system'
+import { BackendOffline } from '../../components'
 import { countByCode, failedRows, failureTotals, groupByFile } from './failed-logic'
 import type { FailedFileGroup, FailedRow } from './failed-logic'
 
@@ -56,7 +55,7 @@ function Body({ data, details, onDetails }: { data: IngestFailed; details: boole
       </ScrollList>
       <p><button type="button" className="dc-btn dc-btn--sm" aria-expanded={details} onClick={onDetails}>{details ? 'Hide details' : 'Show details'}</button></p>
       {details && (
-        <pre className="ingest-failed-json" tabIndex={0}>{JSON.stringify(data, null, 2)}</pre>
+        <pre className="dc-code ingest-failed-json" tabIndex={0}>{JSON.stringify(data, null, 2)}</pre>
       )}
     </>
   )
@@ -80,13 +79,13 @@ function Row({ row, note, toggle, earlier }: { row: FailedRow; note?: string; ea
     <tr className={earlier ? 'ingest-failed-earlier' : undefined}>
       <td><span className="ingest-name">{row.file}</span><span className="ingest-sub">{note ?? 'earlier run'}{!note && ` (${row.kind === 'flag' ? 'flagged chunk' : 'failed file'})`}</span>
         {toggle && <button type="button" className="dc-btn dc-btn--ghost dc-btn--sm" aria-expanded={toggle.open} onClick={toggle.onClick}>{toggle.open ? 'Hide earlier runs' : `Show earlier runs (${toggle.count})`}</button>}</td>
-      <td className="ingest-failed-mono">{row.run}</td>
+      <td className="dc-mono">{row.run}</td>
       <td>{row.stage === '-' ? '\u2013' : row.stage}</td>
       <td><span className={`dc-tag ${row.kind === 'flag' ? 'dc-tag--warn' : 'dc-tag--bad'}`}>{row.code}</span></td>
       <td className="ingest-failed-msg">{row.message}</td>
       <td>{formatDateTime(row.at)}</td>
       <td>
-        <div className="ingest-actions">
+        <div className="ds-row-actions">
           {links.map(([label, path]) => path && <a key={label} className="dc-btn dc-btn--sm" href={failedFileUrl(path)} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${row.file}`}>{label}</a>)}
           {!row.original && !row.errorJson && !row.flaggedJson && <span className="dc-faint">no files kept</span>}
         </div>

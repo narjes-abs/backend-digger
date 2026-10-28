@@ -2,17 +2,16 @@ import './reports.css'
 import { usePageContext } from '../../assistant/page-context'
 import { useId, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BarChart, LineChart, StackedBar, formatNumber } from '../../../../components/charts'
 import { Link } from 'react-router-dom'
 import type { AnalyticsTab, AnswersSlice, ErrorsSlice, FreshnessSlice, GapsSlice, UsageSlice } from '../../../../api/analytics-types'
 import type { LogRef, ReportsData, TimeRange } from '../../../../api/dev-types'
 import { getAnalyticsReport } from '../../../../api/dev-real'
 import { formatDateTime, formatAgo } from '../../../../api/dev-logic'
-import { Callout, MetricRow } from '../../../../design-system'
+import { BarChart, Callout, Fold, LineChart, MetricRow, ScrollList, StackedBar, formatNumber } from '../../../../design-system'
 import { AsyncView, Briefing, ModulePage, RawLogLink } from '../../components'
 import { useLiveAnalytics } from '../../analytics-source'
 import { modulePath } from '../../registry'
-import { Fold, Highlights, PagedTable, Tile } from './parts'
+import { Highlights, Tile } from './parts'
 import { Answers } from './Answers'
 import { mockAnswersReport } from '../../../../api/answers-mock'
 import { useAsync } from '../../hooks'
@@ -88,11 +87,26 @@ function Usage({ u, range }: { u: UsageSlice; range: string }) {
       </Grid>
       <Card title="Details" log={logUsage}>
         <Fold title={`By period (${u.points.length})`}>
-          <PagedTable label="Usage by period" rows={u.points} resetKey={range} caption={<caption className="dc-faint" style={{ textAlign: 'left', padding: '0 12px 8px' }}>{best ? `Busiest: ${best.label} with ${best.questions} questions.` : 'No data.'}</caption>} head={<tr><th scope="col">Period</th><th scope="col" className="reports-num">Questions</th><th scope="col" className="reports-num">Tokens in</th><th scope="col" className="reports-num">Tokens out</th><th scope="col" className="reports-num">Cost</th></tr>} row={(p) => <tr key={p.t}><td>{p.label}</td><td className="reports-num">{p.questions}</td><td className="reports-num">{p.tokens_in.toLocaleString('en-US')}</td><td className="reports-num">{p.tokens_out.toLocaleString('en-US')}</td><td className="reports-num">{formatMoney(p.cost, 3)}</td></tr>} />
+          <ScrollList<UsageSlice['points'][number]> label="Usage by period" page={20} height={320} plainWhenShort rows={u.points} rowKey={(p) => p.t} resetKey={range}
+            caption={<caption className="dc-faint" style={{ textAlign: 'left', padding: '0 12px 8px' }}>{best ? `Busiest: ${best.label} with ${best.questions} questions.` : 'No data.'}</caption>}
+            columns={[
+              { key: 'period', header: 'Period', cell: (p) => p.label },
+              { key: 'questions', header: 'Questions', className: 'reports-num', cell: (p) => p.questions },
+              { key: 'in', header: 'Tokens in', className: 'reports-num', cell: (p) => p.tokens_in.toLocaleString('en-US') },
+              { key: 'out', header: 'Tokens out', className: 'reports-num', cell: (p) => p.tokens_out.toLocaleString('en-US') },
+              { key: 'cost', header: 'Cost', className: 'reports-num', cell: (p) => formatMoney(p.cost, 3) },
+            ]} />
         </Fold>
         {u.tools && u.tools.length > 0 && (
           <Fold title={`By tool (${u.tools.length})`}>
-            <PagedTable label="Usage by tool" rows={u.tools} resetKey={range} head={<tr><th scope="col">Tool</th><th scope="col" className="reports-num">Calls</th><th scope="col" className="reports-num">Failed</th><th scope="col" className="reports-num">Average time</th><th scope="col">Log</th></tr>} row={(t) => <tr key={t.tool}><td>{t.tool}</td><td className="reports-num">{t.count}</td><td className="reports-num">{t.failed}</td><td className="reports-num">{formatMs(t.avg_ms)}</td><td><RawLogLink log={{ area: 'agent', line: t.last_line }}>Open line {t.last_line}</RawLogLink></td></tr>} />
+            <ScrollList label="Usage by tool" page={20} height={320} plainWhenShort rows={u.tools} rowKey={(t) => t.tool} resetKey={range}
+              columns={[
+                { key: 'tool', header: 'Tool', cell: (t) => t.tool },
+                { key: 'calls', header: 'Calls', className: 'reports-num', cell: (t) => t.count },
+                { key: 'failed', header: 'Failed', className: 'reports-num', cell: (t) => t.failed },
+                { key: 'avg', header: 'Average time', className: 'reports-num', cell: (t) => formatMs(t.avg_ms) },
+                { key: 'log', header: 'Log', cell: (t) => <RawLogLink log={{ area: 'agent', line: t.last_line }}>Open line {t.last_line}</RawLogLink> },
+              ]} />
           </Fold>
         )}
       </Card>
@@ -114,7 +128,13 @@ function Quality({ d, range }: { d: ReportsData; range: string }) {
         </Card>
       </Grid>
       <Card title="Test runs" log={{ area: 'retrieval' }}>
-        <PagedTable label="Test runs" rows={[...runs].reverse()} resetKey={runs.length} head={<tr><th scope="col">Run</th><th scope="col">Profile</th><th scope="col">When</th><th scope="col" className="reports-num">Hit rate</th></tr>} row={(r) => <tr key={r.run_id}><td>{r.run_id}</td><td>{r.profile_id}</td><td>{formatDateTime(r.ran_at)}</td><td className="reports-num">{Math.round(r.hit_rate * 100)}%</td></tr>} />
+        <ScrollList label="Test runs" page={20} height={320} plainWhenShort rows={[...runs].reverse()} rowKey={(r) => r.run_id} resetKey={runs.length}
+          columns={[
+            { key: 'run', header: 'Run', cell: (r) => r.run_id },
+            { key: 'profile', header: 'Profile', cell: (r) => r.profile_id },
+            { key: 'when', header: 'When', cell: (r) => formatDateTime(r.ran_at) },
+            { key: 'hit', header: 'Hit rate', className: 'reports-num', cell: (r) => `${Math.round(r.hit_rate * 100)}%` },
+          ]} />
       </Card>
     </div>
   )
@@ -138,7 +158,12 @@ function Freshness({ f }: { f: FreshnessSlice }) {
       </Card>
       <Card title="Details" log={log}>
         <Fold title={`Sources (${rows.length})`}>
-          <PagedTable label="Sources by age" rows={rows} resetKey={rows.length} head={<tr><th scope="col">Source</th><th scope="col">Last indexed</th><th scope="col">Status</th></tr>} row={(r) => <tr key={r.source_id}><td><Link to={modulePath('ingest')} className="dc-link">{r.name}</Link></td><td>{formatAge(r.age_days)}{r.age_days >= 1 ? ' ago' : ''}</td><td><span className={r.stale ? 'dc-tag dc-tag--warn' : 'dc-tag dc-tag--ok'}>{r.stale ? 'Stale' : 'Fresh'}</span></td></tr>} />
+          <ScrollList label="Sources by age" page={20} height={320} plainWhenShort rows={rows} rowKey={(r) => r.source_id} resetKey={rows.length}
+            columns={[
+              { key: 'source', header: 'Source', cell: (r) => <Link to={modulePath('ingest')} className="dc-link">{r.name}</Link> },
+              { key: 'indexed', header: 'Last indexed', cell: (r) => `${formatAge(r.age_days)}${r.age_days >= 1 ? ' ago' : ''}` },
+              { key: 'status', header: 'Status', cell: (r) => <span className={r.stale ? 'dc-tag dc-tag--warn' : 'dc-tag dc-tag--ok'}>{r.stale ? 'Stale' : 'Fresh'}</span> },
+            ]} />
         </Fold>
       </Card>
     </div>
@@ -193,12 +218,15 @@ function Errors({ e, now }: { e: ErrorsSlice; now?: Date }) {
       </Grid>
       <Card title="Details">
         <Fold title={`By error code (${e.by_code.length})`}>
-          <PagedTable label="Errors by code" rows={e.by_code} resetKey={e.by_code.length} head={<tr><th scope="col">Code</th><th scope="col">Area</th><th scope="col">Level</th><th scope="col" className="reports-num">Count</th><th scope="col">Last seen</th><th scope="col">Log</th></tr>} row={(c) => <tr key={`${c.area}-${c.code}`}>
-                    <td>{c.code}</td><td>{c.area}</td>
-                    <td><span className={c.level === 'ERROR' ? 'dc-tag dc-tag--bad' : 'dc-tag dc-tag--warn'}>{c.level}</span></td>
-                    <td className="reports-num">{c.count}</td><td>{formatAgo(c.last_seen, now)}</td>
-                    <td><RawLogLink log={c.log}>{c.log.line ? `Open line ${c.log.line}` : 'Open log'}</RawLogLink></td>
-                  </tr>} />
+          <ScrollList label="Errors by code" page={20} height={320} plainWhenShort rows={e.by_code} rowKey={(c) => `${c.area}-${c.code}`} resetKey={e.by_code.length}
+            columns={[
+              { key: 'code', header: 'Code', cell: (c) => c.code },
+              { key: 'area', header: 'Area', cell: (c) => c.area },
+              { key: 'level', header: 'Level', cell: (c) => <span className={c.level === 'ERROR' ? 'dc-tag dc-tag--bad' : 'dc-tag dc-tag--warn'}>{c.level}</span> },
+              { key: 'count', header: 'Count', className: 'reports-num', cell: (c) => c.count },
+              { key: 'seen', header: 'Last seen', cell: (c) => formatAgo(c.last_seen, now) },
+              { key: 'log', header: 'Log', cell: (c) => <RawLogLink log={c.log}>{c.log.line ? `Open line ${c.log.line}` : 'Open log'}</RawLogLink> },
+            ]} />
         </Fold>
       </Card>
     </div>
@@ -225,13 +253,15 @@ function Gaps({ g, now }: { g: GapsSlice; now?: Date }) {
       </Card>
       <Card title="Details" log={log}>
         <Fold title={`All requests (${rows.length})`}>
-          <PagedTable label="All requests" rows={rows} resetKey={rows.length} head={<tr><th scope="col">Request</th><th scope="col" className="reports-num">Asked</th><th scope="col">Status</th><th scope="col">Seen in</th><th scope="col">Last asked</th><th scope="col">Source</th></tr>} row={(r) => <tr key={r.api}>
-                    <td>{r.title}</td><td className="reports-num">{r.asked}</td>
-                    <td><span className={r.exists ? 'dc-tag dc-tag--ok' : 'dc-tag dc-tag--bad'}>{r.kind === 'no_match' ? 'Nothing found' : r.exists ? 'Exists' : 'Missing'}</span></td>
-                    <td>{r.origins?.join(', ') ?? r.source ?? '-'}</td>
-                    <td>{r.last_asked ? formatAgo(r.last_asked, now) : '-'}</td>
-                    <td>{r.log ? <RawLogLink log={r.log}>{r.log.line ? `Open line ${r.log.line}` : 'Open log'}</RawLogLink> : r.run_id ? <Link to={modulePath('evaluation')} className="dc-link">Run {r.run_id}</Link> : '-'}</td>
-                  </tr>} />
+          <ScrollList label="All requests" page={20} height={320} plainWhenShort rows={rows} rowKey={(r) => r.api} resetKey={rows.length}
+            columns={[
+              { key: 'request', header: 'Request', cell: (r) => r.title },
+              { key: 'asked', header: 'Asked', className: 'reports-num', cell: (r) => r.asked },
+              { key: 'status', header: 'Status', cell: (r) => <span className={r.exists ? 'dc-tag dc-tag--ok' : 'dc-tag dc-tag--bad'}>{r.kind === 'no_match' ? 'Nothing found' : r.exists ? 'Exists' : 'Missing'}</span> },
+              { key: 'seen', header: 'Seen in', cell: (r) => r.origins?.join(', ') ?? r.source ?? '-' },
+              { key: 'last', header: 'Last asked', cell: (r) => r.last_asked ? formatAgo(r.last_asked, now) : '-' },
+              { key: 'source', header: 'Source', cell: (r) => r.log ? <RawLogLink log={r.log}>{r.log.line ? `Open line ${r.log.line}` : 'Open log'}</RawLogLink> : r.run_id ? <Link to={modulePath('evaluation')} className="dc-link">Run {r.run_id}</Link> : '-' },
+            ]} />
         </Fold>
       </Card>
     </div>

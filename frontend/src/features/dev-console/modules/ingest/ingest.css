@@ -1,6 +1,5 @@
 /* Ingest module styles. Tokens only. */
 .ingest-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.ingest-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .ingest-name { font-weight: 600; }
 .ingest-sub { display: block; font-size: 12px; color: var(--text-faint); overflow-wrap: anywhere; }
 .ingest-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
@@ -33,9 +32,8 @@
 .ingest-filter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .ingest-failed-kpis { margin-bottom: 12px; }
 .ingest-failed-code { font-size: 18px; overflow-wrap: anywhere; }
-.ingest-failed-mono { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
 .ingest-failed-msg { font-weight: 300; max-width: 360px; overflow-wrap: anywhere; }
-.ingest-failed-json { margin: 0; padding: 8px 10px; max-height: 360px; overflow: auto; font-family: ui-monospace, monospace; font-size: 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.ingest-failed-json { max-height: 360px; }
 .ingest-failed-earlier td { background: var(--surface); }
 .feed-list { display: grid; gap: 12px; margin-bottom: 12px; }
 .feed { border: 1px solid var(--rule); border-radius: var(--radius-card); padding: 10px 12px; background: var(--surface); position: relative; }

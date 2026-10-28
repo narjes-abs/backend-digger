@@ -5,7 +5,6 @@ import type {
   IngestFileState,
   IngestRunRecord,
   IngestStage,
-  LogArea,
   LogAreaInfo,
   LogEntry,
   LogLevel,
@@ -158,10 +157,6 @@ export function countLevels(entries: LogEntry[]): { errors: number; warnings: nu
 }
 
 // ---------- raw log links ----------
-
-export function isLogArea(v: string | undefined): v is LogArea {
-  return v === 'ingest' || v === 'retrieval' || v === 'agent' || v === 'api' || v === 'guards'
-}
 
 /** Route of the raw log viewer for a reference (spec section 8). */
 export function rawLogPath(ref: LogRef): string {

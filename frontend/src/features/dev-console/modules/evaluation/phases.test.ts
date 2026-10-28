@@ -6,6 +6,8 @@ describe('phases', () => {
     expect(phaseOf('hit_at_k')).toBe('retrieval')
     expect(phaseOf('context_precision')).toBe('retrieval')
     expect(phaseOf('faithfulness')).toBe('generation')
+    expect(phaseOf('semantic_similarity')).toBe('generation')
+    expect(phaseOf('factual_correctness')).toBe('generation')
     expect(phaseOf('selection_accuracy')).toBe('tools')
     expect(phaseOf('brand_new_metric')).toBe('other')
   })

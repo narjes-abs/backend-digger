@@ -4,16 +4,16 @@ import { createDevClient } from '../../api/dev-client'
 import { isRealDevApi, useBackendStatus } from '../../api/dev-real'
 import { Assistant } from './assistant'
 import { PageContextProvider } from './assistant/page-context'
-import { ConfirmDialog } from '../../design-system'
+import { ConfirmDialog, isSliceLocked } from '../../design-system'
 import { DevClientContext } from './context'
 import { useAsync } from './hooks'
 import { Icon } from './icons'
 import { DesignSystemPage } from './DesignSystemPage'
+import SourcesMapPage from './sources-map/SourcesMapPage'
 import { RawLogViewer } from './RawLogViewer'
 import { DEV_MODULES } from './registry'
 import { readTheme, saveTheme, THEMES } from './theme'
 import type { ThemeId } from './theme'
-import { isSliceLocked } from '../../components/forms/schema'
 import '../../design-system/primitives.css'
 import './dev-console.css'
 
@@ -29,6 +29,10 @@ function Rail({ onNavigate }: { onNavigate: () => void }) {
           {current && isSliceLocked(m.slice, current) && <span className="dc-tag dc-tag--slice" title={`Real backend lands in slice ${m.slice}`}>{m.slice}</span>}
         </NavLink>
       ))}
+      <NavLink to="/dev/design-system" className="dc-rail__item dc-rail__item--bottom" onClick={onNavigate}>
+        <Icon name="designsystem" />
+        <span>Design system</span>
+      </NavLink>
     </nav>
   )
 }
@@ -108,6 +112,7 @@ export default function DevConsole() {
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="logs/raw/:area" element={<RawLogViewer />} />
               <Route path="design-system" element={<DesignSystemPage />} />
+              <Route path="sources-map" element={<SourcesMapPage />} />
               {DEV_MODULES.map((m) => {
                 const Module = m.component
                 return <Route key={m.id} path={`${m.route}/*`} element={<Module />} />

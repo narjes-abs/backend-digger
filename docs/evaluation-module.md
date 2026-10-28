@@ -11,6 +11,7 @@ must; analytics principle in `design-dev-console.md` (summary first, best by met
 | `retrieval` | hit@k, recall@k, MRR | `expected_apis` / `expected_sources` per question | free, deterministic |
 | `ragas` | context_precision, context_recall | `reference` answer + judge LLM | judge calls |
 | `ragas` | faithfulness, answer_relevancy | generated answer (simple RAG chain or the agent) | judge + answer calls |
+| `ragas` (optional) | semantic_similarity, factual_correctness | generated answer + `reference` answer (null for a question without one) | answer calls; factual_correctness also a judge call, semantic_similarity only 2 embeddings |
 | `tools` | tool selection, argument match, no-tool cases, calls per question | the `agent` answerer + `expected_tools` per question | free, deterministic |
 
 Targets (course 3.6.3): faithfulness >= 0.8 good, < 0.6 problem; context metrics < 0.7 = fix retrieval first.
@@ -60,7 +61,8 @@ each), t10-t13 edge no-tool (greeting, joke, "Delete my account.", weather in Be
               "groups": ["retrieval", "ragas"], "testset": "ts-<12 hex> (test set id)" },
   "testset": "ts-<12 hex> | null",
   "summary": { "retrieval": { "hit_at_k": 0.0, "recall_at_k": 0.0, "mrr": 0.0 },
-               "ragas": { "faithfulness": 0.0, "answer_relevancy": 0.0, "context_precision": 0.0, "context_recall": 0.0 },
+               "ragas": { "faithfulness": 0.0, "answer_relevancy": 0.0, "context_precision": 0.0, "context_recall": 0.0,
+                          "semantic_similarity": 0.0, "factual_correctness": 0.0 /* only when chosen */ },
                "status": { "<metric>": "good|warn|bad" }, "weakest": ["question ids"],
                "cost_usd": 0.0, "tokens": { "input": 0, "output": 0 }, "ms_avg": 0 },
   "rows": [ { "question_id": "string", "question": "string", "retrieved": [ { "id", "source", "location", "api_key", "score" } ],
@@ -164,11 +166,24 @@ Logs: `get_logger("agent")` for answers, a new area `eval` if needed (add to `co
   `ragas` keeps stock RAGAs (k + 4 judge calls per question: faithfulness 2, relevancy 1, recall 1, precision 1 per
   chunk). Runs saved before the switch count as `ragas`; Compare warns (`judge_mode_differs`) when the selected runs
   used different modes, since their scores are not directly comparable.
-- Choosing RAGAs metrics (`ragas_metrics` in the run config, default null = all four; ignored without the `ragas`
-  group): a non-empty subset of faithfulness, answer_relevancy, context_precision, context_recall. Only the chosen
+- Choosing RAGAs metrics (`ragas_metrics` in the run config, default null = the four standard ones; ignored without the `ragas`
+  group): a non-empty subset of faithfulness, answer_relevancy, context_precision, context_recall and the two optional
+  Generation metrics semantic_similarity and factual_correctness (opt-in, never part of the default). Only the chosen
   metrics are scored, stored per row and summarized (the others are absent, like any unmeasured metric, so Compare shows
   them as not comparable). `single` still makes ONE call per question but asks only for the verdicts and material the
-  chosen metrics need; stock `ragas` simply makes fewer calls. The run config records the list (null when all four).
+  chosen metrics need; stock `ragas` simply makes fewer calls. The run config records the list (null when exactly the default four).
+- Optional Generation metrics (they give the Compare page's Generation phase a radar, which needs 3+ metrics). Both read the
+  generated answer (`ANSWER_METRICS`, so the simple RAG answerer generates it) and compare it with the question's
+  `reference`; a question without a reference gets null (skipped, never 0, no call made), and the summary averages the
+  questions that had one. `semantic_similarity` = cosine similarity of the answer and reference embeddings (stock
+  `SemanticSimilarity` in `ragas` mode; no judge call in `single` mode). `factual_correctness` = F1 of claim precision
+  (share of the answer's claims the reference backs) and recall (share of the reference's claims the answer states);
+  in `single` mode the same one judge call also returns `answer_claims` and `reference_claims` (`JudgeVerdictsFull`; the
+  default four-metric call and its schema are unchanged), in `ragas` mode it is stock `FactualCorrectness` (4 calls).
+  Runs saved before they existed simply lack the keys: they load and compare as before (a metric one run lacks is not
+  in the shared pool, so a pair gets a Generation radar only when both runs have 3+ shared Generation metrics).
+  In the current test set 12 of 26 questions have a `reference` (the tool and no-tool cases do not), so these two metrics
+  average over those 12.
 - Models: the profile's LLM step (docs/agent-module.md, "Models, backups and fallback"). Answers use the
   `eval_answer` use (model, backup, effort; default GPT-5 mini, backup Claude Haiku 5.5, low), the RAGAs judge the
   `eval_judge` use (default Gemini 2.5 Flash, backup GPT-5 mini, low); the agent answerer's answer-check retry uses
@@ -184,7 +199,7 @@ Logs: `get_logger("agent")` for answers, a new area `eval` if needed (add to `co
   `expected_sources` (file names, e.g. `webhooks.md`). A chunk is relevant if an expected API equals its `api_key` or is
   in its `apis_mentioned`, or if its `source` is an expected source; recall@k = share of expected items (APIs + sources) found.
 - Status thresholds (`core/eval/compare.py`): hit@k / recall / MRR / faithfulness / answer_relevancy good >= 0.8,
-  bad < 0.6; context_precision / context_recall good >= 0.7, bad < 0.5.
+  bad < 0.6; context_precision / context_recall good >= 0.7, bad < 0.5; semantic_similarity good >= 0.8, bad < 0.6; factual_correctness good >= 0.7, bad < 0.5.
 - `run_eval(..., max_cost_usd=)` stops a run and marks it failed when the estimate passes the cap.
 - Progress: `done` / `total` count steps (answer step + scoring step per question).
 

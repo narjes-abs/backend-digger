@@ -1,0 +1,4 @@
+/* Raw log viewer: the page header stays in view while the lines scroll underneath. */
+.dc-page__head--sticky { position: sticky; top: 0; z-index: 3; padding: 10px 14px; margin: -8px -14px 14px; background: var(--surface-glass); border: 1px solid var(--glass-edge); border-radius: var(--radius-card); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+.dc-rawlog__line.is-target { scroll-margin-top: 140px; }
+.rawlog-more { display: flex; gap: 8px; align-items: center; margin: 8px 0; }

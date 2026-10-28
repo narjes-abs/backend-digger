@@ -16,4 +16,3 @@
 .reports-feedback__q { font-weight: 600; }
 .reports-feedback__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--text-muted); }
 .reports-feedback__comment { font-style: italic; }
-.reports-code { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; padding: 0 4px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); }
