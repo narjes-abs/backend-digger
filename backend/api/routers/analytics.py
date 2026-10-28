@@ -4,13 +4,13 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from core.analytics.overview import TABS, build_overview, build_report
 from core.config import get_settings
-from core.llm.registry import price
+from core.llm.registry import lookup
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
 def _kwargs() -> dict:
-    """Turns are priced by the model on their log line (registry); lines without one at the active chat model's price."""
+    """Turns are priced by the model on their log line (registry); lines without one as the active chat model."""
     s = get_settings()
     try:
         from core.profiles import resolve_settings
@@ -18,8 +18,7 @@ def _kwargs() -> dict:
         chat_model = resolve_settings().chat_model
     except Exception:  # noqa: BLE001  no readable profile: the env chat model
         chat_model = s.chat_model
-    price_in, price_out = price(chat_model, s.chat_model)
-    return {"price_in": price_in, "price_out": price_out, "stale_days": s.stale_days}
+    return {"chat_model": chat_model if lookup(chat_model) else s.chat_model, "stale_days": s.stale_days}
 
 
 def _active(request: Request) -> set[str]:

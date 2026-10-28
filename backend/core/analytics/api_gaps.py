@@ -8,17 +8,14 @@ Three signals, all real:
 - evaluation questions with hit@k 0.
 """
 
-import ast
-import re
 from datetime import datetime, timedelta
 from typing import Any
 
-from core.analytics._common import log_ref, search_query, window
-from core.logs.reader import parse_time
+from core.analytics._common import log_ref, window
+from core.logs.reader import parse_time, search_hits, search_query
 from core.timeutil import iso_ms as iso
 
 PAIR_WINDOW = timedelta(seconds=3)
-_HITS = re.compile(r"\bhits=(\{[^}]*\})")
 
 
 def normalize(text: str) -> str:
@@ -26,12 +23,8 @@ def normalize(text: str) -> str:
 
 
 def _no_hits(message: str) -> bool:
-    m = _HITS.search(message)
-    if not m:
-        return False
-    try:
-        hits = ast.literal_eval(m.group(1))
-    except (ValueError, SyntaxError):
+    hits = search_hits(message)
+    if hits is None:
         return False
     counts = [v for v in hits.values() if isinstance(v, int)]
     best = hits.get("hybrid", max(counts, default=1))

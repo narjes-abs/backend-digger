@@ -7,7 +7,7 @@ import type { RetrievalHit, RetrievalMode, SearchReport } from '../../../../api/
 import { Callout, Fold, ScrollList, Segmented, actionLinkClass } from '../../../../design-system'
 import type { ListColumn } from '../../../../design-system'
 import { BackendOffline } from '../../components'
-import { formatMs } from './lab-logic'
+import { formatMs, formatScore } from '../../../../api/format'
 import {
   FILTER_KEYS, K_OPTIONS, MODE_LABEL, MODE_TONE, buildRequest, contributionText, hitsOf, initialMode, loadHistory, loadModes,
   noGoodMatch, pushHistory, saveHistory, saveModes, scorePercent, shownMode,
@@ -145,7 +145,7 @@ function Results({ report }: { report: SearchReport }) {
       <p className="sc-stats" aria-label={`Summary for "${report.query}"`}>
         {mode && <span><b>Mode</b> <span className="sc-dot" data-tone={MODE_TONE[mode]} aria-hidden="true" />{MODE_LABEL[mode]}</span>}
         <span><b>Hits</b> {hits.length}</span>
-        <span><b>Top score</b> {hits[0] ? hits[0].score.toFixed(2) : '-'}</span>
+        <span><b>Top score</b> {hits[0] ? formatScore(hits[0].score) : '-'}</span>
         <span className="sc-stats__src"><b>Top source</b> <span className="dc-mono">{hits[0]?.source ?? '-'}</span></span>
         <span><b>Time</b> {ms === undefined ? '-' : formatMs(ms)}</span>
       </p>
@@ -162,10 +162,10 @@ function Results({ report }: { report: SearchReport }) {
 function Score({ hit, mode }: { hit: RetrievalHit; mode: RetrievalMode }) {
   return (
     <span className="sc-hit__top">
-      <span className="sc-bar" role="meter" aria-label={`Score ${hit.score.toFixed(2)}`} aria-valuemin={0} aria-valuemax={1} aria-valuenow={hit.score}>
+      <span className="sc-bar" role="meter" aria-label={`Score ${formatScore(hit.score)}`} aria-valuemin={0} aria-valuemax={1} aria-valuenow={hit.score}>
         <span style={{ width: `${scorePercent(hit.score)}%`, background: `var(--chart-${MODE_TONE[mode]})` }} />
       </span>
-      <span className="sc-score">{hit.score.toFixed(2)}</span>
+      <span className="sc-score">{formatScore(hit.score)}</span>
     </span>
   )
 }

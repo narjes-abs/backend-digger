@@ -4,31 +4,24 @@ A feed lists its files with their status (failed, flagged, indexed), error, wher
 quarantine) and the line of the ingest log that reports the file. The API only passes the query through.
 """
 
-import re
 from typing import Any
 
 from core.config import get_settings
 from core.ingest.quarantine import safe_name
 from core.ingest.raw_store import DEFAULT_CATEGORY, raw_path, raw_relative
-from core.logs.log_format import format_value
+from core.logs.reader import find_entries
 from core.storage import SQLiteRecordStore
 
 _ORDER = {"failed": 0, "flagged": 1, "indexed": 2}
-_LOG_ENTRY = re.compile(r'\] file (?:failed|done) run_id=(\S+) file=("(?:[^"\\]|\\.)*"|\S+)(?: |$)')
 
 
 def log_lines() -> dict[tuple[str, str], int]:
-    """(run_id, quoted file value) -> 1-based line of the `file failed` / `file done` entry in ingest.log."""
-    log = get_settings().logs_dir / "ingest.log"
+    """(run_id, file name) -> line of the `file failed` / `file done` entry in ingest.log, numbered as the Logs view does."""
     found: dict[tuple[str, str], int] = {}
-    try:
-        with log.open(encoding="utf-8", errors="replace") as fh:
-            for number, line in enumerate(fh, start=1):
-                m = _LOG_ENTRY.search(line)
-                if m:
-                    found.setdefault((m.group(1), m.group(2)), number)
-    except OSError:
-        pass
+    for e in find_entries("ingest", ("file failed", "file done")):
+        run_id, name = e["fields"].get("run_id"), e["fields"].get("file")
+        if run_id and name is not None:
+            found.setdefault((run_id, name), e["line"])
     return found
 
 
@@ -68,7 +61,7 @@ def _file_records(records: SQLiteRecordStore, run: dict[str, Any], lines: dict[t
             "raw_path": raw_relative(run_id, name) if has_raw else None,
             "failed_dir": _quarantine_dir(run_id, name, err.get("failed_dir") if err else None)
             if status != "indexed" else None,
-            "log_line": lines.get((run_id, format_value(name))),
+            "log_line": lines.get((run_id, name)),
         })
     out.sort(key=lambda f: (_ORDER[f["status"]], f["name"]))
     return out

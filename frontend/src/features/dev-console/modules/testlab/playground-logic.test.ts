@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatEvent } from '../../../../api/types'
-import { bestSummary, checkSummary, compareTraces, estimateCost, foldEvents, formatCost, pricingFromConfig, priceFor, traceFromMock } from './playground-logic'
+import { bestSummary, checkSummary, compareTraces, estimateCost, foldEvents, formatCost, priceFor, traceFromMock } from './playground-logic'
+import { pricingFromConfig } from '../../../../api/playground-api'
 import type { AnswerData } from '../../../../api/types'
 import type { TimedEvent } from './playground-logic'
 

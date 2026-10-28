@@ -9,17 +9,16 @@ _DATA_ENV = ("DATA_DIR", "DB_DIR", "LOGS_DIR", "FAILED_DIR", "RAW_DIR")
 
 def _reset_caches() -> None:
     """Drop everything that remembers a data path, so the next use re-reads the settings."""
-    from core.agent import chat
-    from core.llm.fallback import reset_sticky
+    from core.agent import memory, runtime
+    from core.llm.policy import reset_sticky
     from core.logs import reset_loggers
     from core.tools import _common
 
     reset_loggers()
     reset_sticky()
     _common.set_default_stores(None)
-    chat._runtime.clear()
-    chat._profile_runtimes.clear()
-    chat._session_results.clear()
+    runtime.reset_runtimes()
+    memory.clear()
 
 
 @pytest.fixture(autouse=True)

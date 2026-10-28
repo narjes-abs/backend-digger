@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { ChangeEvent } from 'react'
 import { ConfirmDialog, ScrollList, useShown } from '../../components'
-import { exportTestsetJson, fromForm, nextId, parseTestsetJson, parseToolsText, toForm, toolsSummary, validateTestset } from './eval-logic'
-import type { FormQuestion } from './eval-logic'
+import { toolsSummary } from './eval-logic'
+import { exportTestsetJson, fromForm, nextId, parseTestsetJson, parseToolsText, toForm, validateTestset } from './testset-form'
+import type { FormQuestion } from './testset-form'
 import { getTestset, putTestset } from './eval-api'
 
 const toolsOf = (text: string) => { const p = parseToolsText(text); return 'value' in p ? p.value : null }

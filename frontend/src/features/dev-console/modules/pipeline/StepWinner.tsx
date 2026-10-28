@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
-import { evaluateCompare, resultFor, sharedPool } from '../evaluation/compare-rules'
-import { pct, runName, winnerSummary } from '../evaluation/multi-compare'
+import { evaluateCompare, sharedPool } from '../evaluation/compare-rules'
+import { resultFor } from '../evaluation/compare-engine'
+import { formatRatio } from '../../../../api/format'
+import { runName, winnerSummary } from '../evaluation/multi-compare'
 import { phaseOf, stepPhases } from '../evaluation/phases'
 import type { LatestComparisonHandle } from '../evaluation/useLatestComparison'
 
@@ -22,5 +24,5 @@ function suggestion(phases: string[], state: LatestComparisonHandle['state']): s
   if (metrics.length === 0 || phases.some((ph) => !metrics.some((m) => phaseOf(m) === ph))) return null
   const sub = resultFor(res, evaluateCompare(res.runs, metrics).axes)
   const { winner } = winnerSummary(sub)
-  return winner ? `Suggested: ${runName(winner)} · ${pct(winner.overall)}` : null
+  return winner ? `Suggested: ${runName(winner)} · ${formatRatio(winner.overall)}` : null
 }

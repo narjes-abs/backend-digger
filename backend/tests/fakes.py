@@ -164,7 +164,7 @@ class TranslatorLLM:
         return {"raw": AIMessage(content="", usage_metadata=dict(self.usage)), "parsed": parsed, "parsing_error": None}
 
     def with_structured_output(self, schema, **kwargs):
-        from core.agent.chat import RetryQueries
+        from core.agent.turn import RetryQueries
         from core.retrieval.query_translation import StandaloneQuestion, SubQueries
 
         if schema is StandaloneQuestion:
@@ -179,10 +179,12 @@ class TranslatorLLM:
 
 
 def make_env(tmp_data_dir, script, llm=None):
-    """(kwargs for chat(), model, agent): fake agent over the stub tools, a real keyword store and record store."""
+    """(kwargs for chat(), model, agent): a runtime with a fake agent over the stub tools, a real keyword store and
+    record store."""
     from langgraph.checkpoint.memory import InMemorySaver
 
     from core.agent.agent import build_agent
+    from core.agent.runtime import AgentRuntime
     from core.storage import SQLiteKeywordStore, SQLiteRecordStore
 
     kw = SQLiteKeywordStore(tmp_data_dir / "kw.sqlite")
@@ -194,7 +196,8 @@ def make_env(tmp_data_dir, script, llm=None):
     rec.insert("documents", {"doc_id": "d2", "source": "broken.json", "type": "json", "status": "failed", "indexed_at": ""})
     model = ScriptedChatModel(script=script)
     agent = build_agent(InMemorySaver(), tools=STUB_TOOLS, model=model)
-    return {"agent": agent, "llm": llm if llm is not None else TranslatorLLM(), "keyword": kw, "records": rec}, model, agent
+    runtime = AgentRuntime(agent=agent, llm=llm if llm is not None else TranslatorLLM(), keyword=kw, records=rec)
+    return {"runtime": runtime}, model, agent
 
 
 class AnswerLLM:

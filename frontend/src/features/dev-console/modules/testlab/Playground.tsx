@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { usePageContext } from '../../assistant/page-context'
 import type { FormEvent } from 'react'
 import type { Profile } from '../../../../api/dev-types'
-import { createHttpClient } from '../../../../api/client'
-import { DEV_API_URL, getRetrievalConfig } from '../../../../api/dev-real'
+import { createPlaygroundApi } from '../../../../api/playground-api'
 import { useDevClient } from '../../context'
 import { RawLogLink } from '../../components'
-import { formatMs } from './lab-logic'
+import { formatCount, formatMs, formatScore } from '../../../../api/format'
 import { FIRST_LINE } from '../../../chat-page/progress-logic'
-import { bestSummary, checkSummary, compareTraces, foldEvents, formatCost, pricingFromConfig, traceFromMock } from './playground-logic'
-import type { PlaygroundTrace, Pricing, TimedEvent, TraceResultItem, TraceSourceItem } from './playground-logic'
+import { bestSummary, checkSummary, compareTraces, foldEvents, formatCost, traceFromMock } from './playground-logic'
+import { useConversation } from './useConversation'
+import type { SideKey } from './useConversation'
+import type { PlaygroundTrace, TimedEvent, TraceResultItem, TraceSourceItem } from './playground-logic'
 import { CheckChip, Fold, ScrollList, StageStrip, Tile, TileGrid, tileAt } from '../../../../design-system'
 import type { ListColumn } from '../../../../design-system'
 import { AnswerBubble, ProgressLines } from '../../../chat-page/AnswerBubble'
@@ -18,62 +19,48 @@ interface Side { profileId: string; state: 'running' | 'done' | 'failed'; trace?
 interface ChatItem { id: number; question: string; a: Side; b?: Side }
 
 const SUGGESTIONS = ['How do I create an order?', 'Which header does a payment need?', 'Is there an API to refund to a saved card?']
-const newSession = () => `playground-${crypto.randomUUID()}`
-const real = createHttpClient(DEV_API_URL)
 
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)
   if (/Request failed \((\d+)\)/.test(m)) return `The backend answered with an error (${/\((\d+)\)/.exec(m)?.[1]}). Try again, or check the backend log.`
   return m
 }
-const priceCache = new Map<string, Promise<Pricing | null>>()
-/** Prices of a profile (cached); null when the backend is old or unreachable, so cost shows n/a. */
-function pricingOf(profileId: string): Promise<Pricing | null> {
-  let p = priceCache.get(profileId)
-  if (!p) {
-    p = getRetrievalConfig(profileId).then(pricingFromConfig, () => null)
-    priceCache.set(profileId, p)
-    void p.then((v) => { if (!v) priceCache.delete(profileId) })
-  }
-  return p
-}
-const isNetwork = (e: unknown) => e instanceof TypeError
 
 export function Playground({ profiles, profileId, onProfile, active }: { profiles: Profile[]; profileId: string; onProfile: (id: string) => void; active: boolean }) {
   const devClient = useDevClient()
   const [items, setItems] = useState<ChatItem[]>([])
   const [text, setText] = useState('')
-  const [busy, setBusy] = useState(0)
   const [compare, setCompare] = useState(false)
   const [otherId, setOtherId] = useState(() => (profiles.find((p) => p.id !== profileId) ?? profiles[0]).id)
-  const sessions = useRef({ a: newSession(), b: newSession() })
+  const api = useMemo(() => createPlaygroundApi(devClient), [devClient])
+  const conv = useConversation()
+  const busy = conv.busy
   const nextId = useRef(1)
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? id
 
-  function patch(id: number, key: 'a' | 'b', side: Side) {
+  function patch(id: number, key: SideKey, side: Side) {
     setItems((l) => l.map((i) => (i.id === id ? { ...i, [key]: side } : i)))
   }
 
-  async function runSide(id: number, key: 'a' | 'b', pid: string, question: string) {
+  async function runSide(id: number, key: SideKey, pid: string, question: string) {
     const t0 = performance.now()
     const events: TimedEvent[] = []
     const side: Side = { profileId: pid, state: 'running' }
     patch(id, key, side)
-    const pricing = await pricingOf(pid)
+    const profile = profiles.find((p) => p.id === pid) ?? profiles[0]
+    const pricing = await api.pricing(pid)
     try {
-      for await (const event of real.send({ session_id: sessions.current[key], message: question, profile_id: pid })) {
-        events.push({ event, at: performance.now() - t0 })
+      for await (const step of api.ask(profile, question, conv.sessionId(key))) {
+        if (step.kind === 'offline') {
+          const m = step.answer
+          patch(id, key, { profileId: pid, state: 'done', offline: true, trace: traceFromMock(m.answer, m.trace, pricing, m.structured) })
+          return
+        }
+        events.push({ event: step.event, at: performance.now() - t0 })
         patch(id, key, { ...side, trace: foldEvents(events, { pricing, totalMs: performance.now() - t0 }) })
       }
       patch(id, key, { ...side, state: 'done', trace: foldEvents(events, { pricing, totalMs: performance.now() - t0 }) })
     } catch (e) {
-      if (events.length === 0 && isNetwork(e)) {
-        try {
-          const m = await devClient.askPlayground(profiles.find((p) => p.id === pid) ?? profiles[0], question)
-          patch(id, key, { profileId: pid, state: 'done', offline: true, trace: traceFromMock(m.answer, m.trace, pricing, m.structured) })
-          return
-        } catch { /* fall through to the friendly error */ }
-      }
       patch(id, key, { ...side, state: 'failed', failure: events.length ? friendly(e) : `Could not reach the backend. ${friendly(e)}`, trace: events.length ? foldEvents(events, { pricing, totalMs: performance.now() - t0 }) : undefined })
     }
   }
@@ -86,14 +73,13 @@ export function Playground({ profiles, profileId, onProfile, active }: { profile
     const bId = otherId
     setItems((l) => [...l, { id, question: q, a: { profileId: aId, state: 'running' }, b: compare ? { profileId: bId, state: 'running' } : undefined }])
     setText('')
-    setBusy(compare ? 2 : 1)
-    const done = () => setBusy((n) => n - 1)
+    const done = conv.begin(compare ? 2 : 1)
     void runSide(id, 'a', aId, q).finally(done)
     if (compare) void runSide(id, 'b', bId, q).finally(done)
   }
 
   function newChat() {
-    sessions.current = { a: newSession(), b: newSession() }
+    conv.reset()
     setItems([])
   }
 
@@ -187,7 +173,7 @@ function AnswerCard({ side, name, open, showName }: { side: Side; name: string; 
 }
 
 const SOURCE_COLUMNS: ListColumn<TraceSourceItem>[] = [
-  { key: 'score', header: 'Score', width: 56, cell: (s) => s.score.toFixed(2) },
+  { key: 'score', header: 'Score', width: 56, cell: (s) => formatScore(s.score) },
   { key: 'source', header: 'Source', cell: (s) => s.source },
   { key: 'location', header: 'Location', cell: (s) => <span className="dc-mono">{s.location}</span> },
 ]
@@ -201,7 +187,7 @@ function Trace({ t, open, running }: { t: PlaygroundTrace; open: boolean; runnin
   const stages = t.stages.map((s, i) => ({ id: `${s.stage}-${i}`, label: s.label, status: 'done' as const, detail: formatMs(s.ms) }))
   const results = t.results.map((r, n) => ({ ...r, n }))
   return (
-    <Fold boxed data-assist-id="playground-trace" open={open} title={<>Debug trace: {formatMs(t.totalMs)}{running ? '...' : ''}, {t.tools.length} {t.tools.length === 1 ? 'tool' : 'tools'}, {t.sources.length} {t.sources.length === 1 ? 'source' : 'sources'}, {t.inputTokens.toLocaleString('en-US')} in / {t.outputTokens.toLocaleString('en-US')} out tokens, {t.cost === null ? 'cost n/a' : formatCost(t.cost)}{t.model ? ` (${t.model})` : ''}{t.noGoodMatch && <> <span className="dc-tag dc-tag--warn">No good match</span></>}</>}>
+    <Fold boxed data-assist-id="playground-trace" open={open} title={<>Debug trace: {formatMs(t.totalMs)}{running ? '...' : ''}, {t.tools.length} {t.tools.length === 1 ? 'tool' : 'tools'}, {t.sources.length} {t.sources.length === 1 ? 'source' : 'sources'}, {formatCount(t.inputTokens)} in / {formatCount(t.outputTokens)} out tokens, {t.cost === null ? 'cost n/a' : formatCost(t.cost)}{t.model ? ` (${t.model})` : ''}{t.noGoodMatch && <> <span className="dc-tag dc-tag--warn">No good match</span></>}</>}>
       <div className="testlab-trace__body">
         <TileGrid mode="spans">
           {(stages.length > 0 || t.check) && (
@@ -227,7 +213,7 @@ function Trace({ t, open, running }: { t: PlaygroundTrace; open: boolean; runnin
                   <strong>{x.name}</strong>
                   <span className={`dc-tag ${x.ok === null ? '' : x.ok ? 'dc-tag--ok' : 'dc-tag--bad'}`}>{x.ok === null ? 'running' : x.ok ? 'ok' : 'failed'}</span>
                   {x.ms !== null && <span className="dc-faint">{formatMs(x.ms)}</span>}
-                  {x.resultSize !== null && <span className="dc-faint">{x.resultSize.toLocaleString('en-US')} chars</span>}
+                  {x.resultSize !== null && <span className="dc-faint">{formatCount(x.resultSize)} chars</span>}
                 </div>
                 <Fold title="Arguments and result">
                   <pre className="dc-code testlab-code">{JSON.stringify(x.args, null, 2)}</pre>
@@ -260,7 +246,7 @@ function Trace({ t, open, running }: { t: PlaygroundTrace; open: boolean; runnin
 function CompareRow({ a, b, nameA, nameB }: { a: Side; b: Side; nameA: string; nameB: string }) {
   const c = compareTraces(a.trace as PlaygroundTrace, b.trace as PlaygroundTrace)
   const wins = bestSummary(c, nameA, nameB)
-  const fmt = (metric: string, v: number | null) => (v === null ? 'n/a' : metric === 'time' ? formatMs(v) : metric === 'cost' ? formatCost(v) : v.toLocaleString('en-US'))
+  const fmt = (metric: string, v: number | null) => (v === null ? 'n/a' : metric === 'time' ? formatMs(v) : metric === 'cost' ? formatCost(v) : formatCount(v))
   return (
     <div className="dc-card testlab-compare">
       <p className="sc-meta"><b>Comparison.</b> {wins.length ? wins.join('. ') + '.' : 'No clear winner.'} Sources in common: {c.shared} (only {nameA}: {c.onlyA}, only {nameB}: {c.onlyB}).</p>

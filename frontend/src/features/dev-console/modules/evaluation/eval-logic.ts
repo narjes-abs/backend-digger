@@ -1,37 +1,9 @@
-import { formatCost, formatMs } from '../../../../api/format'
-import type { CompareFlip, CompareMetric, CompareResult, EvalRun, ExpectedTool, MetricGroup, MetricMap, RowTools, RunRow, RunSummary, Status, TestQuestion } from './eval-types'
+import { formatCount } from '../../../../api/format'
+import { GROUPS, METRICS, ROW_ONLY, metricInfo, metricStatus } from './metric-catalog'
+import type { CompareResult, EvalRun, ExpectedTool, MetricGroup, MetricMap, RowTools, RunRow, RunSummary, Status } from './eval-types'
 
-// ---------- metrics and targets (docs/evaluation-module.md "Targets") ----------
+// ---------- RAGAs choice ----------
 
-/** `good`/`bad` are absent for a metric without a target (avg_calls); `lower` marks lower-is-better metrics. */
-export interface MetricInfo { name: string; label: string; group: MetricGroup; good?: number; bad?: number; lower?: boolean; hint: string }
-
-/** good: value >= good; bad: value < bad; warn in between. Faithfulness and the context metrics come from course 3.6.3; the rest are our call. */
-export const METRICS: MetricInfo[] = [
-  { name: 'hit_at_k', label: 'hit@k', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'share of questions where an expected API is in the top k' },
-  { name: 'recall_at_k', label: 'recall@k', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'share of expected APIs found in the top k' },
-  { name: 'mrr', label: 'MRR', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'how high the first expected API ranks (1 = first)' },
-  { name: 'context_precision', label: 'context precision', group: 'ragas', good: 0.7, bad: 0.5, hint: 'retrieved chunks that are useful (below 0.7: fix retrieval first)' },
-  { name: 'context_recall', label: 'context recall', group: 'ragas', good: 0.7, bad: 0.5, hint: 'needed facts that were retrieved (below 0.7: fix retrieval first)' },
-  { name: 'faithfulness', label: 'faithfulness', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer sticks to the retrieved context (below 0.6 is a problem)' },
-  { name: 'answer_relevancy', label: 'answer relevancy', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer addresses the question' },
-  { name: 'semantic_similarity', label: 'semantic similarity', group: 'ragas', good: 0.8, bad: 0.6, hint: 'answer is close in meaning to the reference answer (needs a reference)' },
-  { name: 'factual_correctness', label: 'factual correctness', group: 'ragas', good: 0.7, bad: 0.5, hint: 'claims of the answer and the reference agree, both ways (needs a reference)' },
-  { name: 'selection_accuracy', label: 'tool selection', group: 'tools', good: 0.85, bad: 0.7, hint: 'share of questions where the agent called exactly the expected tools (none for a no-tool question)' },
-  { name: 'args_accuracy', label: 'argument match', group: 'tools', good: 0.8, bad: 0.6, hint: 'share of the expected arguments the agent passed (partial, lenient checks)' },
-  { name: 'no_tool_accuracy', label: 'no-tool cases', group: 'tools', good: 0.85, bad: 0.7, hint: 'no-tool questions (greeting, joke, off-domain) where the agent correctly called nothing' },
-  { name: 'avg_calls', label: 'avg tool calls', group: 'tools', lower: true, hint: 'tool calls per question; fewer is better at the same quality' },
-  { name: 'tool_selection', label: 'tool selection', group: 'tools', good: 0.85, bad: 0.7, hint: '1 = the right tools were called, 0 = not' },
-  { name: 'args_match', label: 'argument match', group: 'tools', good: 0.8, bad: 0.6, hint: 'share of expected arguments that matched' },
-]
-/** Metrics that exist per question; the other tools metrics are summary-only (means over questions). */
-export const ROW_ONLY = new Set(['tool_selection', 'args_match'])
-export const lowerIsBetter = (name: string): boolean => !!metricInfo(name)?.lower
-export const GROUPS: Array<{ id: MetricGroup; label: string }> = [
-  { id: 'retrieval', label: 'Retrieval' },
-  { id: 'ragas', label: 'RAGAs' },
-  { id: 'tools', label: 'Tools' },
-]
 /** The four standard RAGAs metrics in the backend's canonical order: the default choice. */
 export const RAGAS_METRICS = ['faithfulness', 'answer_relevancy', 'context_precision', 'context_recall'] as const
 /** Opt-in Generation metrics that compare the answer with the reference answer; never part of the default choice. */
@@ -64,40 +36,9 @@ export function groupSummaryLabel(id: string, chosen: string[]): string {
   const total = chosen.some((m) => (RAGAS_OPTIONAL as readonly string[]).includes(m)) ? RAGAS_ALL.length : RAGAS_METRICS.length
   return `ragas (${chosen.length} of ${total})`
 }
-export const NOT_MEASURED = 'not measured in this run'
 
-export function metricInfo(name: string): MetricInfo | undefined {
-  return METRICS.find((m) => m.name === name)
-}
-export function metricLabel(name: string): string {
-  return metricInfo(name)?.label ?? name.replace(/_/g, ' ')
-}
-export function groupLabel(id: string): string {
-  return GROUPS.find((g) => g.id === id)?.label ?? id
-}
-
-/** Status of a value against the targets; null (not measured) and unknown metrics have none. */
-export function metricStatus(name: string, value: number | null | undefined): Status | null {
-  const info = metricInfo(name)
-  if (!info || info.good === undefined || info.bad === undefined || value === null || value === undefined || Number.isNaN(value)) return null
-  return value >= info.good ? 'good' : value < info.bad ? 'bad' : 'warn'
-}
-
-/** Target text shown under a tile value. */
-export function targetText(name: string): string {
-  const info = metricInfo(name)
-  if (info?.lower) return 'lower is better, no target'
-  return info && info.good !== undefined && info.bad !== undefined ? `target ≥ ${info.good.toFixed(2)}, problem < ${info.bad.toFixed(2)}` : 'no target'
-}
-
-/** "0.83", or "–" for a metric that was not measured. */
-export function formatMetric(v: number | null | undefined): string {
-  return v === null || v === undefined || Number.isNaN(v) ? '–' : v.toFixed(2)
-}
-
-export { formatCost, formatMs }
 export function formatTokens(t: { input: number; output: number } | null | undefined): string {
-  return t ? `${t.input.toLocaleString('en-US')} in / ${t.output.toLocaleString('en-US')} out` : '–'
+  return t ? `${formatCount(t.input)} in / ${formatCount(t.output)} out` : '–'
 }
 
 /** Metrics of a run summary as a flat list (value null when absent), grouped order. Backend status wins over our thresholds. */
@@ -162,69 +103,6 @@ export function rowMetricNames(rows: RunRow[]): string[] {
   return [...known, ...[...seen].filter((k) => !metricInfo(k)).sort()]
 }
 
-// ---------- compare ----------
-
-const EPS = 0.005
-export type Direction = 'good' | 'bad' | 'tie'
-
-/** Colour direction of a delta (b minus a): every quality metric is higher-is-better; cost and time are lower-is-better. */
-export function deltaDirection(delta: number | null | undefined, lowerIsBetter = false): Direction {
-  if (delta === null || delta === undefined || Math.abs(delta) < EPS) return 'tie'
-  return (delta > 0) !== lowerIsBetter ? 'good' : 'bad'
-}
-
-/** "+0.12", "-0.05", "0.00", "–". */
-export function formatDelta(delta: number | null | undefined): string {
-  if (delta === null || delta === undefined || Number.isNaN(delta)) return '–'
-  if (Math.abs(delta) < EPS) return '0.00'
-  return `${delta > 0 ? '+' : '-'}${Math.abs(delta).toFixed(2)}`
-}
-
-/** Delta computed from the two values (null when either is missing). */
-export function deltaOf(a: number | null, b: number | null): number | null {
-  return a === null || b === null ? null : b - a
-}
-
-export type Winner = 'a' | 'b' | 'tie'
-export function winnerOf(m: Pick<CompareMetric, 'a' | 'b' | 'delta' | 'better'>): Winner | null {
-  if (m.better) return m.better
-  const d = m.delta ?? deltaOf(m.a, m.b)
-  if (d === null) return null
-  return Math.abs(d) < EPS ? 'tie' : d > 0 ? 'b' : 'a'
-}
-export function winnerLabel(w: Winner | null, a: string, b: string): string {
-  return w === 'a' ? `${a} wins` : w === 'b' ? `${b} wins` : w === 'tie' ? 'tie' : 'not comparable'
-}
-
-/** Metrics by group in group order (unknown groups last). */
-export function groupCompare(metrics: CompareMetric[]): Array<{ group: string; metrics: CompareMetric[] }> {
-  const order = GROUPS.map((g) => g.id as string)
-  const groups = [...new Set(metrics.map((m) => m.group))].sort((x, y) => (order.indexOf(x) + 1 || 99) - (order.indexOf(y) + 1 || 99))
-  return groups.map((group) => ({ group, metrics: metrics.filter((m) => m.group === group) }))
-}
-
-/** Backend verdict when given, otherwise a count of wins. */
-export function verdictLine(metrics: CompareMetric[], labelA: string, labelB: string, backend?: string | null): string {
-  if (backend && backend.trim()) return backend.trim()
-  const wins = { a: 0, b: 0, tie: 0 }
-  for (const m of metrics) { const w = winnerOf(m); if (w) wins[w] += 1 }
-  if (wins.a + wins.b + wins.tie === 0) return 'No metric could be compared.'
-  if (wins.a === wins.b) return `${labelA} and ${labelB} are level: ${wins.a} wins each, ${wins.tie} tied.`
-  const [best, n, other] = wins.a > wins.b ? [labelA, wins.a, wins.b] : [labelB, wins.b, wins.a]
-  return `${best} is better on ${n} of ${n + other + wins.tie} metrics.`
-}
-
-export interface FlipText { id: string; metric: string; text: string; direction: Direction }
-/** "faithfulness: 0.60 → 0.90 (improved)"; direction says whether B improved on A. */
-export function formatFlipped(f: CompareFlip, questions?: Record<string, string>): FlipText {
-  const d = deltaOf(f.a, f.b)
-  const direction = deltaDirection(d)
-  const word = d === null ? 'not comparable' : direction === 'good' ? 'improved' : direction === 'bad' ? 'got worse' : 'unchanged'
-  return {
-    id: f.question_id, metric: f.metric, direction,
-    text: `${questions?.[f.question_id] ?? f.question_id} - ${metricLabel(f.metric)}: ${formatMetric(f.a)} → ${formatMetric(f.b)} (${word})`,
-  }
-}
 
 // ---------- trends (Runs → Quality trends) ----------
 
@@ -354,26 +232,7 @@ export function llmRoles(o: {
   return out
 }
 
-// ---------- test set editing ----------
-
-/** `tools` is the editable JSON of `expected_tools`: empty = not checked, `[]` = no tool expected. */
-export interface FormQuestion { id: string; question: string; apis: string; sources: string; reference: string; tags: string; expected_tool: string | null; tools: string }
-const splitList = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean)
-export const toolsToText = (t: ExpectedTool[] | null | undefined): string => (t === null || t === undefined ? '' : JSON.stringify(t, null, 2))
-
-/** Parse the tools editor text. Blank = not checked (null); otherwise a JSON list of {name, args?}. Returns an error text for bad input. */
-export function parseToolsText(text: string): { value: ExpectedTool[] | null } | { error: string } {
-  if (!text.trim()) return { value: null }
-  let data: unknown
-  try { data = JSON.parse(text) } catch { return { error: 'expected tools: not valid JSON' } }
-  if (!Array.isArray(data)) return { error: 'expected tools: must be a list, e.g. [{"name": "find_api"}]' }
-  for (const [i, t] of data.entries()) {
-    const o = t as { name?: unknown; args?: unknown } | null
-    if (!o || typeof o !== 'object' || typeof o.name !== 'string' || !o.name.trim()) return { error: `expected tools: item ${i + 1} needs a "name"` }
-    if (o.args !== undefined && (typeof o.args !== 'object' || o.args === null || Array.isArray(o.args))) return { error: `expected tools: "args" of item ${i + 1} must be an object` }
-  }
-  return { value: data as ExpectedTool[] }
-}
+// ---------- tools of a test question and of a run row ----------
 
 /** Short cell text: "no tool", "not checked", or "find_api(method_or_path), who_owns". */
 export function toolsSummary(t: ExpectedTool[] | null | undefined): string {
@@ -397,65 +256,6 @@ export function toolsVerdict(t: RowTools | null | undefined): string | null {
   if (want.size === 0) return 'called a tool, none expected'
   return called.size === 0 ? 'no tool called, one expected' : 'wrong tools'
 }
-
-export const toForm = (q: TestQuestion): FormQuestion => ({ id: q.id, question: q.question, apis: q.expected_apis.join(', '), sources: (q.expected_sources ?? []).join(', '), reference: q.reference ?? '', tags: (q.tags ?? []).join(', '), expected_tool: q.expected_tool ?? null, tools: toolsToText(q.expected_tools) })
-export const fromForm = (f: FormQuestion): TestQuestion => {
-  const parsed = parseToolsText(f.tools)
-  return { id: f.id.trim(), question: f.question.trim(), expected_apis: splitList(f.apis), expected_sources: splitList(f.sources), reference: f.reference.trim(), expected_tool: f.expected_tool, expected_tools: 'value' in parsed ? parsed.value : null, tags: splitList(f.tags) }
-}
-
-/** One message per problem, keyed by row index; empty map = valid. */
-export function validateTestset(rows: FormQuestion[]): Map<number, string[]> {
-  const out = new Map<number, string[]>()
-  const add = (i: number, m: string) => out.set(i, [...(out.get(i) ?? []), m])
-  const counts = new Map<string, number>()
-  rows.forEach((r) => counts.set(r.id.trim(), (counts.get(r.id.trim()) ?? 0) + 1))
-  rows.forEach((r, i) => {
-    if (!r.id.trim()) add(i, 'id is required')
-    else if ((counts.get(r.id.trim()) ?? 0) > 1) add(i, 'id must be unique')
-    if (!r.question.trim()) add(i, 'question is required')
-    const t = parseToolsText(r.tools)
-    if ('error' in t) add(i, t.error)
-  })
-  return out
-}
-
-export function nextId(rows: Array<{ id: string }>): string {
-  let n = rows.length + 1
-  while (rows.some((r) => r.id === `q${n}`)) n += 1
-  return `q${n}`
-}
-
-function toolsOf(v: unknown, i: number): ExpectedTool[] {
-  const r = parseToolsText(JSON.stringify(v))
-  if ('error' in r) throw new Error(`Item ${i + 1}: ${r.error}`)
-  return r.value ?? []
-}
-
-/** Parse imported JSON: a list, or {questions: [...]}. Throws a readable Error on bad input. */
-export function parseTestsetJson(text: string): TestQuestion[] {
-  let data: unknown
-  try { data = JSON.parse(text) } catch { throw new Error('This is not valid JSON.') }
-  const list = Array.isArray(data) ? data : (data as { questions?: unknown } | null)?.questions
-  if (!Array.isArray(list)) throw new Error('Expected a list of questions.')
-  return list.map((raw, i) => {
-    if (!raw || typeof raw !== 'object') throw new Error(`Item ${i + 1} is not an object.`)
-    const o = raw as Record<string, unknown>
-    if (typeof o.question !== 'string' || !o.question.trim()) throw new Error(`Item ${i + 1} has no question.`)
-    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-    return {
-      id: typeof o.id === 'string' && o.id.trim() ? o.id : `q${i + 1}`,
-      question: o.question,
-      expected_apis: strs(o.expected_apis),
-      expected_sources: strs(o.expected_sources),
-      reference: typeof o.reference === 'string' ? o.reference : '',
-      expected_tool: typeof o.expected_tool === 'string' ? o.expected_tool : null,
-      expected_tools: o.expected_tools === null || o.expected_tools === undefined ? null : toolsOf(o.expected_tools, i),
-      tags: strs(o.tags),
-    }
-  })
-}
-export const exportTestsetJson = (rows: TestQuestion[]): string => JSON.stringify(rows, null, 2)
 
 // ---------- answer check and answer format ----------
 

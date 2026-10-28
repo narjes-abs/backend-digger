@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { CompareManyResult, ManyRun } from './eval-types'
-import type { WinMode } from './multi-compare'
+import { formatRatio } from '../../../../api/format'
+import type { WinMode } from './compare-engine'
 import { ChartBoard, LegendKeys, LegendPanel, MultiLineChart, seriesStyle, useSeriesVisibility } from '../../../../design-system'
 import { useWinMode } from './useWinMode'
-import { winnerIn } from './compare-rules'
-import { runJudge, winnerNote, bestByGroup, chartGroups, hoverCard, lineSeries, pct, runMetricsText, runName, minAcceptable } from './multi-compare'
+import { winnerIn, winnerNote } from './compare-engine'
+import { runJudge, bestByGroup, chartGroups, hoverCard, lineSeries, runMetricsText, runName, minAcceptable } from './multi-compare'
 
 const MIN_ID = '__min__'
 const WIN_MODES = [{ id: 'top', label: 'Top scorer' }, { id: 'balanced', label: 'Balanced' }]
@@ -30,13 +31,13 @@ export function RunLines({ res, runs, title, height = Math.min(460, 316 + runs.l
           const rows = hoverCard(res, runs, groups[gi].key).filter((row) => !hidden.has(row.id))
           const min = minAcceptable(groups[gi].key, res.shared_metrics)
           return {
-            title: groups[gi].label, footer: min !== null ? `minimum ${pct(min)}` : undefined,
-            rows: rows.map((row) => ({ id: row.id, style: seriesStyle(runs.findIndex((r) => r.run_id === row.id)), label: row.id === winner ? '🏆' : '', tag: row.isBest ? <span className="dc-tag dc-tag--ok">best</span> : undefined, value: pct(row.value), note: row.deltaToBest ? `${row.deltaToBest > 0 ? '+' : ''}${row.deltaToBest} pts` : '' })),
+            title: groups[gi].label, footer: min !== null ? `minimum ${formatRatio(min)}` : undefined,
+            rows: rows.map((row) => ({ id: row.id, style: seriesStyle(runs.findIndex((r) => r.run_id === row.id)), label: row.id === winner ? '🏆' : '', tag: row.isBest ? <span className="dc-tag dc-tag--ok">best</span> : undefined, value: formatRatio(row.value), note: row.deltaToBest ? `${row.deltaToBest > 0 ? '+' : ''}${row.deltaToBest} pts` : '' })),
           }
         } : undefined} />
       <RunSide res={res} runs={runs} order={order} hidden={hidden} winner={winner} mode={mode} height={height} fill label="Lines (press to hide or show)"
         onMode={setMode} onToggle={toggle} onAll={() => showAll(runs.map((r) => r.run_id))} onNone={() => hideAll(runs.map((r) => r.run_id))} onHot={setHot}
-        value={(r) => pct(r.overall)}>
+        value={(r) => formatRatio(r.overall)}>
         <LegendKeys winnerLabel="winner run (glowing line)" showMin={!hidden.has(MIN_ID)} onToggleMin={() => toggle(MIN_ID)} />
       </RunSide>
     </ChartBoard>

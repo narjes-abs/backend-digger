@@ -35,14 +35,17 @@ backend/core/llm/
   registry.py                           the 5 models and their prices, the 5 uses with default model / backup / effort
   fallback.py                           provider-error rule, FallbackChatModel (direct calls), ProviderFallbackMiddleware
   results.py                            tool result -> `source` / `result` events (chunk lookup by id, groups, spec parsing)
-  chat.py                               chat(session_id, message, focus_id=None) -> Iterator[ChatEvent]
+  runtime.py                            AgentRuntime (agent, llm, crag, stores) + build_runtime(use, settings); chat's runtime cache
+  turn.py                               one answer turn: stream_answer -> check_and_retry -> carry_results (runtime passed in)
+  memory.py                             per-session earlier results (remember, session_results, clear)
+  chat.py                               chat(session_id, message, focus_id=None, *, runtime=None, ...) -> Iterator[ChatEvent]
 backend/api/app.py                      POST /chat (SSE: one JSON event per `data:` line, `exclude_none`)
 ```
 
 Checkpointer: `langgraph-checkpoint-sqlite` `SqliteSaver` at `data/db/checkpoints.sqlite`.
 Logs: `agent.log`, `guards.log`, `api.log`. Tests use fake chat models (no API calls).
 
-## How events are made (chat.py, results.py)
+## How events are made (chat.py, turn.py, results.py)
 
 - Order: `status` retrieving, query translation (rewrite follow-up from the thread's last turns; split only when the
   standalone question has 6+ words), `status` thinking, then per agent step `status` calling_tool, `tool_call`,
@@ -161,7 +164,7 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
   item's `replaced_by`, or whose own label / detail says it replaces a found deprecated API, is folded into the
   deprecated item (`fold_replacements` in `answer.py`, used by the check, `build_answer` and the partial fallback).
   The prompt asks for the replacement in `replaced_by`, not as its own item, unless it is itself a result.
-- **Retry rules** (`chat.py`, our own calls, not a second agent run): while the check fails, attempts are left
+- **Retry rules** (`turn.py`, our own calls, not a second agent run): while the check fails, attempts are left
   (`answer_max_attempts`, first included) and the turn has run less than `answer_time_budget_s - 10` s (`RETRY_SECONDS`;
   a live generation retry took 10-23 s):
   status "Double-checking the answer", then by phase (or by `answer_retry_strategy`): *generation* = one
@@ -188,7 +191,7 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
   `min_similarity`, or a keyword-only hybrid hit) and adds `weak_dropped: n`. All weak gives the tool's empty shape:
   search `results: []` + `no_good_match: true`; who_owns no teams + its "No team is recorded" message (a team backed
   only by weak passages is left out); suggest_missing_api no `near_apis`. `find_api` matches are exact and never
-  graded. The full result stays in `ToolMessage.artifact`; `chat.py` reads it, so `tool_result`, `source` and
+  graded. The full result stays in `ToolMessage.artifact`; `turn.py` reads it, so `tool_result`, `source` and
   `result` events, the answer check's signals and evaluation see every hit exactly as before. The step-limit
   fallback prompt leaves weak hits out too. The turn's settings reach the shared agent through a context variable
   (`use_turn_settings`, set by `chat()` next to the profile). Off: the model reads every hit, weak flag included.

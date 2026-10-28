@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import httpx
 from fakes import TranslatorLLM, make_env, tool_msg
 from langchain_core.messages import AIMessage, HumanMessage
@@ -96,10 +98,17 @@ def test_missing_model_config_is_an_error_event(monkeypatch):
     import core.agent.chat as chat_mod
     from core.agent.model import ChatModelError
 
-    chat_mod.reset_runtime()
-    monkeypatch.setattr(chat_mod, "_default_runtime", lambda: (_ for _ in ()).throw(ChatModelError("no key")))
+    built = []
+
+    def no_key(*_a):
+        built.append(1)
+        raise ChatModelError("no key")
+
+    monkeypatch.setattr(chat_mod, "default_runtime", no_key)
+    monkeypatch.setattr(chat_mod, "runtime_for", no_key)
     ev = list(chat("s", "Which APIs exist?"))
     assert types(ev) == ["error", "done"] and ev[0].data.code == "not_configured" and not ev[0].data.recoverable
+    assert built == [1]
 
 
 def test_focus_id_adds_context_and_keeps_other_results(tmp_data_dir):
@@ -191,7 +200,7 @@ def test_runaway_tool_loop_is_cut_to_one_round_and_still_answers(tmp_data_dir):
 
 def test_fallback_without_a_model_lists_the_found_apis(tmp_data_dir):
     env, *_ = make_env(tmp_data_dir, [tool_msg(("search_knowledge_base", {"query": "checkout"}))])
-    env["llm"] = None
+    env["runtime"] = replace(env["runtime"], llm=None)
     ev = run(env)
     text = "".join(e.data.text for e in ev if e.type == "token")
     assert "error" not in types(ev) and "POST /v2/checkout" in text

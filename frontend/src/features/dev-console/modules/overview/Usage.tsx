@@ -1,4 +1,5 @@
 import type { UsageSlice } from '../../../../api/analytics-types'
+import { formatCount } from '../../../../api/format'
 import type { LogRef } from '../../../../api/dev-types'
 import { BarChart, Callout, Fold, LineChart, MetricRow, ScrollList, StackedBar, formatNumber } from '../../../../design-system'
 import { RawLogLink } from '../../components'
@@ -50,8 +51,8 @@ export function Usage({ u, range }: { u: UsageSlice; range: string }) {
             columns={[
               { key: 'period', header: 'Period', cell: (p) => p.label },
               { key: 'questions', header: 'Questions', className: 'overview-num', cell: (p) => p.questions },
-              { key: 'in', header: 'Tokens in', className: 'overview-num', cell: (p) => p.tokens_in.toLocaleString('en-US') },
-              { key: 'out', header: 'Tokens out', className: 'overview-num', cell: (p) => p.tokens_out.toLocaleString('en-US') },
+              { key: 'in', header: 'Tokens in', className: 'overview-num', cell: (p) => formatCount(p.tokens_in) },
+              { key: 'out', header: 'Tokens out', className: 'overview-num', cell: (p) => formatCount(p.tokens_out) },
               { key: 'cost', header: 'Cost', className: 'overview-num', cell: (p) => formatMoney(p.cost, 3) },
             ]} />
         </Fold>

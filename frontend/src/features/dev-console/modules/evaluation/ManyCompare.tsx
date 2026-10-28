@@ -2,16 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { usePageContext } from '../../assistant/page-context'
 import { compareMany, deleteRun } from './eval-api'
-import { formatCost, metricLabel, MANY_TITLE, savedRunsLabel } from './eval-logic'
+import { formatCost, formatRatio } from '../../../../api/format'
+import { MANY_TITLE, savedRunsLabel } from './eval-logic'
+import { metricLabel } from './metric-catalog'
 import { UseConfigTile } from './UseConfigTile'
 import { RunLines } from './EvalCharts'
 import { PhaseRadars, ValuesTable } from './PhaseRadars'
-import { boxesOf, evaluateCompare, resultFor } from './compare-rules'
+import { boxesOf, evaluateCompare } from './compare-rules'
+import { resultFor } from './compare-engine'
 import { Callout, DeleteLink, Tile, TileGrid, WinnerTile, tileAt } from '../../../../design-system'
 import {
-  MAX_RUNS, MIN_RUNS, bestLine, canCompare, runMetricsText, finishedRuns, lastN, pairParams, pct, runModel, runName, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary,
+  MAX_RUNS, MIN_RUNS, bestLine, canCompare, runMetricsText, finishedRuns, lastN, pairParams, runModel, runName, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary,
 } from './multi-compare'
-import type { WinMode } from './multi-compare'
+import type { WinMode } from './compare-engine'
 import type { CompareManyResult, EvalRun } from './eval-types'
 
 /** Warning kinds the backend reports besides the ones `compare-rules` words itself (different test sets or judges, few questions). */
@@ -121,10 +124,10 @@ export function ManyResult({ r: raw, runs = [], onDrop }: { r: CompareManyResult
         trophy={!!winner}
         title={winner ? runName(winner) : n === 0 ? 'No winner' : 'No run passes all metrics'}
         meta={winner
-          ? `${runModel(winner)} · ${o.overallLabel} ${pct(winner.overall)} · ${formatCost(winner.cost_per_question)} per question · passes all metrics`
+          ? `${runModel(winner)} · ${o.overallLabel} ${formatRatio(winner.overall)} · ${formatCost(winner.cost_per_question)} per question · passes all metrics`
           : n === 0
             ? "These runs share no metric, so they cannot be ranked. Each run's own values are listed below."
-            : shown ? `Best overall: ${runName(shown)} (${runModel(shown)}), ${o.overallLabel} ${pct(shown.overall)}${shown.bad_metrics.length ? `, below target on ${shown.bad_metrics.map(metricLabel).join(', ')}` : ''}` : undefined}
+            : shown ? `Best overall: ${runName(shown)} (${runModel(shown)}), ${o.overallLabel} ${formatRatio(shown.overall)}${shown.bad_metrics.length ? `, below target on ${shown.bad_metrics.map(metricLabel).join(', ')}` : ''}` : undefined}
         note={n > 0 ? `${o.winnerLabel}: ${bestLine(r)}` : undefined} noteAssistId="eval-best-line" />
       <UseConfigTile run={runs.find((x) => x.run_id === shown?.run_id)} runName={shown ? runName(shown) : ''} hasWinner={!!winner} />
       {o.suggestion && (
@@ -170,8 +173,8 @@ export function ManyResult({ r: raw, runs = [], onDrop }: { r: CompareManyResult
               {sorted.map((x) => (
                 <tr key={x.run_id} className={x.run_id === r.winner ? 'eval-many-win' : undefined} title={runMetricsText(x, r.shared_metrics)}>
                   <th scope="row">{x.run_id === r.winner ? '🏆 ' : ''}{runName(x)}<div className="eval-pick__meta">{runModel(x)}</div></th>
-                  <td className="eval-num"><b>{pct(x.overall)}</b></td>
-                  {r.shared_metrics.map((m) => <td key={m} className={`eval-num${r.best_by_metric[m] === x.run_id ? ' eval-best' : ''}`} title={r.best_by_metric[m] === x.run_id ? 'best for this metric' : undefined}>{pct(x.metrics[m])}</td>)}
+                  <td className="eval-num"><b>{formatRatio(x.overall)}</b></td>
+                  {r.shared_metrics.map((m) => <td key={m} className={`eval-num${r.best_by_metric[m] === x.run_id ? ' eval-best' : ''}`} title={r.best_by_metric[m] === x.run_id ? 'best for this metric' : undefined}>{formatRatio(x.metrics[m])}</td>)}
                   <td><span className={`dc-tag ${x.passes ? 'dc-tag--ok' : 'dc-tag--bad'}`}>{x.passes ? 'passes' : 'fails'}</span></td>
                   <td>{x.bad_metrics.length ? x.bad_metrics.map(metricLabel).join(', ') : <span className="dc-faint">none</span>}</td>
                   <td className="eval-num">{formatCost(x.cost_per_question)}</td>

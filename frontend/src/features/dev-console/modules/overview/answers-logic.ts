@@ -19,7 +19,6 @@ export interface AnswerMetric {
   compare: KpiCompare | null
 }
 
-const pct = (n: number): string => formatPercent(n)
 const seconds = (ms: number): string => formatMs(ms)
 
 /** The five summary numbers of the Answer check tab, each with its previous-period value when there is one. */
@@ -30,7 +29,7 @@ export function answerMetrics(a: Pick<AnswersSlice, 'totals' | 'previous' | 'rat
   const prevRatings = p.thumbs_up + p.thumbs_down
   const checked = (n: number) => `${n} of ${t.checked} checked answers`
   const rate = (id: AnswerMetricId, label: string, value: number, prev: number, count: number, better: KpiCompare['better'], curHasData: boolean, prevHasData: boolean, hint = checked(count)): AnswerMetric =>
-    ({ id, label, value, shown: curHasData ? pct(value) : '-', hint: curHasData ? hint : 'no data in this range', compare: curHasData && prevHasData ? { prev, better, unit: 'pp' } : null })
+    ({ id, label, value, shown: curHasData ? formatPercent(value) : '-', hint: curHasData ? hint : 'no data in this range', compare: curHasData && prevHasData ? { prev, better, unit: 'pp' } : null })
   return [
     rate('pass_first', 'Passed first try', a.rates.pass_first_pct, a.previous_rates.pass_first_pct, t.pass_first, 'higher', t.checked > 0, p.checked > 0),
     rate('retried', 'Needed a retry', a.rates.retried_pct, a.previous_rates.retried_pct, t.retried, 'lower', t.checked > 0, p.checked > 0),

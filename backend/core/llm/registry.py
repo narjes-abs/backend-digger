@@ -103,6 +103,13 @@ def price(model_id: str | None, fallback: str | None = None) -> tuple[float, flo
     return alt.price_in, alt.price_out
 
 
+def cost(model_id: str | None, tokens_in: int, tokens_out: int, fallback: str | None = None) -> float:
+    """Dollars of tokens spent by a model; the one place that turns tokens and a model id into money. An unknown (or
+    missing) id is priced as `price` does: as `fallback`, else the default model."""
+    price_in, price_out = price(model_id, fallback)
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+
+
 def other_than(model_id: str) -> str:
     """The first registry model that is not `model_id` (a backup that differs from the model)."""
     return next(m.id for m in MODELS if m.id != model_id)

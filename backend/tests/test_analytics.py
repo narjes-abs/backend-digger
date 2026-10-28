@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core.analytics import api_gaps, briefing, errors, freshness, usage
-from core.analytics._common import load_entries, search_query
+from core.analytics._common import load_entries
+from core.logs.reader import search_hits, search_query
 
 NOW = datetime(2026, 10, 25, 12, 30, tzinfo=UTC)
 
@@ -36,7 +37,7 @@ def agent(tmp_path):
 
 
 def test_usage_counts_chat_questions_and_splits_eval(agent):
-    r = usage.usage_report(agent, NOW, "24h", 0.25, 2.0)
+    r = usage.usage_report(agent, NOW, "24h", "openai/gpt-5-mini")
     t, s = r["totals"], r["summary"]
     assert t["questions"] == 4 - 0  # a1 a2 a3 a4 (blocked a5 and eval turn are not questions)
     assert (t["tokens_in"], t["tokens_out"]) == (1_000_000, 500_000)
@@ -51,7 +52,7 @@ def test_usage_counts_chat_questions_and_splits_eval(agent):
 
 
 def test_usage_tools_and_range(agent):
-    r = usage.usage_report(agent, NOW, "7d", 0.25, 2.0)
+    r = usage.usage_report(agent, NOW, "7d", "openai/gpt-5-mini")
     by = {t["tool"]: t for t in r["tools"]}
     assert by["search_knowledge_base"]["count"] == 1 and by["suggest_missing_api"]["avg_ms"] == 300
     assert r["totals"]["questions"] == 5 and len(r["points"]) == 7  # the 20 Oct turn is inside 7 days, September is not
@@ -59,7 +60,7 @@ def test_usage_tools_and_range(agent):
 
 
 def test_daily_has_one_point_per_day(agent):
-    d = usage.daily(agent, NOW, 14, 0.25, 2.0)
+    d = usage.daily(agent, NOW, 14, "openai/gpt-5-mini")
     assert len(d) == 14 and d[-1]["date"] == "2026-10-25" and d[-1]["questions"] == 4 and d[-1]["median_ms"] == 1000.0
 
 
@@ -102,6 +103,12 @@ def test_search_query_parses_python_repr():
     assert search_query("search q='refund to a card' modes=hybrid") == "refund to a card"
     assert search_query('search q="what\'s new" modes=hybrid') == "what's new"
     assert search_query("search modes=hybrid") is None
+
+
+def test_search_hits_parses_the_counts_dict():
+    assert search_hits("search q='x' hits={'hybrid': 0, 'vector': 2} ms=5") == {"hybrid": 0, "vector": 2}
+    assert search_hits("search q='x' ms=5") is None
+    assert search_hits("search hits={broken") is None
 
 
 def test_api_gaps_pairs_tool_calls_with_searches_and_counts_eval(tmp_path):

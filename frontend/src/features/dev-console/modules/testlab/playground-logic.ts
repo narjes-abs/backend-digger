@@ -1,27 +1,8 @@
 import type { AnswerCheck, AnswerData, ChatEvent } from '../../../../api/types'
 import { FIRST_LINE, pushProgress } from '../../../chat-page/progress-logic'
 import type { DebugTrace } from '../../../../api/dev-types'
-import { formatCost as formatUsd } from '../../../../api/format'
-
-/** USD per 1M tokens, from `GET /retrieval/config`. `models` is the registry by model id; `in`/`out` are the chat prices
- * (back-compat), absent when the config has only the registry. */
-export interface Pricing { in?: number; out?: number; models?: Record<string, { in: number; out: number }> }
-
-interface ConfigLike {
-  prices?: { chat_in: number; chat_out: number; unit: string } | null
-  models?: Array<{ id: string; price_in: number | null; price_out: number | null }> | null
-}
-
-/** Prices of a `/retrieval/config` response: the model registry (`models`) plus the flat chat prices; null when neither is usable. */
-export function pricingFromConfig(cfg: ConfigLike | null | undefined): Pricing | null {
-  const models: Record<string, { in: number; out: number }> = {}
-  for (const m of cfg?.models ?? []) if (m && typeof m.price_in === 'number' && typeof m.price_out === 'number' && Number.isFinite(m.price_in) && Number.isFinite(m.price_out)) models[m.id] = { in: m.price_in, out: m.price_out }
-  const p = cfg?.prices
-  const flat = p && p.unit === 'usd_per_1m_tokens' && Number.isFinite(p.chat_in) && Number.isFinite(p.chat_out) ? { in: p.chat_in, out: p.chat_out } : null
-  const hasModels = Object.keys(models).length > 0
-  if (!flat && !hasModels) return null
-  return { ...(flat ?? {}), ...(hasModels ? { models } : {}) }
-}
+import type { Pricing } from '../../../../api/playground-api'
+import { formatCost as formatUsd, formatMs } from '../../../../api/format'
 
 /** Price of the model actually used when the registry knows it, else the chat price fields; null when neither is known. */
 export function priceFor(pricing: Pricing | null | undefined, model?: string | null): { in: number; out: number } | null {
@@ -181,6 +162,6 @@ export function bestSummary(c: Comparison, nameA: string, nameB: string): string
 export function checkSummary(c: AnswerCheck): string {
   const tries = `${c.attempts} attempt${c.attempts === 1 ? '' : 's'}`
   const why = c.reasons.length ? `, reasons: ${c.reasons.join(', ')}` : ''
-  const extra = c.status === 'retried' || c.status === 'partial' ? `, extra time ${c.ms >= 1000 ? `${(c.ms / 1000).toFixed(1)} s` : `${Math.round(c.ms)} ms`}` : ''
+  const extra = c.status === 'retried' || c.status === 'partial' ? `, extra time ${formatMs(c.ms)}` : ''
   return `${tries}${why}${extra}`
 }

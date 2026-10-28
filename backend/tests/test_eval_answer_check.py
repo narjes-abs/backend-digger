@@ -41,7 +41,7 @@ def test_agent_run_records_the_check_per_question_and_in_the_summary(stores, tmp
     env, *_ = make_env(tmp_data_dir, script, TranslatorLLM(answers=[GOOD]))
     store = EvalRunStore(tmp_data_dir / "eval.sqlite", tmp_data_dir / "runs")
     run = run_eval({"answerer": "agent", "groups": ["retrieval"]}, "agent", stores=stores, testset=ITEMS,
-                   settings=settings, agent_env=env, workers=1, store=store)
+                   settings=settings, runtime=env["runtime"], workers=1, store=store)
     t1, t2 = run["rows"]
     assert t1["answer_check"] == {"status": "pass", "attempts": 1, "reasons": []}
     assert t2["answer_check"] == {"status": "retried", "attempts": 2, "reasons": ["unknown_api"]}

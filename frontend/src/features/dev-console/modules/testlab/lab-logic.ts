@@ -1,7 +1,5 @@
+import { formatScore } from '../../../../api/format'
 import type { TestRow, TestSummary } from '../../../../api/dev-types'
-import { formatMs, formatRatio } from '../../../../api/format'
-
-export { formatMs }
 
 export interface SummaryDelta {
   hit_rate: number
@@ -14,16 +12,12 @@ export function summaryDelta(a: TestSummary, b: TestSummary): SummaryDelta {
   return { hit_rate: b.hit_rate - a.hit_rate, avg_score: b.avg_score - a.avg_score, avg_ms: b.avg_ms - a.avg_ms }
 }
 
-export function formatPct(rate: number): string {
-  return formatRatio(rate)
-}
-
 /** Signed difference for display: "+20 pts", "-0.04", "+312 ms". Zero shows without sign. */
-export function formatDelta(value: number, unit: 'pts' | 'score' | 'ms'): string {
+export function formatSummaryDelta(value: number, unit: 'pts' | 'score' | 'ms'): string {
   const sign = value > 0 ? '+' : value < 0 ? '-' : ''
   const abs = Math.abs(value)
   if (unit === 'pts') return `${sign}${Math.round(abs * 100)} pts`
-  if (unit === 'score') return `${sign}${abs.toFixed(2)}`
+  if (unit === 'score') return `${sign}${formatScore(abs)}`
   return `${sign}${Math.round(abs)} ms`
 }
 

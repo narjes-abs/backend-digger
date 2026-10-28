@@ -1,4 +1,5 @@
 /** Search-box logic for the Logs page: chips, suggestions, history, filter terms, the summary line. Pure; no React. */
+import { formatCount } from '../../../../api/format'
 import type { LogSummary } from '../../../../api/dev-real'
 import { BUILTIN_FIELDS, tryParse, type Node, type QueryEntry } from './query-lang'
 
@@ -218,13 +219,11 @@ export function summarize(rows: QueryEntry[]): LogSummary {
   return { total: rows.length, errors: rows.filter((e) => e.level === 'ERROR').length, warns: rows.filter((e) => e.level === 'WARN').length, ms }
 }
 
-const fmt = (n: number) => n.toLocaleString('en-US')
-
 /** "142 entries match · 3 errors · fastest 1 ms, slowest 56,687 ms" */
 export function summaryLine(s: LogSummary): string {
   if (!s.total) return 'No entries match'
-  const parts = [`${fmt(s.total)} ${s.total === 1 ? 'entry matches' : 'entries match'}`, s.errors ? `${fmt(s.errors)} ${s.errors === 1 ? 'error' : 'errors'}` : 'no errors']
-  if (s.warns) parts.push(`${fmt(s.warns)} ${s.warns === 1 ? 'warning' : 'warnings'}`)
-  if (s.ms) parts.push(s.ms.count > 1 && s.ms.min !== s.ms.max ? `fastest ${fmt(s.ms.min)} ms, slowest ${fmt(s.ms.max)} ms` : `${fmt(s.ms.max)} ms`)
+  const parts = [`${formatCount(s.total)} ${s.total === 1 ? 'entry matches' : 'entries match'}`, s.errors ? `${formatCount(s.errors)} ${s.errors === 1 ? 'error' : 'errors'}` : 'no errors']
+  if (s.warns) parts.push(`${formatCount(s.warns)} ${s.warns === 1 ? 'warning' : 'warnings'}`)
+  if (s.ms) parts.push(s.ms.count > 1 && s.ms.min !== s.ms.max ? `fastest ${formatCount(s.ms.min)} ms, slowest ${formatCount(s.ms.max)} ms` : `${formatCount(s.ms.max)} ms`)
   return parts.join(' · ')
 }

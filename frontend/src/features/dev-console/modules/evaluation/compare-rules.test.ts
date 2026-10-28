@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chartFor, evaluateCompare, overallLabel, overallOver, planPhases, rankRuns, resultFor, sharedPool, suggestDrop, usableMetrics, winnerIn, winnerLabel } from './compare-rules'
+import { chartFor, evaluateCompare, overallLabel, planPhases, sharedPool, suggestDrop, usableMetrics, winnerOnLabel } from './compare-rules'
+import { overallOver, rankRuns } from './compare-engine'
 import type { ManyRun } from './eval-types'
 
 let seq = 0
@@ -25,7 +26,7 @@ describe('chart by metric count', () => {
   })
   it('labels', () => {
     expect(overallLabel(4)).toBe('Overall over 4 metrics')
-    expect(winnerLabel(1)).toBe('Winner on 1 metric')
+    expect(winnerOnLabel(1)).toBe('Winner on 1 metric')
   })
   it('chosen axes mix phases', () => {
     const o = evaluateCompare([run('a', { ...RET, ...GEN }), run('b', { ...RET, ...GEN })], ['hit_at_k', 'faithfulness', 'mrr'])
@@ -129,27 +130,6 @@ describe('warnings and limits', () => {
   it('refuses 1 run and more than 20', () => {
     expect(evaluateCompare([run('a', RET)]).refusal).toBeTruthy()
     expect(evaluateCompare(Array.from({ length: 21 }, (_, i) => run(`r${i}`, RET))).refusal).toMatch(/At most 20/)
-  })
-})
-
-describe('resultFor and winnerIn', () => {
-  const a = run('a', { hit_at_k: 0.9, faithfulness: 0.4 })
-  const b = run('b', { hit_at_k: 0.7, faithfulness: 0.8 })
-  it('rescores runs over the axes: overall, bad metrics, gate, best per metric, winner', () => {
-    const r = resultFor({ runs: [a, b], warnings: [] }, ['hit_at_k'])
-    expect(r.runs.map((x) => [x.run_id, x.overall, x.passes])).toEqual([[a.run_id, 0.9, true], [b.run_id, 0.7, true]])
-    expect(r.best_by_metric).toEqual({ hit_at_k: a.run_id })
-    expect(r.winner).toBe(a.run_id)
-    expect(resultFor({ runs: [a, b], warnings: [] }, ['hit_at_k', 'faithfulness']).runs[0].bad_metrics).toEqual(['faithfulness'])
-  })
-  it('ignores the backend overall and gate', () => {
-    const r = resultFor({ runs: [{ ...a, overall: 0.1, passes: false }, b], warnings: [] }, ['hit_at_k'])
-    expect(r.runs[0]).toMatchObject({ overall: 0.9, passes: true })
-  })
-  it('top = best overall among passing runs, none for no axes or when nothing passes', () => {
-    expect(winnerIn([a, b], ['hit_at_k', 'faithfulness'], 'top')).toBe(b.run_id) // a fails faithfulness
-    expect(winnerIn([a, b], [], 'top')).toBeNull()
-    expect(winnerIn([a], ['faithfulness'], 'balanced')).toBeNull()
   })
 })
 

@@ -4,6 +4,7 @@ Line numbers count over the whole history as one file: the oldest rotated file f
 Lines that do not match the format (a partial write, a stray traceback) are kept in the raw view but are never entries.
 """
 
+import ast
 import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -27,6 +28,8 @@ _RANGE_LABEL = {"24h": "24 h", "7d": "7 d", "30d": "30 d"}
 
 _LINE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)\s+(DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL)\s+\[([\w.-]+)\]\s?(.*)$")
 _FIELD = re.compile(r"""(?:^|\s)([A-Za-z_][\w.-]*)=("(?:[^"\\]|\\.)*"|\S*)""")
+_QUOTED = re.compile(r"""\bq=('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""")  # Python repr quoting, may hold spaces
+_HITS = re.compile(r"\bhits=(\{[^}]*\})")
 
 
 
@@ -95,6 +98,38 @@ def _parsed(area: str, logs_dir: Path | None = None) -> list[dict[str, Any]]:
             e["moment"] = parse_time(e["time"])
             entries.append(e)
     return entries
+
+
+def search_query(message: str) -> str | None:
+    """The question text of a retrieval `search q='...'` message (Python repr quoting), or None."""
+    m = _QUOTED.search(message)
+    if not m:
+        return None
+    try:
+        value = ast.literal_eval(m.group(1))
+    except (ValueError, SyntaxError):
+        return m.group(1)[1:-1]
+    return value if isinstance(value, str) else None
+
+
+def search_hits(message: str) -> dict[str, Any] | None:
+    """The per-mode hit counts of a retrieval `search ... hits={...}` message, or None."""
+    m = _HITS.search(message)
+    if not m:
+        return None
+    try:
+        hits = ast.literal_eval(m.group(1))
+    except (ValueError, SyntaxError):
+        return None
+    return hits if isinstance(hits, dict) else None
+
+
+def find_entries(area: str, texts: tuple[str, ...], logs_dir: Path | None = None) -> list[dict[str, Any]]:
+    """Entries of an area whose message text (the part before the first key=value) is one of `texts`, oldest first.
+
+    Each carries its `line` in the numbering of raw_lines, so other modules can link into the Logs view.
+    """
+    return [_public(e) for e in _parsed(area, logs_dir) if e["text"] in texts]
 
 
 def _public(e: dict[str, Any]) -> dict[str, Any]:

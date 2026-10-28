@@ -1,18 +1,21 @@
 """run_eval(): answer every test question with an answerer, score it (retrieval + RAGAs), store the run."""
 
 import dataclasses
+import functools
 import json
 import threading
 import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from core.agent.runtime import AgentRuntime, build_runtime
 from core.config import Settings, get_settings
 from core.eval import simple_rag
 from core.eval.compare import GROUPS, id_of_testset, status_for
@@ -30,8 +33,9 @@ from core.eval.retrieval_metrics import retrieval_metrics
 from core.eval.run_store import EvalRunStore
 from core.eval.testset import TestItem, expected_tools_of, load_testset
 from core.eval.tool_metrics import ROW_METRICS, score_tools, tools_summary
-from core.llm.fallback import use_recorder
-from core.llm.registry import BY_ID, JEV, other_than, price
+from core.llm.policy import use_recorder
+from core.llm.registry import BY_ID, JEV, other_than
+from core.llm.registry import cost as model_cost
 from core.logs import get_logger
 from core.logs.run_context import run_context, submit_in_context
 from core.profiles import ProfileNotFound, resolve_settings
@@ -137,18 +141,9 @@ def _profile_record(profile_id: str | None, settings: Settings | None) -> dict[s
 
 
 
-def _cost(tokens_in: int, tokens_out: int, price_in: float, price_out: float) -> float:
-    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
-
-
-def _model_cost(model: str | None, tokens_in: int, tokens_out: int, fallback: str) -> float:
-    """Dollars of tokens spent by `model` (registry prices; unknown -> priced as `fallback`)."""
-    return _cost(tokens_in, tokens_out, *price(model or fallback, fallback))
-
-
 def _handler_cost(handler: UsageMetadataCallbackHandler, fallback: str) -> float:
     """Dollars of the calls a usage handler counted, each model at its own price (keys are the provider's names)."""
-    return sum(_model_cost(name, u.get("input_tokens", 0), u.get("output_tokens", 0), fallback)
+    return sum(model_cost(name, u.get("input_tokens", 0), u.get("output_tokens", 0), fallback)
                for name, u in handler.usage_metadata.items())
 
 
@@ -204,26 +199,6 @@ def answer_check_summary(rows: list[dict[str, Any]]) -> dict[str, float] | None:
     return {"pass_first_pct": share("pass"), "retried_pct": share("retried"), "partial_pct": share("partial")}
 
 
-def _default_agent_env(settings: Settings, translate_handler: UsageMetadataCallbackHandler) -> dict[str, Any]:
-    """What `chat()` needs for evaluation: the real agent on the `eval_answer` model (and its backup) with an
-    in-memory checkpointer (eval sessions stay out of the chat history database), a second `eval_answer` model for
-    query translation and follow-ups whose token usage is counted by `translate_handler` (the `done` event's usage
-    covers only the agent's own calls and the CRAG retry), the CRAG model, the keyword store and records."""
-    from langgraph.checkpoint.memory import InMemorySaver
-
-    from core.agent.agent import build_agent
-    from core.agent.model import make_use_model, make_use_pair
-    from core.storage import SQLiteRecordStore
-    from core.tools._common import keyword_store
-
-    main, backup = make_use_pair("eval_answer", settings)
-    return {"agent": build_agent(InMemorySaver(), model=main, backup=backup, use="eval_answer", settings=settings,
-                                 max_tool_calls=settings.agent_max_tool_calls),
-            "llm": make_use_model("eval_answer", settings, callbacks=[translate_handler]),
-            "crag_llm": make_use_model("crag", settings),
-            "keyword": keyword_store(None), "records": SQLiteRecordStore(), "settings": settings}
-
-
 _SNIPPET_KEYS = {"snippet", "score"}
 
 
@@ -252,8 +227,32 @@ def tool_facts(name: str, args: dict[str, Any], result: dict[str, Any]) -> str:
     return text
 
 
-def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, env: dict[str, Any],
-                       state: dict[str, Any], lock: threading.Lock) -> list[simple_rag.Context]:
+@dataclass(frozen=True)
+class AgentCall:
+    """How the agent answerer calls `chat()`: the runtime, the turn's settings (None: the turn reads the profile's
+    own settings) and the profile its tools search with."""
+
+    runtime: AgentRuntime
+    settings: Settings | None
+    profile_id: str
+
+
+def _agent_call(plan: "RunPlan", runtime: AgentRuntime | None, meter: "RunMeter") -> AgentCall:
+    """The agent answerer of a run. Without a given `runtime`, the real agent on the `eval_answer` model (and its
+    backup) with an in-memory checkpointer (eval sessions stay out of the chat history database); its direct-call
+    model (query translation, follow-ups) is counted by the meter's `translate` handler, since the `done` event's
+    usage covers only the agent's own calls and the CRAG retry. The turn runs on the run's settings; a given runtime
+    (tests) keeps the profile's own settings unless the run turns CRAG off."""
+    if runtime is None:
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        runtime = build_runtime("eval_answer", plan.settings, checkpointer=InMemorySaver, llm_callbacks=[meter.translate])
+        return AgentCall(runtime, plan.settings, plan.profile["id"])
+    return AgentCall(runtime, plan.settings if not plan.cfg.crag else None, plan.profile["id"])
+
+
+def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, call: AgentCall,
+                       meter: "RunMeter") -> list[simple_rag.Context]:
     """Ask the agent one question in a fresh session. Fills the row's answer, tool calls and error; returns the
     chunks the agent retrieved (full text from the keyword store when it has them, else the event snippet)."""
     from core.agent.chat import chat
@@ -264,7 +263,8 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, env: di
     calls: dict[str, Any] = {}
     usage = None
     model = None
-    for ev in chat(f"eval-{run_id}-{item.id}", item.question, None, **env):
+    for ev in chat(f"eval-{run_id}-{item.id}", item.question, None, runtime=call.runtime, settings=call.settings,
+                   profile_id=call.profile_id):
         if ev.type == "tool_call":
             row["tools"]["called"].append({"name": ev.data.name, "args": ev.data.args})
             calls[ev.data.call_id] = ev.data.args
@@ -285,12 +285,8 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, env: di
     row["answer"] = "".join(parts).strip()
     row["model"] = model
     if usage:
-        cost = _model_cost(model, usage.input_tokens, usage.output_tokens, state["answer_model"])
-        with lock:
-            state["tokens_in"] += usage.input_tokens
-            state["tokens_out"] += usage.output_tokens
-            state["cost"] += cost
-    keyword = env.get("keyword")
+        meter.add(model, usage.input_tokens, usage.output_tokens)
+    keyword = call.runtime.keyword
     chunks = keyword.get_many([s.id for s in sources]) if keyword is not None and sources else {}
     out = []
     for s in sources:
@@ -301,11 +297,214 @@ def _answer_with_agent(item: TestItem, row: dict[str, Any], run_id: str, env: di
     row["_facts"] = facts
     return out
 
-
 def default_run_label(answerer: str, chat_model: str | None) -> str:
     """Standard run name: short answer model and answerer type, e.g. "gpt-5-mini · simple_rag"."""
     model = (chat_model or "").rsplit("/", 1)[-1]
     return f"{model} · {answerer}" if model else answerer
+
+
+@dataclass(frozen=True)
+class RunPlan:
+    """One run's configuration, resolved once: the settings it runs on (profile, run models, jev picks, CRAG off),
+    the profile record, the test items, and what the run does."""
+
+    cfg: EvalConfig
+    settings: Settings
+    profile: dict[str, Any]
+    items: list[TestItem]
+    k: int
+    ragas_names: tuple[str, ...]
+    generate: bool  # simple RAG writes an answer (only the RAGAs answer metrics read one)
+    use_agent: bool
+    use_ragas: bool
+
+    @property
+    def answers(self) -> bool:
+        """An answer model runs (simple RAG generating, or the agent)."""
+        return self.generate or self.use_agent
+
+    @property
+    def steps(self) -> int:
+        """Progress steps: one per question, and one more per question when RAGAs scores it."""
+        return len(self.items) * (2 if self.use_ragas else 1)
+
+    def metric_names(self) -> list[str]:
+        """The row metrics of the chosen groups, in stored order."""
+        groups = self.cfg.groups
+        return [*(GROUPS["retrieval"] if "retrieval" in groups else ()), *(self.ragas_names if self.use_ragas else ()),
+                *(ROW_METRICS if "tools" in groups else ())]
+
+    def config_record(self) -> dict[str, Any]:
+        """The run's stored `config`; a model, effort or mode of a part the run does not use is None."""
+        cfg, s, answers, ragas = self.cfg, self.settings, self.answers, self.use_ragas
+        return {"answerer": cfg.answerer, "crag": cfg.crag if self.use_agent else None, "modes": cfg.modes, "k": self.k,
+                "fusion_weight": cfg.fusion_weight if cfg.fusion_weight is not None else s.fusion_weight,
+                "chat_model": s.llm_eval_answer_model if answers else None,
+                "chat_backup": s.llm_eval_answer_backup if answers else None,
+                "chat_effort": s.llm_eval_answer_effort if answers else None,
+                "judge_effort": s.llm_eval_judge_effort if ragas else None,
+                "judge_model": s.llm_eval_judge_model if ragas else None,
+                "judge_mode": cfg.judge_mode if ragas else None,
+                "judge_backup": s.llm_eval_judge_backup if ragas else None, "groups": cfg.groups,
+                "ragas_metrics": list(self.ragas_names) if (ragas and self.ragas_names != METRICS) else None,
+                "profile": self.profile, "answer_format": answer_format_of(cfg.answerer),
+                "testset": id_of_testset((i.id, i.question) for i in self.items)}
+
+
+def plan_run(config: EvalConfig | dict[str, Any], settings: Settings | None = None,
+             testset: list[TestItem] | None = None) -> RunPlan:
+    """Resolve a run's configuration: the profile (its settings unless `settings` is given; a chosen profile is laid
+    over given settings), the run's models, jev picks (once per run, so compared answers stay consistent) and, for
+    the agent without CRAG, corrective RAG off. Raises ValueError for an empty test set."""
+    cfg = config if isinstance(config, EvalConfig) else EvalConfig.model_validate(config)
+    profile = _profile_record(cfg.profile_id, settings)
+    settings = resolve_settings(profile["id"]) if settings is None else (
+        overlay(settings, profile["values"]) if cfg.profile_id else settings)
+    items = testset if testset is not None else load_testset()
+    if not items:
+        raise ValueError("the test set is empty; add questions first")
+    use_ragas = "ragas" in cfg.groups
+    ragas_names = tuple(cfg.ragas_metrics) if (use_ragas and cfg.ragas_metrics) else METRICS
+    # an answer is only needed for the RAGAs answer metrics (context precision and recall do not use it)
+    generate = cfg.answerer == "simple_rag" and use_ragas and any(m in ANSWER_METRICS for m in ragas_names)
+    use_agent = cfg.answerer == "agent"
+    settings = _with_run_models(settings, cfg)
+    from core.llm.jev import resolve_uses
+
+    settings = resolve_uses(settings, [u for u, on in (("eval_answer", generate or use_agent), ("crag", use_agent),
+                                                       ("eval_judge", use_ragas)) if on], cache={})
+    if use_agent and not cfg.crag:
+        settings = dataclasses.replace(settings, crag_drop_weak=False, answer_max_attempts=1)
+    return RunPlan(cfg=cfg, settings=settings, profile=profile, items=items, k=cfg.k or settings.retrieval_k,
+                   ragas_names=ragas_names, generate=generate, use_agent=use_agent, use_ragas=use_ragas)
+
+
+class RunMeter:
+    """Progress and spend of one run; safe across the threads that answer rows in parallel. Answers are priced as
+    they come (`add`); query translation and judge calls by the model names their usage handlers saw (`translate`,
+    `judge`). `check_cap` stops the run (`stopped` says why) once the spend passes `max_cost_usd`; `tick` counts one
+    step and reports (done, steps)."""
+
+    def __init__(self, steps: int, answer_model: str, judge_model: str, max_cost_usd: float | None = None,
+                 report: Callable[[int, int], None] | None = None) -> None:
+        self.steps, self.answer_model, self.judge_model = steps, answer_model, judge_model
+        self.max_cost_usd, self._report = max_cost_usd, report
+        self.translate = UsageMetadataCallbackHandler()  # the agent's query translation (rewrite / split) calls
+        self.judge = UsageMetadataCallbackHandler()
+        self.done = 0
+        self.tokens_in = 0
+        self.tokens_out = 0
+        self.cost = 0.0
+        self.stopped: str | None = None
+        self._lock = threading.Lock()
+
+    def add(self, model: str | None, tokens_in: int, tokens_out: int) -> None:
+        """Count one answer's tokens, priced by the model that wrote it (unknown: the run's answer model)."""
+        cost = model_cost(model, tokens_in, tokens_out, self.answer_model)
+        with self._lock:
+            self.tokens_in += tokens_in
+            self.tokens_out += tokens_out
+            self.cost += cost
+
+    def spent(self) -> float:
+        """Every call priced by the model that made it (registry prices): answers by row, query translation and
+        judge calls by the model names their usage handlers saw."""
+        return self.cost + _handler_cost(self.translate, self.answer_model) + _handler_cost(self.judge, self.judge_model)
+
+    def check_cap(self) -> None:
+        if self.max_cost_usd is not None and self.spent() > self.max_cost_usd and not self.stopped:
+            self.stopped = f"cost cap ${self.max_cost_usd:.2f} exceeded (about ${self.spent():.3f} spent)"
+
+    def tick(self) -> None:
+        with self._lock:
+            self.done += 1
+            done = self.done
+        if self._report:
+            self._report(done, self.steps)
+
+    def tokens(self) -> dict[str, int]:
+        ji, jo = _usage_totals(self.judge)
+        ti, to = _usage_totals(self.translate)
+        return {"input": self.tokens_in + ti + ji, "output": self.tokens_out + to + jo}
+
+
+def _answer_row(item: TestItem, plan: RunPlan, stores: Stores, chat_llm: Any, agent: AgentCall | None,
+                meter: RunMeter, run_id: str) -> dict[str, Any]:
+    """One test question: its contexts (what the agent retrieved, or a simple-RAG retrieval), retrieval and tool
+    metrics, and the simple-RAG answer when the run needs one. A failure becomes the row's `error`; after the cost
+    cap stopped the run, the row is skipped. Each row then checks the cap and counts one step."""
+    cfg = plan.cfg
+    row: dict[str, Any] = {"question_id": item.id, "question": item.question, "retrieved": [], "answer": None,
+                           "metrics": {}, "judge_notes": {}, "ms": 0, "error": None, "_ctx": [], "answer_check": None}
+    if plan.use_agent:
+        row["tools"] = {"called": [], "expected": None, "over_call": None}
+    t0 = time.perf_counter()
+    try:
+        if meter.stopped:
+            raise RuntimeError(f"skipped: {meter.stopped}")
+        if agent is not None:
+            ctxs = _answer_with_agent(item, row, run_id, agent, meter)
+        else:
+            ctxs = simple_rag.retrieve_contexts(item.question, cfg.modes, plan.k, cfg.fusion_weight, stores, plan.settings)
+        row["_ctx"] = [c.text for c in ctxs]
+        row["tool_facts"] = row.pop("_facts", [])
+        row["retrieved"] = [{"id": c.id, "source": c.source, "location": c.location, "api_key": c.api_key,
+                             "apis_mentioned": c.apis_mentioned, "score": round(c.score, 4)} for c in ctxs]
+        if "retrieval" in cfg.groups:
+            row["metrics"].update(retrieval_metrics(
+                [{"api_key": c.api_key, "apis_mentioned": c.apis_mentioned, "source": c.source} for c in ctxs],
+                item.expected_apis, item.expected_sources))
+        if plan.use_agent and "tools" in cfg.groups and not row["error"]:
+            expected = expected_tools_of(item)
+            sc = score_tools(row["tools"]["called"], expected)
+            row["tools"]["expected"] = expected
+            row["tools"]["over_call"] = sc["over_call"] if sc else None
+            if sc:
+                row["metrics"].update({m: sc[m] for m in ROW_METRICS})
+            row["_tool_score"] = sc
+        if plan.generate:
+            with use_recorder() as rec:
+                text, usage = simple_rag.generate(item.question, ctxs, chat_llm)
+            row["answer"] = text
+            row["model"] = rec["calls"][-1][1] if rec["calls"] else meter.answer_model
+            meter.add(row["model"], usage["input"], usage["output"])
+            get_logger("eval").info("answer q=%s tokens=%s", item.id, usage)
+    except Exception as exc:  # noqa: BLE001
+        row["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
+    row["ms"] = round((time.perf_counter() - t0) * 1000)
+    meter.check_cap()
+    meter.tick()
+    return row
+
+
+def _score_ragas(rows: list[dict[str, Any]], plan: RunPlan, scorer: Scorer, meter: RunMeter) -> None:
+    """RAGAs metrics and judge notes of every row that has no error (none once the cost cap stopped the run); every
+    row counts one more step, scored or not, and an unscored metric is None."""
+    todo = [(i, r) for i, r in enumerate(rows) if not r["error"] and not meter.stopped]
+    inputs = [RagasInput(plan.items[i].question, r["answer"], r["_ctx"], plan.items[i].reference or None,
+                         r.get("tool_facts", [])) for i, r in todo]
+    scores: list[RowScores] = []
+    if inputs:
+        scores = score_rows(inputs, scorer, plan.ragas_names, on_row=lambda _i: (meter.check_cap(), meter.tick()))
+    for (_i, r), sc in zip(todo, scores, strict=True):
+        r["metrics"].update(sc.metrics)
+        r["judge_notes"] = sc.notes
+    for _ in range(len(rows) - len(todo)):
+        meter.tick()  # rows that could not be scored still count as done
+    for r in rows:
+        for name in plan.ragas_names:
+            r["metrics"].setdefault(name, None)
+
+
+def _finish_rows(rows: list[dict[str, Any]], plan: RunPlan) -> list[tuple[dict[str, Any] | None, int]]:
+    """Drop the rows' working fields, keep the chosen metrics in stored order; returns the tool scores (and call
+    counts) of the rows without an error, for the tools summary."""
+    names = plan.metric_names()
+    for r in rows:
+        r.pop("_ctx", None)
+        r.pop("_facts", None)
+        r["metrics"] = {m: r["metrics"].get(m) for m in names}
+    return [(r.pop("_tool_score", None), len((r.get("tools") or {}).get("called", []))) for r in rows if not r["error"]]
 
 
 def run_eval(
@@ -324,185 +523,62 @@ def run_eval(
     on_progress: Callable[[int, int], None] | None = None,
     max_cost_usd: float | None = None,
     workers: int = 4,
-    agent_env: dict[str, Any] | None = None,
+    runtime: AgentRuntime | None = None,
 ) -> dict[str, Any]:
     """Run the test set and return the run dict (also saved to `store` when given). Rows that fail carry an
-    `error`; the run is `failed` only when the cost cap stopped it or nothing could be run at all."""
-    cfg = config if isinstance(config, EvalConfig) else EvalConfig.model_validate(config)
-    profile = _profile_record(cfg.profile_id, settings)
-    settings = resolve_settings(profile["id"]) if settings is None else (
-        overlay(settings, profile["values"]) if cfg.profile_id else settings)
-    items = testset if testset is not None else load_testset()
-    if not items:
-        raise ValueError("the test set is empty; add questions first")
-    k = cfg.k or settings.retrieval_k
-    use_ragas = "ragas" in cfg.groups
-    ragas_names = tuple(cfg.ragas_metrics) if (use_ragas and cfg.ragas_metrics) else METRICS
-    # an answer is only needed for the RAGAs answer metrics (context precision and recall do not use it)
-    generate = cfg.answerer == "simple_rag" and use_ragas and any(m in ANSWER_METRICS for m in ragas_names)
-    use_agent = cfg.answerer == "agent"
-    settings = _with_run_models(settings, cfg)
-    from core.llm.jev import resolve_uses
+    `error`; the run is `failed` only when the cost cap stopped it or nothing could be run at all. `runtime` replaces
+    the agent answerer's runtime (tests)."""
+    plan = plan_run(config, settings, testset)
+    cfg, settings = plan.cfg, plan.settings
+    run_id = run_id or new_run_id()
 
-    jev_cache: dict[str, str] = {}  # jev picks once per run, so compared answers stay consistent
-    settings = resolve_uses(settings, [u for u, on in (("eval_answer", generate or use_agent), ("crag", use_agent),
-                                                       ("eval_judge", use_ragas)) if on], cache=jev_cache)
-    if use_agent and not cfg.crag:
-        settings = dataclasses.replace(settings, crag_drop_weak=False, answer_max_attempts=1)
-    log = get_logger("eval")
+    def report(done: int, steps: int) -> None:
+        if store:
+            store.progress(run_id, done, steps)
+        if on_progress:
+            on_progress(done, steps)
 
-    judge_handler = UsageMetadataCallbackHandler()
-    translate_handler = UsageMetadataCallbackHandler()  # the agent's query translation (rewrite / split) calls
-    if use_agent and agent_env is None:
-        agent_env = _default_agent_env(settings, translate_handler)
-    if use_agent:
-        agent_env = {**agent_env, "profile_id": profile["id"]}  # the agent's tools search with this profile
-        if not cfg.crag:
-            agent_env["settings"] = settings  # the turn then runs without corrective RAG
-    answer_model, judge_model = settings.llm_eval_answer_model, settings.llm_eval_judge_model
-    if generate and chat_llm is None:
+    meter = RunMeter(plan.steps, settings.llm_eval_answer_model, settings.llm_eval_judge_model, max_cost_usd, report)
+    agent = _agent_call(plan, runtime, meter) if plan.use_agent else None
+    if plan.generate and chat_llm is None:
         chat_llm = simple_rag.make_use_model("eval_answer", settings)
-    if use_ragas and scorer is None:
+    if plan.use_ragas and scorer is None:
         from core.ingest.embedder import make_embeddings
 
-        judge_llm = judge_llm or simple_rag.make_use_model("eval_judge", settings, callbacks=[judge_handler])
+        judge_llm = judge_llm or simple_rag.make_use_model("eval_judge", settings, callbacks=[meter.judge])
         emb = embeddings or make_embeddings(settings)
-        scorer = (single_call_scorer(judge_llm, emb, ragas_names) if cfg.judge_mode == "single"
+        scorer = (single_call_scorer(judge_llm, emb, plan.ragas_names) if cfg.judge_mode == "single"
                   else ragas_scorer(judge_llm, emb))
 
+    config_record = plan.config_record()
     run: dict[str, Any] = {
-        "run_id": run_id or new_run_id(), "label": label or default_run_label(cfg.answerer, answer_model if (generate or use_agent) else None), "started_at": _now(), "finished_at": None, "status": "running",
-        "config": {"answerer": cfg.answerer, "crag": cfg.crag if use_agent else None, "modes": cfg.modes, "k": k,
-                   "fusion_weight": cfg.fusion_weight if cfg.fusion_weight is not None else settings.fusion_weight,
-                   "chat_model": answer_model if (generate or use_agent) else None,
-                   "chat_backup": settings.llm_eval_answer_backup if (generate or use_agent) else None,
-                   "chat_effort": settings.llm_eval_answer_effort if (generate or use_agent) else None,
-                   "judge_effort": settings.llm_eval_judge_effort if use_ragas else None,
-                   "judge_model": judge_model if use_ragas else None,
-                   "judge_mode": cfg.judge_mode if use_ragas else None,
-                   "judge_backup": settings.llm_eval_judge_backup if use_ragas else None, "groups": cfg.groups,
-                   "ragas_metrics": list(ragas_names) if (use_ragas and ragas_names != METRICS) else None,
-                   "profile": profile, "answer_format": answer_format_of(cfg.answerer),
-                   "testset": id_of_testset((i.id, i.question) for i in items)},
-        "done": 0, "total": 0, "answer_format": answer_format_of(cfg.answerer),
+        "run_id": run_id, "label": label or default_run_label(cfg.answerer, config_record["chat_model"]),
+        "started_at": _now(), "finished_at": None, "status": "running", "config": config_record,
+        "done": 0, "total": plan.steps, "answer_format": answer_format_of(cfg.answerer),
     }
-    n = len(items)
-    steps = n * (2 if use_ragas else 1)
-    run["total"] = steps
-    if store and not store.get(run["run_id"]):
+    if store and not store.get(run_id):
         store.create(run)
 
-    lock = threading.Lock()
-    state = {"done": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "stop": None, "answer_model": answer_model}
-
-    def tick() -> None:
-        with lock:
-            state["done"] += 1
-            d = state["done"]
-        if store:
-            store.progress(run["run_id"], d, steps)
-        if on_progress:
-            on_progress(d, steps)
-
-    def spent() -> float:
-        """Every call priced by the model that made it (registry prices): answers by row, query translation and
-        judge calls by the model names their usage handlers saw."""
-        return (state["cost"] + _handler_cost(translate_handler, answer_model)
-                + _handler_cost(judge_handler, judge_model))
-
-    def check_cap() -> None:
-        if max_cost_usd is not None and spent() > max_cost_usd and not state["stop"]:
-            state["stop"] = f"cost cap ${max_cost_usd:.2f} exceeded (about ${spent():.3f} spent)"
-
-    def answer_one(item: TestItem) -> dict[str, Any]:
-        row: dict[str, Any] = {"question_id": item.id, "question": item.question, "retrieved": [], "answer": None,
-                               "metrics": {}, "judge_notes": {}, "ms": 0, "error": None, "_ctx": [],
-                               "answer_check": None}
-        if use_agent:
-            row["tools"] = {"called": [], "expected": None, "over_call": None}
-        t0 = time.perf_counter()
-        try:
-            if state["stop"]:
-                raise RuntimeError(f"skipped: {state['stop']}")
-            if use_agent:
-                ctxs = _answer_with_agent(item, row, run["run_id"], agent_env or {}, state, lock)
-            else:
-                ctxs = simple_rag.retrieve_contexts(item.question, cfg.modes, k, cfg.fusion_weight, stores, settings)
-            row["_ctx"] = [c.text for c in ctxs]
-            row["tool_facts"] = row.pop("_facts", [])
-            row["retrieved"] = [{"id": c.id, "source": c.source, "location": c.location, "api_key": c.api_key,
-                                 "apis_mentioned": c.apis_mentioned, "score": round(c.score, 4)} for c in ctxs]
-            if "retrieval" in cfg.groups:
-                row["metrics"].update(retrieval_metrics(
-                    [{"api_key": c.api_key, "apis_mentioned": c.apis_mentioned, "source": c.source} for c in ctxs],
-                    item.expected_apis, item.expected_sources))
-            if use_agent and "tools" in cfg.groups and not row["error"]:
-                expected = expected_tools_of(item)
-                sc = score_tools(row["tools"]["called"], expected)
-                row["tools"]["expected"] = expected
-                row["tools"]["over_call"] = sc["over_call"] if sc else None
-                if sc:
-                    row["metrics"].update({m: sc[m] for m in ROW_METRICS})
-                row["_tool_score"] = sc
-            if generate:
-                with use_recorder() as rec:
-                    text, usage = simple_rag.generate(item.question, ctxs, chat_llm)
-                row["answer"] = text
-                row["model"] = rec["calls"][-1][1] if rec["calls"] else answer_model
-                cost = _model_cost(row["model"], usage["input"], usage["output"], answer_model)
-                with lock:
-                    state["tokens_in"] += usage["input"]
-                    state["tokens_out"] += usage["output"]
-                    state["cost"] += cost
-                log.info("answer q=%s tokens=%s", item.id, usage)
-        except Exception as exc:  # noqa: BLE001
-            row["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
-        row["ms"] = round((time.perf_counter() - t0) * 1000)
-        check_cap()
-        tick()
-        return row
-
+    answer = functools.partial(_answer_row, plan=plan, stores=stores, chat_llm=chat_llm, agent=agent, meter=meter,
+                               run_id=run_id)
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        rows = [f.result() for f in [submit_in_context(pool, answer_one, it) for it in items]]
+        rows = [f.result() for f in [submit_in_context(pool, answer, it) for it in plan.items]]
+    if plan.use_ragas:
+        _score_ragas(rows, plan, scorer, meter)
+    tool_results = _finish_rows(rows, plan)
 
-    if use_ragas:
-        todo = [(i, r) for i, r in enumerate(rows) if not r["error"] and not state["stop"]]
-        inputs = [RagasInput(items[i].question, r["answer"], r["_ctx"], items[i].reference or None, r.get("tool_facts", [])) for i, r in todo]
-        scores: list[RowScores] = []
-        if inputs:
-            scores = score_rows(inputs, scorer, ragas_names, on_row=lambda _i: (check_cap(), tick()))
-        for (_i, r), sc in zip(todo, scores, strict=True):
-            r["metrics"].update(sc.metrics)
-            r["judge_notes"] = sc.notes
-        for _ in range(n - len(todo)):
-            tick()  # rows that could not be scored still count as done
-        for r in rows:
-            for name in ragas_names:
-                r["metrics"].setdefault(name, None)
-    for r in rows:
-        r.pop("_ctx", None)
-        r.pop("_facts", None)
-        r["metrics"] = {m: r["metrics"].get(m) for m in [*(GROUPS["retrieval"] if "retrieval" in cfg.groups else ()),
-                                                          *(ragas_names if use_ragas else ()),
-                                                          *(ROW_METRICS if "tools" in cfg.groups else ())]}
-    tool_results = [(r.pop("_tool_score", None), len((r.get("tools") or {}).get("called", [])))
-                    for r in rows if not r["error"]]
-
-    ji, jo = _usage_totals(judge_handler)
-    ti, to = _usage_totals(translate_handler)
-    tokens = {"input": state["tokens_in"] + ti + ji, "output": state["tokens_out"] + to + jo}
     run["rows"] = rows
-    run["summary"] = summarize(rows, cfg.groups, spent(), tokens, tool_results, ragas_names)
+    run["summary"] = summarize(rows, cfg.groups, meter.spent(), meter.tokens(), tool_results, plan.ragas_names)
     run["finished_at"] = _now()
-    run["done"], run["total"] = state["done"], steps
+    run["done"], run["total"] = meter.done, plan.steps
     failed_all = all(r["error"] for r in rows)
-    run["status"] = "failed" if (state["stop"] or failed_all) else "done"
-    run["error"] = state["stop"] or (rows[0]["error"] if failed_all else None)
+    run["status"] = "failed" if (meter.stopped or failed_all) else "done"
+    run["error"] = meter.stopped or (rows[0]["error"] if failed_all else None)
     if store:
         store.finish(run)
-    log.info("run %s %s label=%r cost=$%.4f", run["run_id"], run["status"], run["label"], run["summary"]["cost_usd"])
+    get_logger("eval").info("run %s %s label=%r cost=$%.4f", run["run_id"], run["status"], run["label"],
+                            run["summary"]["cost_usd"])
     return run
-
 
 def start_run(config: EvalConfig, label: str, *, stores: Stores, store: EvalRunStore, **kw: Any) -> str:
     """Create the run record and run it in a background thread (progress via the store). Returns the run id."""

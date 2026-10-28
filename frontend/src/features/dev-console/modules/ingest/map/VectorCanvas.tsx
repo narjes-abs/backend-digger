@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as RPointerEvent } from 'react'
+import { formatScore } from '../../../../../api/format'
 import type { VectorMap, VectorPoint, VectorQueryResult } from '../../../../../api/dev-real'
 import { IDENTITY, centerOn, duplicateIds, isStale, panBy, pointLabel, toScreen, zoomAt } from './vectors-logic'
 import type { PointTone, View } from './vectors-logic'
@@ -108,7 +109,7 @@ export function VectorCanvas({ map, toneOf, labelOf, colourLabel, selected, onSe
           return (
             <g key={t.id} className="vm-link">
               <line x1={qxy[0]} y1={qxy[1]} x2={x} y2={y} />
-              <text x={(qxy[0] + x) / 2} y={(qxy[1] + y) / 2 - 3} textAnchor="middle" className="vm-score">{t.score.toFixed(2)}</text>
+              <text x={(qxy[0] + x) / 2} y={(qxy[1] + y) / 2 - 3} textAnchor="middle" className="vm-score">{formatScore(t.score)}</text>
             </g>
           )
         })}

@@ -7,8 +7,10 @@ import { realSettingLabels } from '../pipeline/profile-api'
 import { compareRuns, listRuns } from './eval-api'
 import { ManyCompare } from './ManyCompare'
 import {
-  PAIR_TITLE, deltaDirection, deltaOf, formatDelta, formatFlipped, formatMismatchText, groupCompare, groupLabel, defaultPair, resolveRunAlias, withPair, lowerIsBetter, metricInfo, metricLabel, verdictLine, winnerLabel, winnerOf,
+  PAIR_TITLE, formatMismatchText, defaultPair, resolveRunAlias, withPair,
 } from './eval-logic'
+import { deltaDirection, deltaOf, formatFlipped, formatMetricDelta, groupCompare, pairWinnerLabel, verdictLine, winnerOf } from './compare-engine'
+import { groupLabel, lowerIsBetter, metricInfo, metricLabel } from './metric-catalog'
 import { PairedBars } from '../../../../design-system'
 import { MetricNum } from './RunsTab'
 import type { CompareResult, EvalRun } from './eval-types'
@@ -157,8 +159,8 @@ function Result({ r, nameA, nameB }: { r: CompareResult; nameA: string; nameB: s
                       <th scope="row" title={metricInfo(m.name)?.hint}>{metricLabel(m.name)}</th>
                       <td className="eval-num"><MetricNum name={m.name} value={m.a} /></td>
                       <td className="eval-num"><MetricNum name={m.name} value={m.b} /></td>
-                      <td className={`eval-num eval-delta--${dir}`}>{d === null ? <span className="eval-faint-cell" title="not measured in this run">–</span> : formatDelta(d)}</td>
-                      <td>{w === 'a' || w === 'b' ? <span className="dc-tag dc-tag--ok">{winnerLabel(w, nameA, nameB)}</span> : <span className="dc-faint">{winnerLabel(w, nameA, nameB)}</span>}</td>
+                      <td className={`eval-num eval-delta--${dir}`}>{d === null ? <span className="eval-faint-cell" title="not measured in this run">–</span> : formatMetricDelta(d)}</td>
+                      <td>{w === 'a' || w === 'b' ? <span className="dc-tag dc-tag--ok">{pairWinnerLabel(w, nameA, nameB)}</span> : <span className="dc-faint">{pairWinnerLabel(w, nameA, nameB)}</span>}</td>
                     </tr>
                   )
                 })}

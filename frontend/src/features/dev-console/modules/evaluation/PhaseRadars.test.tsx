@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { boxesOf } from './compare-rules'
-import { evaluateCompare, resultFor } from './compare-rules'
+import { evaluateCompare } from './compare-rules'
+import { resultFor } from './compare-engine'
 import type { ManyRun } from './eval-types'
 import { PhaseRadars } from './PhaseRadars'
 

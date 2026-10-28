@@ -170,11 +170,10 @@ def test_check_calls_skip_the_models_own_usage_callbacks():
     from fakes import ScriptedChatModel
     from langchain_core.callbacks import UsageMetadataCallbackHandler
 
-    from core.agent.chat import _retry_model, _uncounted
+    from core.agent.turn import retry_model
 
     handler = UsageMetadataCallbackHandler()
     model = ScriptedChatModel(script=[], callbacks=[handler])
-    assert _uncounted(model).callbacks is None and model.callbacks == [handler]
-    assert _retry_model(model, get_settings(), 5.0).callbacks is None
+    assert retry_model(model, get_settings(), 5.0).callbacks is None and model.callbacks == [handler]
     plain = TranslatorLLM()
-    assert _uncounted(plain) is plain
+    assert retry_model(plain, get_settings(), 5.0) is plain

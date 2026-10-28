@@ -69,15 +69,15 @@ def _stage_strip(records: Any, run: dict[str, Any], ingest_entries: list[dict[st
 
 
 def build_overview(records: Any, eval_store: Any, now: datetime | None = None, logs_dir: Path | None = None, *,
-                   price_in: float, price_out: float, stale_days: int, active_files: Iterable[str] = (),
+                   chat_model: str, stale_days: int, active_files: Iterable[str] = (),
                    feedback: Any = None) -> dict[str, Any]:
     """`feedback` (the feedback store) adds the answer KPIs (core.analytics.answers); without it they are left out."""
     now = now_utc(now)
     week_start = now - timedelta(days=7)
     agent = load_entries(("agent",), now - timedelta(days=14), None, logs_dir)["agent"]
-    daily = usage.daily(agent, now, 14, price_in, price_out)
-    week = usage.usage_report(agent, now, "7d", price_in, price_out)
-    day = usage.usage_report(agent, now, "24h", price_in, price_out)
+    daily = usage.daily(agent, now, 14, chat_model)
+    week = usage.usage_report(agent, now, "7d", chat_model)
+    day = usage.usage_report(agent, now, "24h", chat_model)
     docs = records.query("documents")
     sources = list_sources(records, active_files, now)
     fresh = freshness.freshness_report(sources, now, stale_days)
@@ -138,7 +138,7 @@ def build_overview(records: Any, eval_store: Any, now: datetime | None = None, l
 
 
 def build_report(tab: str, range_: str, records: Any, eval_store: Any, now: datetime | None = None, logs_dir: Path | None = None, *,
-                 price_in: float, price_out: float, stale_days: int, active_files: Iterable[str] = (),
+                 chat_model: str, stale_days: int, active_files: Iterable[str] = (),
                  feedback: Any = None) -> dict[str, Any]:
     if tab not in TABS:
         raise ValueError(f"unknown report {tab!r}; expected one of {', '.join(TABS)}")
@@ -150,7 +150,7 @@ def build_report(tab: str, range_: str, records: Any, eval_store: Any, now: date
         return {"range": range_, **freshness.freshness_report(list_sources(records, active_files, now), now, stale_days)}
     if tab == "usage":
         agent = load_entries(("agent",), w["start"], None, logs_dir)["agent"]
-        return usage.usage_report(agent, now, range_, price_in, price_out)
+        return usage.usage_report(agent, now, range_, chat_model)
     if tab == "answers":
         if feedback is None:
             raise ValueError("the answers report needs the feedback store")

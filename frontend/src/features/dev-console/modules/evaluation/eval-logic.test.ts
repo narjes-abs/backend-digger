@@ -1,36 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import type { CompareMetric, EvalRun, RunRow } from './eval-types'
+import type { EvalRun, RunRow } from './eval-types'
 import {
-  answererLabel, FREE_COLOR, llmColors, NO_MODEL, llmRoles, costParts, toggleRagasGroup, toggleRagasMetric, ragasMetricsBody, groupSummaryLabel, RAGAS_METRICS, RAGAS_ALL, RAGAS_OPTIONAL, metricInfo, bestIndex, configChips, costHint, formatCalls, lowerIsBetter, parseToolsText, toolsSummary, toolsVerdict, defaultPair, deltaDirection, deltaOf, exportTestsetJson, formatDelta, formatFlipped, formatMetric, fromForm,
-  withPair, groupCompare, keyMetrics, metricStatus, nextId, parseTestsetJson, progressOf, resolveRunAlias, runMetrics, targetText, toForm, trendPoints, validateTestset,
-  verdictLine, weakestQuestions, winnerLabel, winnerOf, answerFormatOf, checkRates, formatMismatchText,
+  answererLabel, FREE_COLOR, llmColors, NO_MODEL, llmRoles, costParts, toggleRagasGroup, toggleRagasMetric, ragasMetricsBody, groupSummaryLabel, RAGAS_METRICS, RAGAS_ALL, RAGAS_OPTIONAL, bestIndex, configChips, costHint, formatCalls, toolsSummary, toolsVerdict, defaultPair,
+  withPair, keyMetrics, progressOf, resolveRunAlias, runMetrics, trendPoints,
+  weakestQuestions, answerFormatOf, checkRates, formatMismatchText,
   COMPARE_TAB_LABEL, MANY_TITLE, PAIR_TITLE, savedRunsLabel, valuesFromRunConfig, profileChanges, changeText, winnerProfileName,
 } from './eval-logic'
+import { deltaDirection } from './compare-engine'
+import { lowerIsBetter, metricInfo, metricStatus, targetText } from './metric-catalog'
+import { fromForm, parseTestsetJson, parseToolsText, toForm, validateTestset } from './testset-form'
 
 const run = (id: string, at: string, faith: number | null, extra: Partial<EvalRun> = {}): EvalRun => ({
   run_id: id, label: id, started_at: at, status: 'done', config: { answerer: 'simple_rag', modes: ['hybrid'], k: 8, groups: ['retrieval', 'ragas'] },
   summary: { retrieval: { hit_at_k: 0.9, recall_at_k: 0.8, mrr: 0.7 }, ragas: { faithfulness: faith, answer_relevancy: null } }, ...extra,
 })
 
-describe('status by thresholds', () => {
-  it('faithfulness: >= 0.8 good, < 0.6 bad', () => {
-    expect(metricStatus('faithfulness', 0.8)).toBe('good')
-    expect(metricStatus('faithfulness', 0.7)).toBe('warn')
-    expect(metricStatus('faithfulness', 0.6)).toBe('warn')
-    expect(metricStatus('faithfulness', 0.59)).toBe('bad')
-  })
-  it('context metrics: < 0.5 is bad, >= 0.7 is good (same as backend compare.py)', () => {
-    expect(metricStatus('context_recall', 0.49)).toBe('bad')
-    expect(metricStatus('context_precision', 0.69)).toBe('warn')
-    expect(metricStatus('context_precision', 0.7)).toBe('good')
-  })
-  it('null and unknown have no status', () => {
-    expect(metricStatus('faithfulness', null)).toBeNull()
-    expect(metricStatus('nope', 0.5)).toBeNull()
-    expect(formatMetric(null)).toBe('–')
-    expect(formatMetric(0.834)).toBe('0.83')
-    expect(targetText('faithfulness')).toContain('0.80')
-  })
+describe('run metrics', () => {
   it('runMetrics keeps null as not measured and prefers backend status', () => {
     const r = run('a', '2026-01-01', 0.9, { summary: { ragas: { faithfulness: 0.9, answer_relevancy: null }, status: { faithfulness: 'warn' } } })
     const m = runMetrics(r.summary)
@@ -38,49 +23,6 @@ describe('status by thresholds', () => {
     expect(m.find((x) => x.name === 'answer_relevancy')).toMatchObject({ value: null, status: null })
     expect(m.some((x) => x.group === 'retrieval')).toBe(false)
     expect(keyMetrics(run('b', '2026-01-01', 0.5)).map((x) => x.name)).toEqual(['hit_at_k', 'faithfulness'])
-  })
-})
-
-describe('delta, winner, verdict', () => {
-  it('direction', () => {
-    expect(deltaDirection(0.1)).toBe('good')
-    expect(deltaDirection(-0.1)).toBe('bad')
-    expect(deltaDirection(0.001)).toBe('tie')
-    expect(deltaDirection(null)).toBe('tie')
-    expect(deltaDirection(0.5, true)).toBe('bad')
-    expect(deltaDirection(-5, true)).toBe('good')
-  })
-  it('format and compute delta', () => {
-    expect(formatDelta(0.123)).toBe('+0.12')
-    expect(formatDelta(-0.05)).toBe('-0.05')
-    expect(formatDelta(0.001)).toBe('0.00')
-    expect(formatDelta(null)).toBe('–')
-    expect(deltaOf(0.5, 0.75)).toBe(0.25)
-    expect(deltaOf(null, 0.75)).toBeNull()
-  })
-  const m = (better: CompareMetric['better'], a: number | null, b: number | null, group = 'ragas'): CompareMetric => ({ group, name: 'faithfulness', a, b, delta: deltaOf(a, b), better })
-  it('winner uses backend value, else delta', () => {
-    expect(winnerOf(m('a', 0.5, 0.9))).toBe('a')
-    expect(winnerOf(m(null, 0.5, 0.9))).toBe('b')
-    expect(winnerOf(m(null, 0.5, 0.5))).toBe('tie')
-    expect(winnerOf(m(null, null, 0.5))).toBeNull()
-    expect(winnerLabel('b', 'base', 'hybrid')).toBe('hybrid wins')
-  })
-  it('verdict: backend text first, else a count', () => {
-    expect(verdictLine([], 'A', 'B', ' B is better ')).toBe('B is better')
-    expect(verdictLine([m('b', 0.5, 0.9), m('b', 0.5, 0.9), m('a', 0.9, 0.5)], 'A', 'B')).toBe('B is better on 2 of 3 metrics.')
-    expect(verdictLine([m('a', 1, 0), m('b', 0, 1)], 'A', 'B')).toContain('level')
-    expect(verdictLine([], 'A', 'B')).toBe('No metric could be compared.')
-  })
-  it('groups in order', () => {
-    expect(groupCompare([m('a', 1, 0, 'ragas'), m('a', 1, 0, 'retrieval')]).map((g) => g.group)).toEqual(['retrieval', 'ragas'])
-  })
-  it('flipped formatting', () => {
-    const f = formatFlipped({ question_id: 'q1', metric: 'faithfulness', a: 0.6, b: 0.9 }, { q1: 'How to refund?' })
-    expect(f.text).toBe('How to refund? - faithfulness: 0.60 → 0.90 (improved)')
-    expect(f.direction).toBe('good')
-    expect(formatFlipped({ question_id: 'q2', metric: 'mrr', a: 1, b: null }).text).toBe('q2 - MRR: 1.00 → – (not comparable)')
-    expect(formatFlipped({ question_id: 'q2', metric: 'mrr', a: 1, b: 0 }).direction).toBe('bad')
   })
 })
 
@@ -128,33 +70,6 @@ describe('trends and runs', () => {
     expect(costHint(12, ['ragas'], 1)).toContain('12 calls')
     expect(costHint(12, [], 1)).toBe('Pick at least one group.')
     expect(costHint(0, ['ragas'], 1)).toBe('The test set is empty.')
-  })
-})
-
-describe('test set editing', () => {
-  const q = { id: 'q1', question: 'How?', expected_apis: ['POST /a', 'GET /b'], expected_sources: ['a.md'], reference: 'ref', expected_tool: null, expected_tools: null, tags: ['x'] }
-  it('form round trip', () => {
-    expect(fromForm(toForm(q))).toEqual(q)
-    expect(fromForm({ id: ' q2 ', question: ' Q ', apis: ' a , ,b', sources: '', reference: '', tags: '', expected_tool: null, tools: '' }).expected_apis).toEqual(['a', 'b'])
-  })
-  it('validation: required and unique ids', () => {
-    const f = toForm(q)
-    expect(validateTestset([f]).size).toBe(0)
-    const v = validateTestset([f, { ...f }, { ...f, id: '', question: '' }])
-    expect(v.get(0)).toEqual(['id must be unique'])
-    expect(v.get(2)).toEqual(['id is required', 'question is required'])
-  })
-  it('next id skips taken ones', () => {
-    expect(nextId([{ id: 'q1' }, { id: 'q3' }])).toBe('q4')
-    expect(nextId([])).toBe('q1')
-  })
-  it('import and export', () => {
-    expect(parseTestsetJson(exportTestsetJson([q]))).toEqual([q])
-    expect(parseTestsetJson('{"questions":[{"question":"Hi"}]}')).toEqual([{ id: 'q1', question: 'Hi', expected_apis: [], expected_sources: [], reference: '', expected_tool: null, expected_tools: null, tags: [] }])
-    expect(() => parseTestsetJson('nope')).toThrow('not valid JSON')
-    expect(() => parseTestsetJson('{}')).toThrow('list')
-    expect(() => parseTestsetJson('[{"id":"a"}]')).toThrow('no question')
-    expect(() => parseTestsetJson('[1]')).toThrow('not an object')
   })
 })
 

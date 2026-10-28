@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LogStats } from '../../../../api/dev-real'
-import { defaultArea, runTitle, formatShare, rawWindowStart, sinceIso, tailStart } from './logic'
+import { defaultArea, runTitle, rawWindowStart, sinceIso, tailStart } from './logic'
 
 const st = (area: LogStats['area'], error: number, total: number): LogStats => ({
   area, range: '24h', unit: 'hour', since: '', until: '', lines: total, total, counts: { DEBUG: 0, INFO: total - error, WARN: 0, ERROR: error },
@@ -33,13 +33,6 @@ describe('raw windows', () => {
   it('tail starts so the last lines fit', () => {
     expect(tailStart(5000)).toBe(3001)
     expect(tailStart(100)).toBe(1)
-  })
-})
-
-describe('formatShare', () => {
-  it('drops a useless decimal', () => {
-    expect(formatShare(20)).toBe('20%')
-    expect(formatShare(12.5)).toBe('12.5%')
   })
 })
 

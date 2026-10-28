@@ -11,8 +11,9 @@ from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import Field
 
 from core.config import get_settings
-from core.llm import fallback as F
-from core.llm.fallback import FallbackChatModel, ModelUnavailable, use_recorder
+from core.llm import policy as F
+from core.llm.fallback import FallbackChatModel
+from core.llm.policy import ModelUnavailable, use_recorder
 
 MAIN, BACKUP = "openai/gpt-5-mini", "anthropic/claude-haiku-5.5"
 
@@ -223,7 +224,7 @@ def test_agent_both_down_within_the_cooldown_is_model_unavailable(clock):
 
 
 def test_retry_split_gives_the_backup_the_larger_share_during_a_cooldown(clock):
-    import core.agent.chat as chat_mod
+    from core.agent.turn import retry_model
 
     class Timed(ScriptedChatModel):
         model_kwargs: dict = Field(default_factory=dict)
@@ -232,10 +233,10 @@ def test_retry_split_gives_the_backup_the_larger_share_during_a_cooldown(clock):
     llm = FallbackChatModel(main=Timed(script=[status_error(503)]), backup=Timed(script=[AIMessage(content="b")]),
                             use="crag", main_id=MAIN, backup_id=BACKUP)
     s = get_settings()
-    out = chat_mod._retry_model(llm, s, 30.0)
+    out = retry_model(llm, s, 30.0)
     assert out.main.model_kwargs["timeout"] > out.backup.model_kwargs["timeout"]
     llm.invoke("1")  # opens the cooldown
-    out = chat_mod._retry_model(llm, s, 30.0)
+    out = retry_model(llm, s, 30.0)
     assert out.backup.model_kwargs["timeout"] > out.main.model_kwargs["timeout"]
 
 

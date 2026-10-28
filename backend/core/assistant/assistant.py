@@ -30,7 +30,8 @@ from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
 from core.agent.agent import make_checkpointer
-from core.agent.chat import _friendly, _tool_content
+from core.agent.chat import _friendly
+from core.agent.turn import tool_content
 from core.assistant import console_map as CM
 from core.assistant.project_index import ProjectIndex, build_default_index, scrub
 from core.assistant.tools import make_tools
@@ -56,7 +57,7 @@ from core.contracts.chat_events import (
     Usage,
 )
 from core.guards.input_check import GuardError, validate_question
-from core.llm.fallback import current_recorder, new_recorder, use_recorder
+from core.llm.policy import current_recorder, new_recorder, use_recorder
 from core.logs import get_logger, log_event
 
 SYSTEM_PROMPT_PATH = Path(__file__).with_name("system_prompt.md")
@@ -448,7 +449,7 @@ def _find_actions(turn: _Turn, matches: list[dict[str, Any]], page: PageContext 
 
 def _tool_events(turn: _Turn, msg: ToolMessage, started: dict, seen: set[str], page: PageContext | None = None) -> Iterator[ChatEvent]:
     t_start, name = started.get(msg.tool_call_id, (time.perf_counter(), msg.name or "tool"))
-    ok, result = _tool_content(msg)
+    ok, result = tool_content(msg)
     if ok:
         turn.tool_results.append((name, result))
     yield turn.ev(ToolResultEvent, ToolResultData(call_id=msg.tool_call_id, name=name, ok=ok, result=result,

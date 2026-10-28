@@ -1,7 +1,5 @@
 """Shared helpers of the analytics functions: time windows, log loading, small maths. Pure, no web code."""
 
-import ast
-import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -82,29 +80,9 @@ def pct(part: int, total: int) -> float | None:
     return round(100 * part / total, 1) if total else None
 
 
-def cost_of(tokens_in: int, tokens_out: int, price_in: float, price_out: float) -> float:
-    """Dollars; prices are per million tokens (core/llm/registry.py)."""
-    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
-
-
 def log_ref(area: str, line: int | None = None, **extra: Any) -> dict[str, Any]:
     ref: dict[str, Any] = {"area": area}
     if line:
         ref["line"] = line
     ref.update({k: v for k, v in extra.items() if v})
     return ref
-
-
-_QUOTED = re.compile(r"""\bq=('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""")
-
-
-def search_query(message: str) -> str | None:
-    """The question text of a retrieval `search q='...'` line (Python repr quoting)."""
-    m = _QUOTED.search(message)
-    if not m:
-        return None
-    try:
-        value = ast.literal_eval(m.group(1))
-    except (ValueError, SyntaxError):
-        return m.group(1)[1:-1]
-    return value if isinstance(value, str) else None

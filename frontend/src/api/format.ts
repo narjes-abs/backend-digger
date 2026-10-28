@@ -21,3 +21,18 @@ export function formatRatio(v: number | null | undefined, unknown = '–'): stri
 export function formatPercent(p: number | null | undefined, unknown = '-'): string {
   return p === null || p === undefined ? unknown : `${p.toFixed(1)}%`
 }
+
+/** A share already in percent, no ".0" for whole numbers: "20%", "12.5%". */
+export function formatShare(p: number): string {
+  return `${Number.isInteger(p) ? p : p.toFixed(1)}%`
+}
+
+/** A score or metric to two decimals: "0.83". NaN counts as unknown. */
+export function formatScore(v: number | null | undefined, unknown = '–'): string {
+  return v === null || v === undefined || Number.isNaN(v) ? unknown : v.toFixed(2)
+}
+
+/** A count with thousands separators: "56,687". */
+export function formatCount(n: number): string {
+  return n.toLocaleString('en-US')
+}

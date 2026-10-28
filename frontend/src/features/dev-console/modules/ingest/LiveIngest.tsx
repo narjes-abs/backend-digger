@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { usePageContext } from '../../assistant/page-context'
-import { getVectorMap } from '../../../../api/dev-real'
-import type { VectorMap } from '../../../../api/dev-real'
 import type { IngestRunRecord } from '../../../../api/dev-types'
-import { applyIngestEvent, formatAgo, formatDateTime, newRunRecord } from '../../../../api/dev-logic'
+import { formatAgo, formatDateTime, newRunRecord } from '../../../../api/dev-logic'
 import { ModulePage } from '../../components'
 import { AddData } from './AddData'
 import { FailedFilesCard } from './FailedFiles'
@@ -17,17 +15,16 @@ import { filterMap } from './map/map-filter'
 import { RANGE_OPTIONS, docsInRange, emptyText, parseRange, rangeLine, sourcesInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
 import { duplicateDocs } from './map/duplicate-rule'
-import { MAP_REFETCH_MS, NEW_RING_MS, changesChunks, newIds, refetchDue } from './map/map-live'
 import type { DupDoc } from './map/duplicate-rule'
 import { INGEST_TABS, parseIngestTab } from './ingest-tabs'
 import type { IngestTabId } from './ingest-tabs'
-import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, streamRunEvents, uploadFiles } from './ingest-api'
-import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict } from './ingest-logic'
+import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, uploadFiles } from './ingest-api'
+import { useRunFollower } from './run-follower'
+import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict, STALE_DAYS } from './ingest-logic'
 import type { DocFilter, LiveDocStatus, LiveDocument, LiveSource } from './ingest-logic'
 import { ActionLink, Callout, ConfirmDialog, Fold, MetricRow, MetricTile, ScrollList, Segmented, TileGrid, tileAt } from '../../../../design-system'
 import './ingest.css'
 
-const STALE_DAYS = 7 // matches the backend default (STALE_DAYS)
 const TONE: Record<LiveDocStatus, string> = { indexed: 'dc-tag--ok', stale: 'dc-tag--warn', failed: 'dc-tag--bad', indexing: '' }
 const DOCS_PAGE = 50
 
@@ -44,8 +41,6 @@ export function LiveIngest() {
   const [loadError, setLoadError] = useState<string>()
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
-  const [run, setRun] = useState<IngestRunRecord | null>(null)
-  const [running, setRunning] = useState(false)
   const [runView, setRunView] = useState<RunView>('animation')
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<Pending>()
@@ -54,8 +49,6 @@ export function LiveIngest() {
   const [filter, setFilter] = useState<DocFilter>('all')
   const [query, setQuery] = useState('')
   const [feedsKey, setFeedsKey] = useState(0)
-  const abort = useRef<AbortController | undefined>(undefined)
-  const touched = useRef(false)
   const [params, setParams] = useSearchParams()
   const tab: IngestTabId = parseIngestTab(params.get('tab'))
   const focusParam = params.get('focus')
@@ -77,21 +70,8 @@ export function LiveIngest() {
     setParams(next, { replace: true })
     setReveal(runId)
   }
-  const [vmap, setVmap] = useState<VectorMap | null>(null)
-  const [mapError, setMapError] = useState<string>()
-  const [mapKey, setMapKey] = useState(0)
   const needMap = tab === 'overview' // the map is fetched only while the Overview is shown
-  const needMapRef = useRef(needMap)
-  needMapRef.current = needMap
-  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(new Set())
-  const [newCount, setNewCount] = useState(0)
-  const runningRef = useRef(false)
-  const prevMap = useRef<VectorMap | null>(null)
-  const mapSeq = useRef(0)
-  const lastMapAt = useRef<number | null>(null)
-  const mapTimer = useRef<number | undefined>(undefined)
-  const mapTimerActive = useRef(false)
-  const ringTimer = useRef<number | undefined>(undefined)
+  const [{ run, running, map: vmap, mapError, freshIds, newCount }, follower] = useRunFollower(needMap)
   const goTab = (id: IngestTabId) => {
     const next = new URLSearchParams(params)
     next.set('tab', id)
@@ -104,43 +84,6 @@ export function LiveIngest() {
     next.delete('focus')
     setParams(next, { replace: true })
   }, [params, setParams])
-  /** Fetch the map; chunks that were not in the previous map are ringed for a few seconds and counted while a run is going. */
-  const loadMap = useCallback(() => {
-    const seq = ++mapSeq.current
-    lastMapAt.current = Date.now()
-    return getVectorMap().then(
-      (m) => {
-        if (seq !== mapSeq.current) return
-        const added = newIds(prevMap.current?.points, m.points)
-        prevMap.current = m
-        setVmap(m)
-        setMapError(undefined)
-        if (added.length) {
-          if (runningRef.current) setNewCount((c) => c + added.length)
-          setFreshIds((cur) => new Set([...cur, ...added]))
-          window.clearTimeout(ringTimer.current)
-          ringTimer.current = window.setTimeout(() => setFreshIds(new Set()), NEW_RING_MS)
-        }
-      },
-      (e: unknown) => { if (seq === mapSeq.current) setMapError(e instanceof Error ? e.message : 'Could not load the map.') },
-    )
-  }, [])
-  const loadMapRef = useRef(loadMap)
-  loadMapRef.current = loadMap
-  useEffect(() => {
-    if (needMap) void loadMap()
-  }, [needMap, mapKey, loadMap])
-  useEffect(() => () => { window.clearTimeout(mapTimer.current); window.clearTimeout(ringTimer.current) }, [])
-  /** While a run is going: refetch on events that change the chunk count, at most once per MAP_REFETCH_MS (a skipped one is retried when the gap is over). */
-  const mapOnEvent = useCallback(() => {
-    if (!needMapRef.current) return
-    const now = Date.now()
-    if (refetchDue(lastMapAt.current, now)) { window.clearTimeout(mapTimer.current); void loadMapRef.current(); return }
-    if (mapTimer.current === undefined || !mapTimerActive.current) {
-      mapTimerActive.current = true
-      mapTimer.current = window.setTimeout(() => { mapTimerActive.current = false; if (needMapRef.current) void loadMapRef.current() }, MAP_REFETCH_MS - (now - (lastMapAt.current ?? 0)))
-    }
-  }, [])
 
   const refresh = useCallback(async () => {
     try {
@@ -153,52 +96,27 @@ export function LiveIngest() {
     }
   }, [])
   useEffect(() => { void refresh() }, [refresh])
-  useEffect(() => () => { abort.current?.abort() }, [])
 
-  /** Follow runs one after another, folding their events into one run record (a reindex of several sources makes several runs). */
+  /** Follow runs (see RunFollower); when the followed run ends, reload the lists and the feeds. */
   const follow = useCallback(async (runIds: string[], initial: IngestRunRecord) => {
-    abort.current?.abort()
-    const ac = new AbortController()
-    abort.current = ac
-    touched.current = true
-    let rec = initial
-    setRun(rec)
-    setRunning(true)
-    runningRef.current = true
-    setNewCount(0)
     setError(undefined)
-    try {
-      for (const id of runIds) {
-        for await (const ev of streamRunEvents(id, ac.signal)) {
-          rec = applyIngestEvent(rec, ev)
-          setRun(rec)
-          if (changesChunks(ev)) mapOnEvent()
-        }
-      }
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof Error ? e.message : 'The run stopped unexpectedly.')
-    } finally {
-      if (abort.current === ac) {
-        setRunning(false)
-        runningRef.current = false
-        window.clearTimeout(mapTimer.current)
-        mapTimerActive.current = false
-        if (needMapRef.current) void loadMapRef.current() // one final refetch when the run ends
-        void refresh()
-        setFeedsKey((k) => k + 1)
-      }
+    const { current, error: runError } = await follower.follow(runIds, initial)
+    if (runError) setError(runError)
+    if (current) {
+      void refresh()
+      setFeedsKey((k) => k + 1)
     }
-  }, [refresh, mapOnEvent])
+  }, [follower, refresh])
 
   // after a reload, show the latest run again (the backend replays it from its records)
   useEffect(() => {
     let cancelled = false
     getRuns().then((runs) => {
       const last = runs[0]
-      if (!cancelled && last && !touched.current) void follow([last.run_id], newRunRecord(last.run_id, last.started_at, []))
+      if (!cancelled && last && !follower.hasFollowed) void follow([last.run_id], newRunRecord(last.run_id, last.started_at, []))
     }, () => undefined)
     return () => { cancelled = true }
-  }, [follow])
+  }, [follow, follower])
 
   async function startUpload(files: File[], slow: boolean) {
     setNotice(undefined)
@@ -237,7 +155,7 @@ export function LiveIngest() {
       await removeDocument(p.doc.id)
       setNotice(`Removed ${p.doc.name}. The original file is kept.`)
       await refresh()
-      if (p.dup) setMapKey((k) => k + 1)
+      if (p.dup) follower.reloadMap()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not remove the document.')
     } finally {
@@ -258,7 +176,7 @@ export function LiveIngest() {
   const scoped = useMemo(() => docsInRange(all, range, now), [all, range, now])
   const scopedSources = useMemo(() => sourcesInRange(sources ?? [], scoped, range), [sources, scoped, range])
   const summary = summarize(scopedSources, scoped)
-  const v = range !== 'all' && summary.documents === 0 ? { tone: 'warn' as const, text: 'Nothing in this range.' } : verdict(summary, STALE_DAYS)
+  const v = range !== 'all' && summary.documents === 0 ? { tone: 'warn' as const, text: 'Nothing in this range.' } : verdict(summary)
   const counts = statusCounts(scoped)
   const rows = filterDocs(scoped, filter, query)
   const dupDocs = useMemo(() => (vmap && docs ? duplicateDocs(vmap.points, vmap.duplicates, docs) : []), [vmap, docs])
@@ -330,7 +248,7 @@ export function LiveIngest() {
 
       <section className="dc-section" aria-label="Map of chunks">
         {mapError && !vmap ? (
-          <p className="dc-card dc-error" role="alert">Could not load the map: {mapError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => setMapKey((k) => k + 1)}>Retry</button></p>
+          <p className="dc-card dc-error" role="alert">Could not load the map: {mapError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => follower.reloadMap()}>Retry</button></p>
         ) : !vmap ? <p className="dc-card dc-empty" role="status">Loading...</p> : vmap.points.length === 0 ? <p className="dc-card dc-empty">No chunks yet. Add data below.</p> : (
           <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} onRemoveDuplicate={askRemoveDuplicate} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} />
         )}

@@ -162,7 +162,7 @@ def test_agent_answerer_collects_calls_answer_contexts_and_scores(stores, tmp_da
               AIMessage(content="Orders are in the orders service.")]
     env, _model, _ = make_env(tmp_data_dir, script, TranslatorLLM())
     run = run_eval({"answerer": "agent", "groups": ["retrieval", "ragas", "tools"], "modes": ["hybrid"]}, "agent v1",
-                   stores=stores, testset=ITEMS, settings=settings, scorer=fake_scorer, agent_env=env, workers=1)
+                   stores=stores, testset=ITEMS, settings=settings, scorer=fake_scorer, runtime=env["runtime"], workers=1)
     assert run["status"] == "done" and run["config"]["answerer"] == "agent" and run["config"]["chat_model"] == "chat-x"
     t1, t2, t3, t4 = run["rows"]
     assert t1["tools"]["called"] == [{"name": "search_knowledge_base", "args": {"query": "checkout endpoint"}}]
@@ -187,6 +187,6 @@ def test_agent_run_counts_translation_tokens(stores, tmp_data_dir):
     settings = dataclasses.replace(get_settings(), chat_model="chat-x", min_similarity=0.0)
     env, _m, _a = make_env(tmp_data_dir, [AIMessage(content="Hello.")])
     run = run_eval({"answerer": "agent", "groups": ["tools"]}, stores=stores, testset=[ITEMS[1]], settings=settings,
-                   agent_env=env, workers=1)
+                   runtime=env["runtime"], workers=1)
     assert run["summary"]["tools"]["no_tool_accuracy"] == 1.0 and "ragas" not in run["summary"]
     assert run["rows"][0]["metrics"] == {"tool_selection": 1.0, "args_match": None}

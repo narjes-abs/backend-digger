@@ -7,7 +7,8 @@ from fakes import TranslatorLLM, hit, make_env, tool_msg
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
-from core.agent.chat import UNSURE, chat
+from core.agent.chat import chat
+from core.agent.turn import UNSURE
 from core.config import get_settings
 from core.contracts.chat_events import ChatEventAdapter
 from core.storage.feedback_store import FeedbackStore
@@ -265,40 +266,82 @@ def test_free_text_reply_file_names_are_removed(tmp_data_dir):
     assert token == "Checkout uses POST /v2/checkout.\nSource:"
 
 
-def test_generation_retry_works_from_trimmed_results(tmp_data_dir):
-    from core.agent import chat as chat_mod
-    from core.agent.answer import AgentAnswer
+def _result(key, score, rid, status="active"):
     from core.contracts.chat_events import ResultData
 
-    def r(key, score, rid):
-        m, _, p = key.partition(" ")
-        return ResultData(id=rid, api_key=key, group="docs", method=m, path=p, title=key, score=score, match_reason="m",
-                          status="active", platforms=[], evidence=[])
+    m, _, p = key.partition(" ")
+    return ResultData(id=rid, api_key=key, group="docs", method=m, path=p, title=key, score=score, match_reason="m",
+                      status=status, platforms=[], evidence=[])
 
-    turn = chat_mod._Turn("s-trim")
-    turn.results = [r("POST /v2/checkout", 0.9, "a"), r("GET /v2/faq", 0.1, "b")]
-    chat_mod._session_results["s-trim"] = {"c": r("GET /v2/old", 0.8, "c"), "d": r("GET /v2/used", 0.8, "d")}
+
+def drain(gen):
+    """(events, return value) of a generator such as check_and_retry."""
+    events = []
+    while True:
+        try:
+            events.append(next(gen))
+        except StopIteration as stop:
+            return events, stop.value
+
+
+def test_generation_retry_works_from_trimmed_results():
+    from core.agent.answer import AgentAnswer
+    from core.agent.runtime import AgentRuntime
+    from core.agent.turn import Draft, Emitter, Found, Turn, check_and_retry
+
+    found = Found(results=[_result("POST /v2/checkout", 0.9, "a"), _result("GET /v2/faq", 0.1, "b")],
+                  earlier=[_result("GET /v2/old", 0.8, "c"), _result("GET /v2/used", 0.8, "d")])
     ans = AgentAnswer(kind="search", headline="h", items=[{"label": "Used", "api_key": "GET /v2/used"}])
-    kept = chat_mod._retry_results(turn, ans, settings())
-    assert {x.id for x in kept} == {"a", "d"}  # weak this-turn result and unrelated earlier result dropped
+    assert {x.id for x in found.retry_results(ans, settings())} == {"a", "d"}  # weak this-turn and unrelated earlier dropped
     llm = TranslatorLLM(answers=[GOOD])
-    chat_mod._regenerate(turn, "q", ans, chat_mod.CheckResult(ok=False, notes=["n"]), llm, settings())
+    invented = AgentAnswer(kind="search", headline="h", items=[{"label": "Used", "api_key": "GET /v2/used"},
+                                                               {"label": "Gift", "api_key": "POST /v2/gift-cards"}])
+    turn = Turn(Emitter("s-trim"), found=found)
+    events, out = drain(check_and_retry(turn, Draft(invented), "q", AgentRuntime(agent=None, llm=llm), settings()))
+    assert [e.data.step for e in events] == ["recheck"] and out.check.status == "retried"
     schema = llm.retry_schemas[0]
     enum = schema.model_json_schema()["$defs"]["AgentItem"]["properties"]["api_key"]["anyOf"][0]["enum"]
     assert sorted(enum) == ["GET /v2/used", "POST /v2/checkout"]
     assert "GET /v2/faq" not in llm.retry_prompts[0][1].content
-    empty = chat_mod._Turn("s-none")
-    empty.results = [r("GET /v2/faq", 0.1, "b")]
-    assert [x.id for x in chat_mod._retry_results(empty, AgentAnswer(kind="search", headline="h"), settings())] == ["b"]
+    only_weak = Found(results=[_result("GET /v2/faq", 0.1, "b")])
+    assert [x.id for x in only_weak.retry_results(AgentAnswer(kind="search", headline="h"), settings())] == ["b"]
+
+
+def test_check_and_retry_runs_on_the_given_runtime_without_a_stream():
+    """The retry model comes from the runtime (crag, else llm); its tokens count as CRAG tokens of the turn."""
+    from core.agent.answer import AgentAnswer
+    from core.agent.runtime import AgentRuntime
+    from core.agent.turn import Draft, Emitter, Found, Turn, check_and_retry
+
+    chat_llm = TranslatorLLM(answers=[GOOD])
+    crag = TranslatorLLM(answers=[GOOD], usage={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10})
+    turn = Turn(Emitter("s-rt", seq=5), found=Found(results=[_result("POST /v2/checkout", 0.9, "a")]))
+    events, out = drain(check_and_retry(turn, Draft(AgentAnswer.model_validate(INVENTED)), "q",
+                                        AgentRuntime(agent=None, llm=chat_llm, crag=crag), settings()))
+    assert [(e.seq, e.data.step) for e in events] == [(5, "recheck")] and turn.events.steps == ["recheck"]
+    assert out.check.status == "retried" and out.check.reasons == ["unknown_api"]
+    assert [i.api_key for i in out.final.items] == ["POST /v2/checkout"] and out.text.startswith("Checkout uses one API.")
+    assert len(crag.retry_prompts) == 1 and chat_llm.retry_prompts == []
+    assert (turn.tokens.input, turn.tokens.crag_input, turn.tokens.crag_output) == (7, 7, 3)
+
+
+def test_retry_turn_event_order(tmp_data_dir):
+    llm = TranslatorLLM(answers=[GOOD])
+    env, *_ = make_env(tmp_data_dir, [SEARCH, answer_msg(INVENTED)], llm=llm)
+    ev = run(env)
+    steps = [e.type + (":" + e.data.step if e.type == "status" else "") for e in ev]
+    assert steps == ["status:understand", "status:search", "status:search", "tool_call", "tool_result", "source", "source",
+                     "source", "result", "result", "result", "status:compare", "status:check", "status:recheck",
+                     "status:write", "answer", "token", "done"]
 
 
 def test_a_failing_build_still_answers(tmp_data_dir, monkeypatch):
-    import core.agent.chat as chat_mod
+    import core.agent.turn as turn_mod
 
     def boom(*a, **k):
         raise RuntimeError("bug")
 
-    monkeypatch.setattr(chat_mod, "build_answer", boom)
+    monkeypatch.setattr(turn_mod, "build_answer", boom)
     env, *_ = make_env(tmp_data_dir, [SEARCH, answer_msg(GOOD)])
     ev = run(env)
     assert "error" not in types(ev)
@@ -348,7 +391,7 @@ def test_a_slow_retry_stops_at_the_time_budget(tmp_data_dir, monkeypatch):
     import threading
     import time
 
-    import core.agent.chat as chat_mod
+    import core.agent.turn as turn_mod
 
     release = threading.Event()
 
@@ -356,8 +399,8 @@ def test_a_slow_retry_stops_at_the_time_budget(tmp_data_dir, monkeypatch):
         release.wait(5)
         return GOOD
 
-    monkeypatch.setattr(chat_mod, "RETRY_SECONDS", 0)
-    monkeypatch.setattr(chat_mod, "MIN_RETRY_TIMEOUT_S", 0.3)
+    monkeypatch.setattr(turn_mod, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(turn_mod, "MIN_RETRY_TIMEOUT_S", 0.3)
     llm = TranslatorLLM(answers=[slow])
     env, *_ = make_env(tmp_data_dir, [SEARCH, answer_msg(INVENTED)], llm=llm)
     t0 = time.perf_counter()
@@ -377,26 +420,26 @@ def test_a_slow_retry_stops_at_the_time_budget(tmp_data_dir, monkeypatch):
 def test_retry_model_uses_the_crag_reasoning_effort_and_the_timeout():
     from langchain_openai import ChatOpenAI
 
-    import core.agent.chat as chat_mod
+    from core.agent.turn import retry_model
 
     llm = ChatOpenAI(model="m", api_key="YOUR_API_KEY", base_url="http://localhost:1", reasoning_effort="low")
-    out = chat_mod._retry_model(llm, settings(llm_crag_effort="minimal"), 7.5)
+    out = retry_model(llm, settings(llm_crag_effort="minimal"), 7.5)
     assert out.reasoning_effort == "minimal" and out.model_kwargs["timeout"] == 7.5
     assert out._get_request_payload([])["timeout"] == 7.5  # sent with the request
-    assert chat_mod._retry_model(TranslatorLLM(), settings(), 3) is not None
+    assert retry_model(TranslatorLLM(), settings(), 3) is not None
 
 
 def test_partial_answer_does_not_call_a_replacement_unconfirmed():
-    import core.agent.chat as chat_mod
     from core.agent.answer import AgentAnswer
-    from core.agent.check import CheckResult
-    from core.contracts.chat_events import ResultData
+    from core.agent.runtime import AgentRuntime
+    from core.agent.turn import Draft, Emitter, Found, Turn, check_and_retry
 
-    cards = ResultData(id="c", api_key="GET /v2/payments/cards", group="docs", method="GET", path="/v2/payments/cards",
-                       title="t", score=0.9, match_reason="m", status="deprecated", platforms=[], evidence=[])
+    cards = _result("GET /v2/payments/cards", 0.9, "c", status="deprecated")
     ans = AgentAnswer(kind="question", headline="h", items=[
         {"label": "Cards", "api_key": "GET /v2/payments/cards", "replaced_by": "GET /v2/payment-methods"},
         {"label": "New", "api_key": "GET /v2/payment-methods"}, {"label": "Gift", "api_key": "POST /v2/gift-cards"}])
-    data = chat_mod._on_fail(ans, CheckResult(ok=False, reasons=["unknown_api"]), [cards], settings(), False)
-    assert [i.api_key for i in data.items] == ["GET /v2/payments/cards"]
-    assert data.not_covered == ["Not confirmed by your sources: POST /v2/gift-cards."]
+    turn = Turn(Emitter("s-rep"), found=Found(results=[cards]))
+    events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
+    assert events == [] and out.check.status == "partial" and out.check.reasons == ["unknown_api"]
+    assert [i.api_key for i in out.final.items] == ["GET /v2/payments/cards"]
+    assert out.final.not_covered == ["Not confirmed by your sources: POST /v2/gift-cards."]

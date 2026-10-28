@@ -1,7 +1,7 @@
 import type { VectorMap, VectorPoint } from '../../../../../api/dev-real'
+import { STALE_DAYS } from '../ingest-logic'
 
 export type ColourBy = 'source' | 'team' | 'type' | 'status'
-export const STALE_DAYS = 7
 export const MAX_TONES = 6
 export const NONE_LABEL = '(none)'
 export const OTHER_LABEL = 'other'

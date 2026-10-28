@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VectorMap, VectorPoint } from '../../../../../api/dev-real'
+import { formatRatio, formatScore } from '../../../../../api/format'
 import { Callout, DetailPanel, Legend, NodeChip, Segmented, toneVar, useElementWidth } from '../../../../../design-system'
 import type { KeyItem } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
@@ -8,7 +9,8 @@ import { filterMap, filterStatus } from './map-filter'
 import type { TimeRange } from './map-filter'
 import { allLinks, degreeMap, isDuplicate, linkStyle, linksFor, nodeRadius, otherEnd, visibleLinks } from './map-links'
 import type { ConnectionsMode } from './map-links'
-import { STALE_DAYS, baseXY, duplicateIds, groupPoints, isStale, pointLabel } from './vectors-logic'
+import { STALE_DAYS } from '../ingest-logic'
+import { baseXY, duplicateIds, groupPoints, isStale, pointLabel } from './vectors-logic'
 import './map-diagram.css'
 
 export type Lens = 'source' | 'health'
@@ -24,7 +26,6 @@ const CONNECTIONS = [
 const PAD = 28
 const R = 5
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : 'unknown date')
-const pct = (share: number) => `${Math.round(share * 100)}%`
 
 interface Props {
   map: VectorMap
@@ -186,7 +187,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, busy
             <ul className="md-removable" aria-label="Documents that duplicate another document">
               {dupDocs.map((d) => (
                 <li key={d.docId}>
-                  <span><strong>{d.docName}</strong> is {pct(d.dupShare)} near-identical to {d.of}.</span>
+                  <span><strong>{d.docName}</strong> is {formatRatio(d.dupShare)} near-identical to {d.of}.</span>
                   {removeButton(d)}
                 </li>
               ))}
@@ -202,7 +203,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, busy
             <div className="md-neigh">
               {connected.length === 0 ? <span className="dc-muted">None</span> : connected.map((n) => {
                 const q = byId.get(n.id)
-                return <NodeChip key={n.id} warn={isDuplicate(n.cosine)} tone={sourceTone.get(n.id) ?? 'muted'} label={q ? pointLabel(q) : n.id} tag={`cos ${n.cosine.toFixed(2)}`} onClick={() => select(n.id)} />
+                return <NodeChip key={n.id} warn={isDuplicate(n.cosine)} tone={sourceTone.get(n.id) ?? 'muted'} label={q ? pointLabel(q) : n.id} tag={`cos ${formatScore(n.cosine)}`} onClick={() => select(n.id)} />
               })}
             </div>
           </>
@@ -223,7 +224,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, busy
             {sel.snippet && <p className="md-snippet">{sel.snippet}</p>}
             {selDup && (
               <>
-                <p className="md-snippet">{selDup.docName} is {pct(selDup.dupShare)} near-identical to {selDup.of}.</p>
+                <p className="md-snippet">{selDup.docName} is {formatRatio(selDup.dupShare)} near-identical to {selDup.of}.</p>
                 {removeButton(selDup)}
               </>
             )}

@@ -1,6 +1,6 @@
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
 import { formatRatio } from '../../../../api/format'
-import { metricInfo, metricLabel } from './eval-logic'
+import { metricLabel, problemLevel } from './metric-catalog'
 
 export const MIN_RUNS = 2
 export const MAX_RUNS = 20
@@ -77,8 +77,6 @@ export function chartGroups(res: CompareManyResult, runs: ManyRun[] = sortRuns(r
   ]
 }
 
-export const pct = (v: number | null | undefined): string => formatRatio(v)
-
 /** URL params for "Compare these two in detail": A = the older run (baseline), B = the newer (candidate). */
 export function pairParams(ids: string[], runs: Array<Pick<EvalRun, 'run_id' | 'started_at'>>): { a: string; b: string } | null {
   if (ids.length !== 2) return null
@@ -90,13 +88,13 @@ export function pairParams(ids: string[], runs: Array<Pick<EvalRun, 'run_id' | '
 /** The one line under the winner: "Best: <run> · <overall>", or the closest run when none passes every metric. */
 export function bestLine(res: CompareManyResult): string {
   const { winner, closest } = winnerSummary(res)
-  if (winner) return `Best: ${runName(winner)} · ${pct(winner.overall)}`
-  return closest ? `No run passes all metrics. Closest: ${runName(closest)} · ${pct(closest.overall)}` : 'No run passes all metrics.'
+  if (winner) return `Best: ${runName(winner)} · ${formatRatio(winner.overall)}`
+  return closest ? `No run passes all metrics. Closest: ${runName(closest)} · ${formatRatio(closest.overall)}` : 'No run passes all metrics.'
 }
 
 /** Every metric of one run in a sentence (hover and screen-reader text of a legend entry). */
 export function runMetricsText(r: ManyRun, shared: string[]): string {
-  return `${runName(r)} (${runModel(r)}): Overall ${pct(r.overall)}, ${shared.map((m) => `${metricLabel(m)} ${pct(r.metrics[m])}`).join(', ')}`
+  return `${runName(r)} (${runModel(r)}): Overall ${formatRatio(r.overall)}, ${shared.map((m) => `${metricLabel(m)} ${formatRatio(r.metrics[m])}`).join(', ')}`
 }
 
 export interface LineSeries { id: string; values: Array<number | null> }
@@ -141,41 +139,8 @@ export function hoverCard(res: CompareManyResult, runs: ManyRun[], groupKey: str
 /** Minimum acceptable value of a chart group: the metric's "problem below" level; Overall = mean of the shared metrics' levels. Null when no target. */
 export function minAcceptable(groupKey: string, shared: string[]): number | null {
   if (groupKey === OVERALL) {
-    const lv = shared.map((m) => metricInfo(m)?.bad).filter((v): v is number => v !== undefined)
+    const lv = shared.map((m) => problemLevel(m)).filter((v): v is number => v !== undefined)
     return lv.length ? lv.reduce((a, b) => a + b, 0) / lv.length : null
   }
-  return metricInfo(groupKey)?.bad ?? null
-}
-
-export type WinMode = 'top' | 'balanced'
-const nodeOf = (m: string): string => metricInfo(m)?.group ?? 'other'
-const meanOf = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
-/** Per run: metrics it wins among the runs that pass the gate, and its weakest node (lowest node mean over the shared metrics). */
-function winStats(res: CompareManyResult, gated: ManyRun[]) {
-  const wins = new Map<string, number>(gated.map((r) => [r.run_id, 0]))
-  for (const m of res.shared_metrics) {
-    const vals = gated.map((r) => r.metrics[m]).filter((v): v is number => typeof v === 'number')
-    if (!vals.length) continue
-    const top = Math.max(...vals)
-    gated.filter((r) => r.metrics[m] === top).forEach((r) => wins.set(r.run_id, (wins.get(r.run_id) ?? 0) + 1))
-  }
-  const nodes = Array.from(new Set(res.shared_metrics.map(nodeOf)))
-  const weakest = (r: ManyRun) => Math.min(...nodes.map((k) => meanOf(res.shared_metrics.filter((m) => nodeOf(m) === k).map((m) => (r.metrics[m] as number) ?? 0))))
-  return { wins, weakest }
-}
-/** Winner under a win type, among runs that pass the gate (every metric above its minimum); null when none passes. "top": most metric wins; "balanced": best weakest node. Ties go to the higher overall. */
-export function pickWinner(res: CompareManyResult, mode: WinMode): string | null {
-  const gated = res.runs.filter((r) => r.passes)
-  if (!gated.length) return null
-  const { wins, weakest } = winStats(res, gated)
-  const score = (r: ManyRun) => (mode === 'top' ? wins.get(r.run_id) ?? 0 : weakest(r))
-  return gated.reduce((a, b) => (score(b) > score(a) || (score(b) === score(a) && (b.overall ?? 0) > (a.overall ?? 0)) ? b : a)).run_id
-}
-/** "highest overall, 87% over 6 metrics" or "weakest node 71%" for the winner of a win type. */
-export function winnerNote(res: CompareManyResult, mode: WinMode, id: string): string {
-  const gated = res.runs.filter((r) => r.passes)
-  const { weakest } = winStats(res, gated)
-  const r = gated.find((x) => x.run_id === id)
-  if (!r) return ''
-  return mode === 'top' ? `highest overall, ${pct(r.overall)} over ${res.shared_metrics.length} metric${res.shared_metrics.length === 1 ? '' : 's'}` : `weakest node ${pct(weakest(r))}`
+  return problemLevel(groupKey) ?? null
 }

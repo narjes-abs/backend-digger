@@ -218,6 +218,7 @@ def test_api_eval_run_with_profile(client):
 
 def test_chat_unknown_profile_is_a_friendly_error(env):
     from core.agent.chat import chat
+    from core.agent.runtime import AgentRuntime
 
-    events = list(chat("s1", "hello there", profile_id="nope", agent=object()))
+    events = list(chat("s1", "hello there", profile_id="nope", runtime=AgentRuntime(agent=object())))
     assert events[0].type == "error" and events[0].data.code == "profile_not_found" and events[-1].type == "done"

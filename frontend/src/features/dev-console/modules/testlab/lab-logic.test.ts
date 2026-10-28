@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TestRow } from '../../../../api/dev-types'
-import { disagreements, formatDelta, formatMs, formatPct, modeFromParams, summaryDelta } from './lab-logic'
+import { formatMs, formatRatio } from '../../../../api/format'
+import { disagreements, formatSummaryDelta, modeFromParams, summaryDelta } from './lab-logic'
 
 const row = (id: string, hit: boolean): TestRow => ({ question_id: id, hit, score: 0.5, ms: 100, answer: '', retrieved: [] })
 
@@ -12,13 +13,13 @@ describe('lab-logic', () => {
     expect(d.avg_ms).toBe(500)
   })
   it('formats', () => {
-    expect(formatPct(0.7)).toBe('70%')
+    expect(formatRatio(0.7)).toBe('70%')
     expect(formatMs(850)).toBe('850 ms')
     expect(formatMs(2134)).toBe('2.1 s')
-    expect(formatDelta(0.2, 'pts')).toBe('+20 pts')
-    expect(formatDelta(-0.04, 'score')).toBe('-0.04')
-    expect(formatDelta(0, 'ms')).toBe('0 ms')
-    expect(formatDelta(-312.4, 'ms')).toBe('-312 ms')
+    expect(formatSummaryDelta(0.2, 'pts')).toBe('+20 pts')
+    expect(formatSummaryDelta(-0.04, 'score')).toBe('-0.04')
+    expect(formatSummaryDelta(0, 'ms')).toBe('0 ms')
+    expect(formatSummaryDelta(-312.4, 'ms')).toBe('-312 ms')
   })
   it('disagreements', () => {
     expect(disagreements([row('a', true), row('b', false), row('c', true)], [row('a', true), row('b', true)])).toEqual(['b'])

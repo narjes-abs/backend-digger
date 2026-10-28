@@ -116,3 +116,28 @@ def test_line_at_time(logs):
 def test_non_utf8_bytes_do_not_crash(tmp_path):
     (tmp_path / "api.log").write_bytes(b"2026-10-25T11:00:00Z INFO  [api] caf\xe9\n\xff\xfe\n")
     assert read_entries("api", logs_dir=tmp_path)["total"] == 1
+
+
+def test_feed_log_lines_follow_the_readers_numbering_after_a_rotation(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from core.ingest.feeds import log_lines
+    from core.logs.reader import find_entries, raw_lines
+
+    old = ["2026-10-24T09:00:00.000Z INFO  [ingest] file done run_id=r0 file=old.md chunks=1", "stray line"]
+    cur = [
+        '2026-10-25T09:00:00.000Z INFO  [ingest] file done run_id=r1 file=a.md chunks=2',
+        '2026-10-25T09:00:01.000Z ERROR [ingest] file failed run_id=r1 file="b c.md" stage=parse',
+    ]
+    (tmp_path / "ingest.log.1").write_text("\n".join(old) + "\n", encoding="utf-8")
+    (tmp_path / "ingest.log").write_text("\n".join(cur) + "\n", encoding="utf-8")
+    settings = SimpleNamespace(logs_dir=tmp_path)
+    monkeypatch.setattr("core.ingest.feeds.get_settings", lambda: settings)
+    monkeypatch.setattr("core.logs.reader.get_settings", lambda: settings)
+
+    found = log_lines()
+    assert found[("r1", "a.md")] == 3 and found[("r1", "b c.md")] == 4  # the rotated file counts first
+    assert found[("r0", "old.md")] == 1
+    for (run_id, name), n in found.items():
+        assert f"run_id={run_id}" in raw_lines("ingest")["lines"][n - 1]["text"]
+    assert [e["line"] for e in find_entries("ingest", ("file done",))] == [1, 3]

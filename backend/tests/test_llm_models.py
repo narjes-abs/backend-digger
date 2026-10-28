@@ -15,12 +15,8 @@ from pydantic import BaseModel
 
 from core.config import get_settings
 from core.llm import registry as REG
-from core.llm.fallback import (
-    FallbackChatModel,
-    ModelUnavailable,
-    is_provider_error,
-    use_recorder,
-)
+from core.llm.fallback import FallbackChatModel
+from core.llm.policy import ModelUnavailable, is_provider_error, use_recorder
 
 MAIN, BACKUP = "openai/gpt-5-mini", "anthropic/claude-haiku-5.5"
 SEARCH = tool_msg(("search_knowledge_base", {"query": "checkout"}))
@@ -204,14 +200,16 @@ def agent_env(tmp_data_dir, main_script, backup_script, llm=None, max_tool_calls
 
     env, *_ = make_env(tmp_data_dir, [AIMessage(content="unused")], llm=llm)
     main, backup = ScriptedChatModel(script=main_script), ScriptedChatModel(script=backup_script)
-    env["agent"] = build_agent(InMemorySaver(), tools=STUB_TOOLS, model=main, backup=backup, use="chat",
-                               settings=settings(), max_tool_calls=max_tool_calls)
+    env["runtime"] = replace(env["runtime"], agent=build_agent(InMemorySaver(), tools=STUB_TOOLS, model=main, backup=backup,
+                                                               use="chat", settings=settings(), max_tool_calls=max_tool_calls))
     return env, main, backup
 
 
-def run(env, **kw):
+def run(env, crag_llm=None, **kw):
     from core.agent.chat import chat
 
+    if crag_llm is not None:
+        env = {**env, "runtime": replace(env["runtime"], crag=crag_llm)}
     return list(chat("s1", "Which APIs does checkout use?", None, **env, settings=settings(), **kw))
 
 
@@ -236,7 +234,7 @@ def test_agent_falls_back_keeps_tools_and_the_structured_answer(tmp_data_dir, mo
 def test_agent_tool_cap_still_applies_after_a_fallback(tmp_data_dir):
     pick = tool_msg(*[("search_knowledge_base", {"query": str(i)}) for i in range(3)])
     env, _main, _backup = agent_env(tmp_data_dir, [status_error(503)], [pick, answer_msg(GOOD)], max_tool_calls=2)
-    out = env["agent"].invoke({"messages": [HumanMessage(content="q")]}, {"configurable": {"thread_id": "t"}})
+    out = env["runtime"].agent.invoke({"messages": [HumanMessage(content="q")]}, {"configurable": {"thread_id": "t"}})
     tool_msgs = [m for m in out["messages"] if m.type == "tool" and m.name == "search_knowledge_base"]
     assert len(tool_msgs) == 2 and out.get("structured_response") is not None
 
@@ -283,21 +281,22 @@ def test_crag_retry_failing_on_both_models_is_partial_with_retry_failed(tmp_data
 
 
 def test_runtime_builds_the_chat_and_crag_models_from_the_settings(monkeypatch):
-    import core.agent.chat as chat_mod
+    from core.agent.runtime import runtime_for
+    from core.agent.turn import retry_model
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "YOUR_API_KEY")
     s = replace(get_settings(), llm_crag_model="openai/gpt-4.1-mini", llm_crag_backup="google/gemini-2.5-flash",
                 llm_crag_effort="high")
-    rt = chat_mod._runtime_for(s)
-    crag = rt["crag"]
+    rt = runtime_for(s)
+    crag = rt.crag
     assert (crag.use, crag.main_id, crag.backup_id) == ("crag", "openai/gpt-4.1-mini", "google/gemini-2.5-flash")
     assert crag.main.model_name == "openai/gpt-4.1-mini" and crag.main.reasoning_effort == "high"
     assert crag.backup.model_name == "google/gemini-2.5-flash"
-    assert rt["llm"].main_id == s.chat_model and rt["llm"].backup_id == s.llm_chat_backup
+    assert rt.llm.main_id == s.chat_model and rt.llm.backup_id == s.llm_chat_backup
     # a profile change of the backup alone builds another runtime
-    assert chat_mod._runtime_for(replace(s, llm_crag_backup="openai/gpt-5-mini")) is not rt
-    assert chat_mod._runtime_for(s) is rt
-    retry = chat_mod._retry_model(crag, s, 5.0)
+    assert runtime_for(replace(s, llm_crag_backup="openai/gpt-5-mini")) is not rt
+    assert runtime_for(s) is rt
+    retry = retry_model(crag, s, 5.0)
     assert retry.main.model_kwargs["timeout"] == 3.0 and retry.backup.model_kwargs["timeout"] == 2.0  # split deadline
     assert retry.backup.reasoning_effort == "high"
     # with a backup: the main has no client retries and a short stall timeout, the backup one retry and the full one
@@ -353,6 +352,33 @@ def test_eval_cost_is_priced_by_the_model_that_answered(tmp_data_dir):
     assert any("model_fallback" in ln and "use=eval_answer" in ln for ln in log_lines("eval"))
 
 
+def test_eval_and_chat_build_the_runtime_the_same_way(monkeypatch):
+    """One builder for both: the use's agent and direct-call model (with the given callbacks only), the CRAG model."""
+    from langchain_core.callbacks import UsageMetadataCallbackHandler
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from core.agent.runtime import build_runtime
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "YOUR_API_KEY")
+    s = get_settings()
+    handler = UsageMetadataCallbackHandler()
+    rt = build_runtime("eval_answer", s, checkpointer=InMemorySaver, llm_callbacks=[handler])
+    assert (rt.llm.use, rt.llm.main_id) == ("eval_answer", s.llm_eval_answer_model) and rt.llm.callbacks == [handler]
+    assert rt.crag.use == "crag" and not rt.crag.callbacks and rt.retry_llm is rt.crag
+    assert rt.agent is not None and rt.keyword is not None and rt.records is not None
+
+
+def test_eval_and_analytics_price_tokens_the_same():
+    """One pricing rule: the eval runner and the usage report give the same dollars, for an unknown model id too."""
+    from core.analytics import usage
+    from core.llm.registry import cost
+
+    for model in ("anthropic/claude-haiku-4.5", "openai/gpt-5-mini-2025-08-07", "vendor/not-in-registry"):
+        turn = {"tokens_in": 300_000, "tokens_out": 70_000, "model": model}
+        assert usage.turn_cost(turn, "openai/gpt-4.1-mini") == pytest.approx(cost(model, 300_000, 70_000, "openai/gpt-4.1-mini"))
+    assert cost("vendor/not-in-registry", 1_000_000, 0, "openai/gpt-4.1-mini") == pytest.approx(0.40)  # priced as the fallback
+
+
 def test_eval_handler_cost_prices_each_model():
     from langchain_core.callbacks import UsageMetadataCallbackHandler
 
@@ -384,7 +410,7 @@ def test_usage_cost_per_model(tmp_path):
         "2026-10-25T09:01:00.000Z INFO  [agent] turn session=b tools=- ms=1 input_tokens=1000000 output_tokens=0 results=0 status=ok",
         "2026-10-25T09:02:00.000Z INFO  [agent] turn session=c tools=- ms=1 input_tokens=2000000 output_tokens=0 results=0 status=ok model=openai/gpt-5-mini crag_model=anthropic/claude-haiku-4.5 crag_input_tokens=1000000 crag_output_tokens=0",
     ])
-    r = usage.usage_report(agent, NOW, "24h", 0.40, 1.60)  # lines without model= at the chat model's price
+    r = usage.usage_report(agent, NOW, "24h", "openai/gpt-4.1-mini")  # lines without model= at the chat model's price
     assert r["totals"]["cost"] == pytest.approx(1.00 + 0.40 + (0.25 + 1.00))
     assert sum(p["cost"] for p in r["points"]) == pytest.approx(r["totals"]["cost"])
 
@@ -588,16 +614,17 @@ def test_a_hung_main_reaches_the_backup_within_the_answer_budget(slow_main_serve
 
 
 def test_the_crag_retry_reaches_the_backup_within_its_deadline(slow_main_server, tmp_data_dir, monkeypatch):
-    import core.agent.chat as chat_mod
+    import core.agent.turn as turn_mod
     from core.agent.model import make_use_model
 
-    monkeypatch.setattr(chat_mod, "RETRY_SECONDS", 0)
-    monkeypatch.setattr(chat_mod, "MIN_RETRY_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(turn_mod, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(turn_mod, "MIN_RETRY_TIMEOUT_S", 1.0)
     s = _local(slow_main_server, answer_time_budget_s=3)  # the retry gets ~3 s: ~2 s main, the rest the backup
     env, *_ = agent_env(tmp_data_dir, [SEARCH, answer_msg(INVENTED)], [])
     from core.agent.chat import chat
 
-    ev = list(chat("s1", "Which APIs does checkout use?", None, **env, settings=s, crag_llm=make_use_model("crag", s)))
+    env["runtime"] = replace(env["runtime"], crag=make_use_model("crag", s))
+    ev = list(chat("s1", "Which APIs does checkout use?", None, **env, settings=s))
     check = ev[-1].data.answer_check
     assert check.status == "retried" and check.attempts == 2
     assert slow_main_server["models"] == [MAIN, BACKUP]
@@ -626,7 +653,8 @@ def test_a_mid_stream_switch_drops_the_main_partial_text(tmp_data_dir):
 
     env, *_ = make_env(tmp_data_dir, [AIMessage(content="unused")])
     main, backup = HalfStreamModel(script=[AIMessage(content="x")]), ScriptedChatModel(script=[AIMessage(content="Backup says hi.")])
-    env["agent"] = build_agent(InMemorySaver(), tools=STUB_TOOLS, model=main, backup=backup, use="chat", settings=settings())
+    env["runtime"] = replace(env["runtime"], agent=build_agent(InMemorySaver(), tools=STUB_TOOLS, model=main, backup=backup,
+                                                               use="chat", settings=settings()))
     ev = run(env)
     text = "".join(e.data.text for e in ev if e.type == "token")
     assert "Backup says hi." in text and "PARTIAL" not in text and ev[-1].data.model == BACKUP
@@ -691,9 +719,9 @@ def test_assistant_streams_the_main_again_when_it_recovers_in_a_later_step(monke
 
 
 def test_split_retry_time_gives_the_main_about_two_thirds(monkeypatch):
-    import core.agent.chat as chat_mod
+    import core.agent.turn as turn_mod
 
-    monkeypatch.setattr(chat_mod, "MIN_RETRY_TIMEOUT_S", 4.0)
-    assert chat_mod.split_retry_time(30.0) == (20.0, 10.0)
-    assert chat_mod.split_retry_time(4.5) == (2.5, 2.0)  # the backup keeps at least MIN_RETRY_TIMEOUT_S / 2
-    assert chat_mod.split_retry_time(3.0) == (2.0, 2.0)  # both floored (the deadline still ends the call)
+    monkeypatch.setattr(turn_mod, "MIN_RETRY_TIMEOUT_S", 4.0)
+    assert turn_mod.split_retry_time(30.0) == (20.0, 10.0)
+    assert turn_mod.split_retry_time(4.5) == (2.5, 2.0)  # the backup keeps at least MIN_RETRY_TIMEOUT_S / 2
+    assert turn_mod.split_retry_time(3.0) == (2.0, 2.0)  # both floored (the deadline still ends the call)

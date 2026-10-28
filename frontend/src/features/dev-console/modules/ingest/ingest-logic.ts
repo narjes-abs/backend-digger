@@ -1,6 +1,9 @@
 /** Pure logic of the live Data sources page: summary and verdict, filters, upload checks, SSE parsing. */
 import type { IngestEvent } from '../../../../api/dev-types'
 
+/** Days after which an indexed document counts as stale; matches the backend default (STALE_DAYS). */
+export const STALE_DAYS = 7
+
 export type LiveDocStatus = 'indexed' | 'indexing' | 'failed' | 'stale'
 export const LIVE_DOC_STATUSES: LiveDocStatus[] = ['indexed', 'indexing', 'failed', 'stale']
 export type DocFilter = 'all' | LiveDocStatus
@@ -59,7 +62,7 @@ export function summarize(sources: LiveSource[], docs: LiveDocument[]): Summary 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** One line that says whether the knowledge base is in good shape, worst problem first. */
-export function verdict(s: Summary, staleDays = 7): Verdict {
+export function verdict(s: Summary, staleDays = STALE_DAYS): Verdict {
   if (s.documents === 0) return { tone: 'warn', text: 'Nothing is indexed yet. Add files below to build the knowledge base.' }
   if (s.failing > 0) {
     const one = s.failing === 1

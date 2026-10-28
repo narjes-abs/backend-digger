@@ -1,7 +1,7 @@
 """Usage: questions, tokens, cost, answers with a source, answer time and tool use, from the agent log's `turn` lines.
 
 Cost is priced per turn by the model that answered (`model=` on the turn line, registry prices; the CRAG retry's share
-by `crag_model=`). Older lines without `model=` (or an unknown id) are priced at the given chat-model prices.
+by `crag_model=`). Older lines without `model=` (or an unknown id) are priced as the given chat model.
 
 A "question" is a chat turn that was not blocked by a guard. Turns of evaluation runs (session `eval-*`) are real spend
 but not user questions: they are counted apart (`eval_turns`, `eval_cost`) so they never inflate the headline numbers.
@@ -14,7 +14,6 @@ from core.analytics._common import (
     bucket_index,
     bucket_label,
     bucket_starts,
-    cost_of,
     days_window,
     log_ref,
     median,
@@ -22,22 +21,23 @@ from core.analytics._common import (
     to_int,
     window,
 )
-from core.llm.registry import lookup
+from core.llm.registry import cost as model_cost
 from core.timeutil import iso_ms as iso
 
 
-def _prices(model: str | None, price_in: float, price_out: float) -> tuple[float, float]:
-    info = lookup(model) if model and model != "-" else None
-    return (info.price_in, info.price_out) if info else (price_in, price_out)
-
-
-def turn_cost(t: dict[str, Any], price_in: float, price_out: float) -> float:
+def turn_cost(t: dict[str, Any], fallback: str) -> float:
     """Dollars of one turn: CRAG tokens at the CRAG model's prices, the rest at the answering model's."""
     ci, co = min(t.get("crag_in", 0), t["tokens_in"]), min(t.get("crag_out", 0), t["tokens_out"])
-    cost = cost_of(t["tokens_in"] - ci, t["tokens_out"] - co, *_prices(t.get("model"), price_in, price_out))
+    model = _logged(t.get("model"))
+    total = model_cost(model, t["tokens_in"] - ci, t["tokens_out"] - co, fallback)
     if ci or co:
-        cost += cost_of(ci, co, *_prices(t.get("crag_model") or t.get("model"), price_in, price_out))
-    return cost
+        total += model_cost(_logged(t.get("crag_model")) or model, ci, co, fallback)
+    return total
+
+
+def _logged(model: str | None) -> str | None:
+    """A turn line's `model=` value; `-` and missing mean the line did not say."""
+    return None if model == "-" else model or None
 
 
 def parse_turns(agent_entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -70,7 +70,7 @@ def answers_with_source(turns: list[dict[str, Any]]) -> tuple[float | None, int,
     return pct(sourced, len(looked)), sourced, len(looked)
 
 
-def series(turns: list[dict[str, Any]], w: dict[str, Any], price_in: float, price_out: float) -> list[dict[str, Any]]:
+def series(turns: list[dict[str, Any]], w: dict[str, Any], fallback: str) -> list[dict[str, Any]]:
     """One point per bucket (chat questions only) plus eval turns apart."""
     points = [{"t": iso(s), "label": bucket_label(s, w["hourly"]), "date": s.strftime("%Y-%m-%d"), "questions": 0,
                "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "eval_turns": 0, "_ms": [], "_lookups": [], "_first": None}
@@ -86,7 +86,7 @@ def series(turns: list[dict[str, Any]], w: dict[str, Any], price_in: float, pric
         p["questions"] += 1
         p["tokens_in"] += t["tokens_in"]
         p["tokens_out"] += t["tokens_out"]
-        p["cost"] += turn_cost(t, price_in, price_out)
+        p["cost"] += turn_cost(t, fallback)
         p["_first"] = p["_first"] or t["line"]
         if t["status"] == "ok":
             p["_ms"].append(t["ms"])
@@ -120,16 +120,16 @@ def tool_usage(agent_entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(out, key=lambda r: (-r["count"], r["tool"]))
 
 
-def usage_report(agent_entries: list[dict[str, Any]], now: datetime, range_: str, price_in: float, price_out: float) -> dict[str, Any]:
-    """`price_in` / `price_out`: the chat model's prices, for turn lines without a known `model=`."""
+def usage_report(agent_entries: list[dict[str, Any]], now: datetime, range_: str, fallback: str) -> dict[str, Any]:
+    """`fallback`: the chat model id, pricing turn lines without a known `model=`."""
     w = window(range_, now)
     turns = [t for t in parse_turns(agent_entries) if w["start"] <= t["moment"] < w["end"]]
     chat = [t for t in turns if is_question(t) and not t["eval"]]
-    points = series(turns, w, price_in, price_out)
+    points = series(turns, w, fallback)
     tin, tout = sum(t["tokens_in"] for t in chat), sum(t["tokens_out"] for t in chat)
-    cost = sum(turn_cost(t, price_in, price_out) for t in chat)
+    cost = sum(turn_cost(t, fallback) for t in chat)
     ev = [t for t in turns if t["eval"] and is_question(t)]
-    ev_cost = sum(turn_cost(t, price_in, price_out) for t in ev)
+    ev_cost = sum(turn_cost(t, fallback) for t in ev)
     src_pct, sourced, looked = answers_with_source(chat)
     ok_ms = [t["ms"] for t in chat if t["status"] == "ok"]
     errors = [t for t in chat if t["status"].startswith("error")]
@@ -173,7 +173,7 @@ def usage_report(agent_entries: list[dict[str, Any]], now: datetime, range_: str
     }
 
 
-def daily(agent_entries: list[dict[str, Any]], now: datetime, days: int, price_in: float, price_out: float) -> list[dict[str, Any]]:
+def daily(agent_entries: list[dict[str, Any]], now: datetime, days: int, fallback: str) -> list[dict[str, Any]]:
     """Per-day points (chat questions, source %, median ms, cost) for the Overview KPIs and the 14-day chart."""
     w = days_window(days, now)
-    return series(parse_turns(agent_entries), w, price_in, price_out)
+    return series(parse_turns(agent_entries), w, fallback)

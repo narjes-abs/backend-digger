@@ -5,6 +5,7 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
+from core.agent.runtime import AgentRuntime
 from core.config import get_settings
 from core.eval import simple_rag
 from core.eval.run_store import EvalRunStore
@@ -166,7 +167,7 @@ def test_tool_facts_carry_what_chunks_do_not():
 def test_agent_tool_facts_do_not_reach_precision_and_recall(stores, settings, monkeypatch, tmp_data_dir):
     from core.eval import runner
 
-    def fake_agent(item, row, run_id, env, state, lock):
+    def fake_agent(item, row, run_id, call, meter):
         row["answer"] = "Owner: Storefront"
         row["_facts"] = ["Tool result of who_owns(): Storefront"]
         return simple_rag.retrieve_contexts(item.question, ["hybrid"], 2, None, stores, settings)
@@ -180,7 +181,7 @@ def test_agent_tool_facts_do_not_reach_precision_and_recall(stores, settings, mo
 
     run = run_eval(EvalConfig(answerer="agent", groups=["retrieval", "ragas"]), "t", stores=stores, testset=ITEMS[:1],
                    store=EvalRunStore(tmp_data_dir / "e.sqlite", tmp_data_dir / "runs"), settings=settings,
-                   scorer=spy, agent_env={})
+                   scorer=spy, runtime=AgentRuntime(agent=None))
     row = run["rows"][0]
     assert row["tool_facts"] == ["Tool result of who_owns(): Storefront"]
     assert row["retrieved"] and "tool_facts" not in row["retrieved"][0]
@@ -193,19 +194,19 @@ def test_agent_without_crag_turns_corrective_rag_off(stores, settings, monkeypat
 
     seen = []
 
-    def fake_agent(item, row, run_id, env, state, lock):
-        seen.append(env.get("settings"))
+    def fake_agent(item, row, run_id, call, meter):
+        seen.append(call.settings)
         row["answer"] = "a"
         return []
 
     monkeypatch.setattr(runner, "_answer_with_agent", fake_agent)
     store = EvalRunStore(tmp_data_dir / "e.sqlite", tmp_data_dir / "runs")
     off = run_eval(EvalConfig(answerer="agent", crag=False, groups=["retrieval"]), "off", stores=stores, testset=ITEMS[:1],
-                   store=store, settings=settings, agent_env={})
+                   store=store, settings=settings, runtime=AgentRuntime(agent=None))
     assert seen[0].crag_drop_weak is False and seen[0].answer_max_attempts == 1
     assert off["config"]["crag"] is False
     on = run_eval(EvalConfig(answerer="agent", groups=["retrieval"]), "on", stores=stores, testset=ITEMS[:1],
-                  store=store, settings=settings, agent_env={})
+                  store=store, settings=settings, runtime=AgentRuntime(agent=None))
     assert seen[1] is None and on["config"]["crag"] is True  # the profile's own CRAG settings apply
     plain = run_eval(EvalConfig(answerer="none", groups=["retrieval"]), "none", stores=stores, testset=ITEMS[:1],
                      store=store, settings=settings)
@@ -404,3 +405,77 @@ def test_lines_written_while_a_run_answers_carry_the_run(stores, settings, tmp_d
     finally:
         reset_loggers()
     assert entries and all(e["fields"].get("run_id") == "run-e" for e in entries)
+
+
+def test_run_meter_stops_at_the_cost_cap_and_reports_progress():
+    from core.eval.runner import RunMeter
+    from core.llm.registry import cost
+
+    model = "openai/gpt-5-mini"
+    one = cost(model, 1_000_000, 0, model)
+    ticks = []
+    meter = RunMeter(3, model, "judge-x", max_cost_usd=one * 1.5, report=lambda d, t: ticks.append((d, t)))
+    meter.add(model, 1_000_000, 0)
+    meter.check_cap()
+    meter.tick()
+    assert meter.stopped is None and ticks == [(1, 3)]
+    meter.add(model, 1_000_000, 0)
+    meter.check_cap()
+    reason = f"cost cap ${one * 1.5:.2f} exceeded (about ${2 * one:.3f} spent)"
+    assert meter.stopped == reason
+    meter.add(model, 1_000_000, 0)
+    meter.check_cap()
+    meter.tick()
+    assert meter.stopped == reason and ticks == [(1, 3), (2, 3)] and meter.done == 2  # the first reason stays
+    assert meter.tokens() == {"input": 3_000_000, "output": 0} and meter.spent() == pytest.approx(3 * one)
+
+
+def test_run_meter_counts_the_handlers_and_never_stops_without_a_cap():
+    from core.eval.runner import RunMeter
+    from core.llm.registry import cost
+
+    meter = RunMeter(1, "openai/gpt-5-mini", "openai/gpt-4.1-mini")
+    meter.judge.usage_metadata = {"openai/gpt-4.1-mini": {"input_tokens": 1000, "output_tokens": 10}}
+    meter.translate.usage_metadata = {"openai/gpt-5-mini": {"input_tokens": 200, "output_tokens": 20}}
+    meter.add(None, 5, 5)  # unknown model: priced as the answer model
+    meter.check_cap()
+    assert meter.stopped is None and meter.tokens() == {"input": 1205, "output": 35}
+    assert meter.spent() == pytest.approx(cost("openai/gpt-4.1-mini", 1000, 10, "x") + cost("openai/gpt-5-mini", 205, 25, "x"))
+
+
+def test_plan_records_only_the_parts_the_run_uses(settings):
+    from core.eval.runner import plan_run
+
+    plan = plan_run({"answerer": "none", "groups": ["retrieval"]}, settings, ITEMS)
+    assert not plan.answers and plan.steps == 2 and plan.metric_names() == ["hit_at_k", "recall_at_k", "mrr"]
+    rec = plan.config_record()
+    assert rec["chat_model"] is None and rec["judge_model"] is None and rec["crag"] is None and rec["k"] == settings.retrieval_k
+    plan = plan_run({"groups": ["ragas"], "ragas_metrics": ["faithfulness"]}, settings, ITEMS)
+    assert plan.generate and plan.steps == 4 and plan.config_record()["ragas_metrics"] == ["faithfulness"]
+    assert plan.config_record()["chat_model"] == "chat-x" and plan.config_record()["judge_model"] == "judge-x"
+
+
+def test_agent_run_builds_the_eval_runtime_and_counts_its_translator(stores, settings, monkeypatch):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from core.eval import runner
+
+    built, seen = {}, []
+
+    def fake_build(use, s, *, checkpointer, llm_callbacks=None, keyword=None, records=None):
+        built.update(use=use, settings=s, checkpointer=checkpointer, callbacks=llm_callbacks)
+        return AgentRuntime(agent=None)
+
+    def fake_agent(item, row, run_id, call, meter):
+        seen.append((call, meter))
+        row["answer"] = "a"
+        return []
+
+    monkeypatch.setattr(runner, "build_runtime", fake_build)
+    monkeypatch.setattr(runner, "_answer_with_agent", fake_agent)
+    run = run_eval(EvalConfig(answerer="agent", groups=["retrieval"]), "t", stores=stores, testset=ITEMS[:1], settings=settings)
+    call, meter = seen[0]
+    assert built["use"] == "eval_answer" and built["checkpointer"] is InMemorySaver
+    assert built["callbacks"] == [meter.translate]  # the translator's tokens reach the run's cost
+    assert call.settings is built["settings"] and call.settings.llm_eval_answer_model == "chat-x"
+    assert call.profile_id == run["config"]["profile"]["id"]

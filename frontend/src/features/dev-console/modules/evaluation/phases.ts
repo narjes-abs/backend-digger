@@ -1,4 +1,4 @@
-import { metricInfo } from './eval-logic'
+import { metricInfo } from './metric-catalog'
 import type { CompareManyResult } from './eval-types'
 
 export interface PhaseGroup { id: string; label: string; metrics: string[] }

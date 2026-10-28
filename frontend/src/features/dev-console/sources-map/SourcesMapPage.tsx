@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { formatScore } from '../../../api/format'
 import { ALL_MODES, getVectorMap, isRealDevApi, searchRetrieval, useBackendStatus } from '../../../api/dev-real'
 import type { RetrievalMode, VectorMap } from '../../../api/dev-real'
 import { Callout, Fold, StatusTag, SwatchList, Tile, TileGrid, tileAt } from '../../../design-system'
@@ -145,7 +146,7 @@ function Ask({ origin, points, hits, onHits, onPickSource }: { origin: 'real' | 
             <li key={h.id}>
               <span className="sm-hits__rank">{h.rank}</span>
               <button type="button" className="dc-btn dc-btn--ghost" onClick={() => onPickSource(h.source)}>{h.source}</button>
-              <span className="dc-faint">{h.score.toFixed(2)}</span>
+              <span className="dc-faint">{formatScore(h.score)}</span>
             </li>
           ))}
         </ol>

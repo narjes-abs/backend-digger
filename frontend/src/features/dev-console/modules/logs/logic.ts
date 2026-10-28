@@ -25,8 +25,4 @@ export function tailStart(total: number, size = RAW_PAGE): number {
   return Math.max(1, total - size + 1)
 }
 
-export function formatShare(n: number): string {
-  return `${Number.isInteger(n) ? n : n.toFixed(1)}%`
-}
-
 export { runTitle } from '../../../../design-system'

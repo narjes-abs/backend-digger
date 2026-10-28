@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { metricLabel } from './eval-logic'
+import { metricLabel } from './metric-catalog'
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
-import { MAX_RUNS, canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText, lineSeries, bestByGroup, hoverCard, minAcceptable, shortModel, pickWinner, runJudge } from './multi-compare'
+import { MAX_RUNS, canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText, lineSeries, bestByGroup, hoverCard, minAcceptable, shortModel, runJudge } from './multi-compare'
 
 const run = (id: string, at: string, over: Partial<EvalRun> = {}): EvalRun => ({
   run_id: id, label: id, started_at: at, status: 'done', testset: 'ts1', config: { answerer: 'simple_rag', modes: [], k: 8, groups: [] }, ...over,
@@ -129,21 +129,6 @@ describe('shortModel', () => {
     expect(shortModel('gpt-5-mini')).toBe('gpt-5-mini')
     expect(shortModel('jev/openai/gpt-5-mini')).toBe('jev/gpt-5-mini')
     expect(shortModel('jev')).toBe('jev')
-  })
-})
-
-describe('pickWinner', () => {
-  const mk = (id: string, passes: boolean, m: Record<string, number>, overall: number): ManyRun => ({ run_id: id, label: id, started_at: '', answer_model: null, judge_model: null, answer_format: 'x', testset: null, questions: 1, metrics: m, overall, passes, bad_metrics: [], cost_per_question: null })
-  const res = (runs: ManyRun[]): CompareManyResult => ({ runs, shared_metrics: ['hit_at_k', 'faithfulness'], best_by_metric: {}, winner: null, warnings: [] })
-  const a = mk('a', true, { hit_at_k: 0.95, faithfulness: 0.65 }, 0.8)   // wins 1 metric, weakest 65
-  const b = mk('b', true, { hit_at_k: 0.8, faithfulness: 0.8 }, 0.8)     // wins 1 metric, weakest 80
-  const c = mk('c', false, { hit_at_k: 0.99, faithfulness: 0.99 }, 0.99) // fails the gate
-  it('ignores runs that fail the gate', () => { expect(pickWinner(res([c, a, b]), 'top')).not.toBe('c') })
-  it('has no winner when nobody passes', () => { expect(pickWinner(res([c]), 'balanced')).toBeNull() })
-  it('balanced picks the best weakest node', () => { expect(pickWinner(res([a, b]), 'balanced')).toBe('b') })
-  it('top scorer picks the most metric wins, ties to the higher overall', () => {
-    const d = mk('d', true, { hit_at_k: 0.97, faithfulness: 0.85 }, 0.9)
-    expect(pickWinner(res([a, b, d]), 'top')).toBe('d')
   })
 })
 
