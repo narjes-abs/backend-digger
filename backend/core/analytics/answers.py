@@ -11,15 +11,12 @@ from typing import Any
 
 from core.agent.check import GENERATION, RETRIEVAL
 from core.analytics._common import (
-    bucket_index,
-    bucket_label,
-    bucket_starts,
     log_ref,
     pct,
-    window,
 )
 from core.logs.reader import parse_time
 from core.timeutil import iso_ms as iso
+from core.timewindow import range_window
 
 CHECKED = ("pass", "retried", "partial")
 FEEDBACK_ROWS = 50
@@ -103,19 +100,19 @@ def _window_rows(feedback: Any, start: datetime, end: datetime) -> tuple[list[di
 
 
 def answers_report(feedback: Any, now: datetime, range_: str) -> dict[str, Any]:
-    w = window(range_, now)
-    span = w["end"] - w["start"]
-    answers, ratings = _window_rows(feedback, w["start"], w["end"])
-    prev_answers, prev_ratings = _window_rows(feedback, w["start"] - span, w["start"])
+    w = range_window(range_, now)
+    span = w.end - w.start
+    answers, ratings = _window_rows(feedback, w.start, w.end)
+    prev_answers, prev_ratings = _window_rows(feedback, w.start - span, w.start)
     cur, prev = totals(answers, ratings), totals(prev_answers, prev_ratings)
 
-    points = [{"t": iso(s), "label": bucket_label(s, w["hourly"]), "turns": 0, "pass_first": 0, "retried": 0,
-               "partial": 0, "skipped": 0} for s in bucket_starts(w)]
+    points = [{"t": iso(s), "label": w.label(s), "turns": 0, "pass_first": 0, "retried": 0,
+               "partial": 0, "skipped": 0} for s in w.starts()]
     key = {"pass": "pass_first", "retried": "retried", "partial": "partial", "skipped": "skipped"}
     reasons: dict[str, dict[str, Any]] = {}
     for a in answers:
         moment = parse_time(a.get("created_at") or "")
-        i = bucket_index(moment, w) if moment else None
+        i = w.index(moment) if moment else None
         if i is not None:
             points[i]["turns"] += 1
             if a.get("check_status") in key:

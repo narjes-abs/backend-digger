@@ -1,5 +1,5 @@
 /** Browser voice for the assistant: Web Speech API only (no keys, no packages). Recognition and synthesis are separate. */
-import { takeSentences } from './assistant-logic'
+import { takeSentences } from './speech'
 
 interface RecAlt { transcript: string }
 interface RecResult { isFinal: boolean; 0: RecAlt; length: number }

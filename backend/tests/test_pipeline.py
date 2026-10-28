@@ -1,5 +1,7 @@
 import dataclasses
 import json
+import logging
+import re
 import shutil
 import threading
 import time
@@ -526,3 +528,75 @@ def test_step_delay_default_is_off_and_clamped(env, docs_dir, monkeypatch):
     run(env, docs_dir / "a.md")
     assert sleeps == []
     assert [clamp_step_delay(v) for v in (-1, 0, 1.2, 99, "x", None, float("nan"))] == [0.0, 0.0, 1.2, 5.0, 0.0, 0.0, 0.0]
+
+
+# pinned: exact events and log lines of a run, so the pipeline can be restructured without drift
+JSON_ERR = "invalid JSON at line 1 column 2: Expecting property name enclosed in double quotes"
+
+
+def _lines(env, name: str, run_id: str) -> list[str]:
+    for h in logging.getLogger(f"backend_digger.{name}").handlers:
+        h.flush()
+    out = []
+    for line in (env["logs"] / f"{name}.log").read_text().splitlines():
+        line = re.sub(r"^\S+ ", "", line).replace(run_id, "RUN")  # drop the timestamp
+        out.append(re.sub(r"\bms=[\d.]+", "ms=N", line))
+    return out
+
+
+def test_two_file_run_with_one_failure_pins_events_and_log_lines(env, tmp_path, monkeypatch):
+    monkeypatch.setenv("INGEST_FILE_WORKERS", "1")
+    d = tmp_path / "docs"
+    d.mkdir()
+    (d / "bad.json").write_text("{not json")  # sorted first, so the failure comes before the good file
+    (d / "good.txt").write_text("Payments are captured after authorization. " * 40)
+    events = run(env, [d], root=d)
+    run_id = env["record_store"].query("ingest_runs")[0]["run_id"]
+
+    got = [(e.type, *(getattr(e.data, k) for k in ("file", "stage", "status", "done", "total", "message")))
+           if e.type == "ingest_progress" else (e.type, e.data.file, e.data.code, e.data.message)
+           for e in events[:-1]]
+    waiting = [("ingest_progress", f, s, "waiting", 0, 0, "")
+               for f in ("bad.json",) for s in ("loading", "chunking", "embedding", "writing_vectors", "saving")]
+    good_waiting = [t[:1] + ("good.txt",) + t[2:] for t in waiting]
+    assert got == [
+        ("ingest_progress", "bad.json", "received", "done", 0, 0, "9 bytes"),
+        *waiting,
+        ("ingest_progress", "bad.json", "loading", "running", 0, 0, ""),
+        ("ingest_progress", "bad.json", "loading", "failed", 0, 0, JSON_ERR),
+        ("ingest_error", "bad.json", "parse_failed", JSON_ERR),
+        ("ingest_progress", "good.txt", "received", "done", 0, 0, "1720 bytes"),
+        *good_waiting,
+        ("ingest_progress", "good.txt", "loading", "running", 0, 0, ""),
+        ("ingest_progress", "good.txt", "loading", "done", 0, 0, "1 section(s)"),
+        ("ingest_progress", "good.txt", "chunking", "running", 0, 0, ""),
+        ("ingest_progress", "good.txt", "chunking", "done", 3, 3, "3 chunks"),
+        ("ingest_progress", "good.txt", "embedding", "running", 0, 3, ""),
+        ("ingest_progress", "good.txt", "embedding", "running", 3, 3, ""),
+        ("ingest_progress", "good.txt", "embedding", "done", 3, 3, ""),
+        ("ingest_progress", "good.txt", "writing_vectors", "running", 0, 3, ""),
+        ("ingest_progress", "good.txt", "writing_vectors", "done", 3, 3, ""),
+        ("ingest_progress", "good.txt", "saving", "running", 0, 0, ""),
+        ("ingest_progress", "good.txt", "saving", "done", 0, 0, ""),
+    ]
+    assert (events[-1].type, events[-1].data.model_dump()) == ("ingest_done", {"files": 2, "chunks": 3, "failed": 1})
+
+    assert _lines(env, "ingest", run_id) == [
+        'INFO  [ingest] run started run_id=RUN name="Uploaded files" files=2',
+        "INFO  [ingest] stage done run_id=RUN file=bad.json stage=received ms=N size=9 phase=Receiving",
+        (f'ERROR [ingest] file failed run_id=RUN file=bad.json stage=loading code=parse_failed error="{JSON_ERR}"'
+         " failed_dir=failed/RUN/bad.json ms=N phase=Loading"),
+        "INFO  [ingest] stage done run_id=RUN file=good.txt stage=received ms=N size=1720 phase=Receiving",
+        "INFO  [ingest] stage done run_id=RUN file=good.txt stage=loading ms=N sections=1 phase=Loading",
+        "INFO  [ingest] stage done run_id=RUN file=good.txt stage=chunking ms=N chunks=3 skipped=0 flagged=0 phase=Chunking",
+        "INFO  [ingest] embedding batch run_id=RUN file=good.txt done=3 total=3 chars=1933 phase=Embedding",
+        "INFO  [ingest] stage done run_id=RUN file=good.txt stage=embedding ms=N chunks=3 phase=Embedding",
+        'INFO  [ingest] stage done run_id=RUN file=good.txt stage=writing_vectors ms=N chunks=3 phase="Vector store"',
+        "INFO  [ingest] stage done run_id=RUN file=good.txt stage=saving ms=N phase=Saving",
+        "INFO  [ingest] file done run_id=RUN file=good.txt chunks=3 ms=N",
+        "INFO  [ingest] run finished run_id=RUN files=2 chunks=3 failed=1 ms=N",
+    ]
+    assert _lines(env, "guards", run_id) == [
+        f"INFO  [guards] chunk checked run_id=RUN file=good.txt chunk={i} result=pass rules=- ms=N phase=Guards"
+        for i in range(3)
+    ]

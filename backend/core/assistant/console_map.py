@@ -1,7 +1,7 @@
 """The console map: pages, tabs and highlightable targets of the developer console, as the frontend describes them.
 
-The frontend writes `frontend/src/features/dev-console/assistant/console-map.json`; it is read at request time (so a
-rebuilt map is picked up without a restart) and may be missing, in which case only the built-in module list is used.
+The frontend writes the map file; the API layer passes its path in. It is read at request time (so a rebuilt map is
+picked up without a restart) and may be missing or not given, in which case only the built-in module list is used.
 Tolerant shape: `{"modules": [{"id", "label", "route", "tabs": [{"id", "label", "query", "targets": [...]}],
 "targets": [{"id", "label", "description", "params"}]}]}`; unknown fields are ignored. A target's optional `params` are
 the route query parameters needed to see it (e.g. `{"tab": "runs", "run": "latest"}` for a tile that only exists in an
@@ -14,15 +14,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from core.config import REPO_DIR
-
-MAP_PATH = "frontend/src/features/dev-console/assistant/console-map.json"
 BUILTIN_MODULES = ("overview", "ingest", "pipeline", "testlab", "evaluation", "vectors", "reports", "logs", "diagrams")
 
 
-def load_console_map(root: Path | None = None) -> dict[str, Any]:
+def load_console_map(path: Path | None = None) -> dict[str, Any]:
+    """The map file at `path` (None, missing or unreadable -> empty map)."""
+    if path is None:
+        return {}
     try:
-        data = json.loads((Path(root or REPO_DIR) / MAP_PATH).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}

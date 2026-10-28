@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { createClient, currentScenarioName, getScenario, SCENARIO_NAMES } from '../../api/client'
+import { canPickScenario, createClient, currentScenarioName, getScenario, SCENARIO_NAMES } from '../../api/client'
 import type { ScenarioName } from '../../api/client'
 import type { AnswerData, ChatEvent, FieldSpec, HeaderSpec, RequestSpec, ResponseSpec, ResultData } from '../../api/types'
 import { GraphCanvas } from './graph/GraphCanvas'
@@ -316,7 +316,7 @@ export function ChatPage() {
         </div>
 
         <div className="topbar__right">
-          {import.meta.env.VITE_API_MODE !== 'real' && (
+          {canPickScenario() && (
             <label className="field">
               <span className="field__label">Scenario</span>
               <select value={scenario} onChange={(e) => changeScenario(e.target.value as ScenarioName)}>

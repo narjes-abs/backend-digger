@@ -1,49 +1,17 @@
-"""Shared helpers of the analytics functions: time windows, log loading, small maths. Pure, no web code."""
+"""Shared helpers of the analytics functions: log loading, small maths (windows: core.timewindow). Pure, no web code."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from core.logs import reader
 from core.logs.area_logger import AREAS
 
-RANGES = ("24h", "7d", "30d")
-_COUNT = {"24h": 24, "7d": 7, "30d": 30}
 RETRIEVAL_TOOLS = ("search_knowledge_base", "find_api", "who_owns", "suggest_missing_api")
 
 
 def now_utc(now: datetime | None = None) -> datetime:
     return (now or datetime.now(UTC)).astimezone(UTC)
-
-
-
-
-def window(range_: str, now: datetime) -> dict[str, Any]:
-    """Buckets of a report range: hours for 24h, days for 7d and 30d; the last bucket holds `now`."""
-    if range_ not in _COUNT:
-        raise ValueError(f"unknown range {range_!r}; expected one of {', '.join(RANGES)}")
-    return days_window(_COUNT[range_], now, hourly=range_ == "24h")
-
-
-def days_window(count: int, now: datetime, hourly: bool = False) -> dict[str, Any]:
-    step = timedelta(hours=1) if hourly else timedelta(days=1)
-    floor = now.replace(minute=0, second=0, microsecond=0) if hourly else now.replace(hour=0, minute=0, second=0, microsecond=0)
-    end = floor + step
-    return {"start": end - step * count, "end": end, "step": step, "count": count, "hourly": hourly}
-
-
-def bucket_starts(w: dict[str, Any]) -> list[datetime]:
-    return [w["start"] + w["step"] * i for i in range(w["count"])]
-
-
-def bucket_label(moment: datetime, hourly: bool) -> str:
-    return moment.strftime("%H:00" if hourly else "%m-%d")
-
-
-def bucket_index(moment: datetime, w: dict[str, Any]) -> int | None:
-    if not (w["start"] <= moment < w["end"]):
-        return None
-    return int((moment - w["start"]) / w["step"])
 
 
 def load_entries(areas: tuple[str, ...] | list[str], since: datetime | None, until: datetime | None = None,

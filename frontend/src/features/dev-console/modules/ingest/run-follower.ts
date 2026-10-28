@@ -4,7 +4,7 @@ import { getVectorMap } from '../../../../api/dev-real'
 import type { VectorMap } from '../../../../api/dev-real'
 import type { IngestEvent, IngestRunRecord } from '../../../../api/dev-types'
 import { applyIngestEvent } from '../../../../api/dev-logic'
-import { streamRunEvents } from './ingest-api'
+import { streamRunEvents } from '../../../../api/ingest-api'
 import { MAP_REFETCH_MS, NEW_RING_MS, changesChunks, newIds, refetchDue } from './map/map-live'
 
 export interface FollowState {

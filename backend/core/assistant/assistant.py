@@ -141,11 +141,12 @@ def build_assistant_agent(checkpointer: Any, tools: list[Any], model: Any, max_t
                                     ToolCallLimitMiddleware(run_limit=limit, exit_behavior="continue")])
 
 
-def default_index() -> ProjectIndex:
-    """The shared project index (built once; needs the embedding key only when it embeds or searches)."""
+def default_index(frontend_root: str | None = None) -> ProjectIndex:
+    """The shared project index (built once; needs the embedding key only when it embeds or searches).
+    `frontend_root` is the repo-relative folder whose .ts/.tsx files are indexed (None -> no frontend files)."""
     with _lock:
         if "index" not in _runtime:
-            _runtime["index"] = build_default_index()
+            _runtime["index"] = build_default_index(frontend_root=frontend_root)
         return _runtime["index"]
 
 
@@ -172,13 +173,13 @@ def _assistant_settings() -> Settings:
         return get_settings()
 
 
-def _default_runtime(settings: Settings | None = None) -> dict[str, Any]:
+def _default_runtime(settings: Settings | None = None, frontend_root: str | None = None) -> dict[str, Any]:
     """Agent and model of the `assistant` LLM use, rebuilt when the active profile changes its model, backup or
     effort (the shared index and checkpointer stay)."""
     from core.agent.model import make_use_model, make_use_pair
     from core.llm.registry import model_for
 
-    index = default_index()
+    index = default_index(frontend_root)
     settings = settings or _assistant_settings()
     key = model_for(settings, "assistant")
     with _lock:
@@ -278,7 +279,7 @@ class _Turn:
 
 def chat(session_id: str, message: str, page: PageContext | dict | None = None, *, voice: bool = False,
          agent: Any = None, llm: Any = None, settings: Settings | None = None,
-         console_root: Path | None = None) -> Iterator[ChatEvent]:
+         console_map_path: Path | None = None, frontend_root: str | None = None) -> Iterator[ChatEvent]:
     """Answer `message` for the developer on `page`. `agent` and `llm` default to the real ones (built on first use);
     tests pass a fake agent (and `llm=None` for heuristic follow-ups)."""
     turn = _Turn(session_id)
@@ -286,7 +287,7 @@ def chat(session_id: str, message: str, page: PageContext | dict | None = None, 
     page = PageContext(**page) if isinstance(page, dict) else page
     recorder = new_recorder()
     try:
-        inner = _run(turn, message, page, agent, llm, settings or get_settings(), voice, console_root)
+        inner = _run(turn, message, page, agent, llm, settings or get_settings(), voice, console_map_path, frontend_root)
         while True:  # the recorder notes which model answered (main or backup)
             with use_recorder(recorder):
                 try:
@@ -312,19 +313,19 @@ def chat(session_id: str, message: str, page: PageContext | dict | None = None, 
 
 
 def _run(turn: _Turn, message: str, page: PageContext | None, agent: Any, llm: Any, settings: Settings,
-         voice: bool = False, console_root: Path | None = None) -> Iterator[ChatEvent]:
+         voice: bool = False, console_map_path: Path | None = None, frontend_root: str | None = None) -> Iterator[ChatEvent]:
     question = validate_question(message, settings)
     if agent is None:
         from core.llm.jev import resolve
 
-        rt = _default_runtime(resolve(_assistant_settings(), "assistant", question))  # jev: picked per question
+        rt = _default_runtime(resolve(_assistant_settings(), "assistant", question), frontend_root)  # jev: picked per question
         agent, llm = rt["agent"], llm or rt["llm"]
     config = {"configurable": {"thread_id": thread_id(turn.session_id), "page_targets": [{"id": i, "label": l} for i, l in _targets(page).items()]},
               "recursion_limit": RECURSION_LIMIT}
     yield turn.ev(StatusEvent, StatusData(stage="thinking", label="Thinking about your question"))
     note = ""
     if FIND_REQUEST.search(question):  # act first: navigate + highlight without waiting for the model
-        matches = CM.search_map(CM.load_console_map(console_root), question)
+        matches = CM.search_map(CM.load_console_map(console_map_path), question)
         actions, note = _find_actions(turn, matches, page)
         for action in actions:
             yield turn.ev(UiActionEvent, action)

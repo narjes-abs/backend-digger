@@ -27,15 +27,13 @@ from core.eval.compare import compare, compare_many, load_for_compare
 from core.eval.run_store import EvalRunStore
 from core.eval.runner import EvalConfig, start_run
 from core.eval.testset import TestItem, load_testset, save_testset
+from core.ingest.failed import list_failed
 from core.ingest.feeds import list_feeds
-from core.ingest.quarantine import safe_name
-from core.llm.registry import models_payload, price
 from core.logs import get_logger, log_event
-from core.logs.reader import run_index
 from core.logs.run_context import bind_iter
 from core.profiles import ProfileNotFound, resolve_settings
 from core.retrieval import SearchMode, SearchReport, Stores, search
-from core.retrieval.modes import default_mode, enabled_modes
+from core.retrieval.config_view import config_payload
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
 from core.storage.feedback_store import FeedbackStore
 from core.tools._common import set_default_stores
@@ -118,24 +116,7 @@ def create_app() -> FastAPI:
             s = resolve_settings(profile_id)  # the given profile, else the active one
         except ProfileNotFound:
             raise HTTPException(status_code=404, detail=f"profile not found: {profile_id}")
-        chat_in, chat_out = price(s.chat_model)
-        judge_in, judge_out = price(s.llm_eval_judge_model, s.chat_model)
-        models = models_payload()
-        return {
-            "modes": [m.value for m in enabled_modes(s)],
-            "default_mode": default_mode(s).value,
-            "k": s.retrieval_k,
-            "fusion_weight": s.fusion_weight,
-            "prices": {  # flat fields: the chat and judge models' registry prices (kept for older clients)
-                "chat_in": chat_in, "chat_out": chat_out, "judge_in": judge_in, "judge_out": judge_out,
-                "unit": "usd_per_1m_tokens", "chat_model": s.chat_model, "judge_model": s.llm_eval_judge_model,
-                "models": models,
-            },
-            "models": models,  # the registry: [{id, label, price_in, price_out}]
-            "eval_defaults": {  # what a new evaluation run starts with (the run picks its own models)
-                part: {"model": getattr(s, f"llm_eval_{part}_model"), "backup": getattr(s, f"llm_eval_{part}_backup"),
-                       "effort": getattr(s, f"llm_eval_{part}_effort")} for part in ("answer", "judge")},
-        }
+        return config_payload(s)
 
     @app.post("/retrieval/search", response_model=SearchReport)
     def retrieval_search(body: SearchRequest, request: Request):
@@ -165,20 +146,7 @@ def create_app() -> FastAPI:
 
     @app.get("/ingest/failed")
     def ingest_failed(request: Request):
-        settings = get_settings()
-        records = request.app.state.records
-        errors = records.query("ingest_errors", order_by="at DESC")
-        flags = records.query("ingest_flags", order_by="at DESC")
-        for f in flags:  # flags are stored without a folder; it follows the quarantine layout
-            rel = f"{settings.failed_dir.name}/{f['run_id']}/{safe_name(f['file'])}"
-            f["failed_dir"] = rel if (settings.failed_dir / f["run_id"] / safe_name(f["file"])).is_dir() else None
-        for e in errors:
-            e["failed_dir"] = e.get("failed_dir") or None
-        names = run_index()
-        for item in (*errors, *flags):
-            item["files"] = _files_in(settings.data_dir, settings.failed_dir, item["failed_dir"])
-            item.update(names.get(item["run_id"], {"run_name": "", "source": ""}))  # the run's label, from the logs
-        return {"errors": errors, "flags": flags}
+        return list_failed(request.app.state.records)
 
     @app.get("/ingest/failed/file")
     def ingest_failed_file(path: str = Query(min_length=1, max_length=500)):
@@ -271,17 +239,6 @@ def _serve_under(folder: Path, path: str) -> FileResponse:
         raise HTTPException(404, "File not found")
     media = "application/octet-stream" if target.suffix.lower() in _UNSAFE_TYPES else None
     return FileResponse(target, media_type=media, headers={"X-Content-Type-Options": "nosniff"})
-
-
-def _files_in(data_dir: Path, failed_dir: Path, rel: str | None) -> list[str]:
-    """Files inside a quarantine folder, as paths relative to the data dir (usable with /ingest/failed/file)."""
-    if not rel:
-        return []
-    folder = (data_dir / rel).resolve()
-    if not folder.is_relative_to(failed_dir.resolve()) or not folder.is_dir():
-        return []
-    base = data_dir.resolve()
-    return sorted(p.relative_to(base).as_posix() for p in folder.iterdir() if p.is_file())
 
 
 app = create_app()

@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { buildSnapshot, MAX_TARGETS, snapshotKey } from './assistant-logic'
-import type { PageSnapshot } from './assistant-logic'
+import type { PageSnapshot } from '../../../api/assistant-types'
+import { buildSnapshot, MAX_TARGETS, snapshotKey } from './snapshot'
 
 export interface PageInput {
   /** tab id as in the address (?tab=...); '' when the module has no tabs */

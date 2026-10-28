@@ -91,6 +91,11 @@ export function createHttpClient(baseUrl: string): ChatClient {
   }
 }
 
+/** True when the chat runs on the demo scenarios, so the page offers the scenario picker. */
+export function canPickScenario(): boolean {
+  return import.meta.env.VITE_API_MODE !== 'real'
+}
+
 export function createClient(): ChatClient {
   const mode = import.meta.env.VITE_API_MODE ?? 'mock'
   if (mode === 'mock') return createMockClient()

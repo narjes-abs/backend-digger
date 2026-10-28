@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { tryParse } from './query-lang'
-import { applySuggestion, chipsOf, removeChip, suggest, type Chip, type SuggestContext, type Suggestion } from './query-ui'
+import { applySuggestion, chipsOf, removeChip, suggest, tryParse, type Chip, type SuggestContext, type Suggestion } from './query'
 
 const KIND_LABEL: Record<Suggestion['kind'], string> = { field: 'field', operator: 'operator', value: 'value', keyword: 'keyword', recent: 'recent', example: 'saved' }
 

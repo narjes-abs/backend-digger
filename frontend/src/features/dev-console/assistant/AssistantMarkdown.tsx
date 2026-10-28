@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
-import { parseMarkdown } from './assistant-logic'
-import type { Inline } from './assistant-logic'
+import { parseMarkdown } from './markdown'
+import type { Inline } from './markdown'
 
 function Inlines({ items, onNavigate, onTarget }: { items: Inline[]; onNavigate: (href: string) => void; onTarget: (id: string) => void }) {
   return (

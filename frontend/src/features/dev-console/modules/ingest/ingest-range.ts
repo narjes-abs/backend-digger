@@ -3,7 +3,7 @@ import type { Feed } from '../../../../api/dev-types'
 import type { IngestFailed } from '../../../../api/dev-real'
 import { inRange, RANGE_TEXT } from './map/map-filter'
 import type { TimeRange } from './map/map-filter'
-import type { LiveDocument, LiveDocStatus, LiveSource } from './ingest-logic'
+import type { LiveDocument, LiveDocStatus, LiveSource } from '../../../../api/ingest-types'
 
 export type { TimeRange }
 export const RANGE_OPTIONS: Array<{ value: TimeRange; label: string }> = [

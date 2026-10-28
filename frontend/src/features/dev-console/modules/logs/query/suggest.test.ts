@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applySuggestion, chipsOf, filterTerm, pushRecent, removeChip, SAVED_QUERIES, suggest, summarize, summaryLine, toggleTerm, valueText, type SuggestContext } from './query-ui'
-import { tryParse, type QueryEntry } from './query-lang'
+import { applySuggestion, chipsOf, filterTerm, removeChip, SAVED_QUERIES, suggest, summarize, summaryLine, toggleTerm, valueText, type SuggestContext } from './suggest'
+import { tryParse, type QueryEntry } from './lang'
 
 const ctx: SuggestContext = {
   fields: [
@@ -106,15 +106,6 @@ describe('filter terms', () => {
     const next = toggleTerm('a OR b', 'level:error')
     expect(next).toBe('(a OR b) level:error')
     expect(tryParse(next).ast?.t).toBe('and')
-  })
-  it('keeps the last 8 distinct recent queries, newest first', () => {
-    let r: string[] = []
-    for (let i = 0; i < 10; i++) r = pushRecent(r, `q${i}`)
-    r = pushRecent(r, 'q5')
-    expect(r).toHaveLength(8)
-    expect(r[0]).toBe('q5')
-    expect(r.filter((x) => x === 'q5')).toHaveLength(1)
-    expect(pushRecent(r, '  ')).toBe(r)
   })
 })
 

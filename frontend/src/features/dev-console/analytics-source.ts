@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useBackendStatus } from '../../api/dev-real'
+import { useBackendStatus } from './useBackendStatus'
 
 export interface LiveResult<T> {
   /** false until the backend check and (when online) the request are done */

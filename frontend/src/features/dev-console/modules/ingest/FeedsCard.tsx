@@ -3,8 +3,8 @@ import type { Feed, FeedFile, FeedFileStatus } from '../../../../api/dev-types'
 import { formatAgo } from '../../../../api/dev-logic'
 import { RawLogLink } from '../../components'
 import { useDevClient } from '../../context'
-import { DEV_API_URL, isRealDevApi } from '../../../../api/dev-real'
-import { CATEGORY_LABEL, FEEDS_PAGE, FILES_PAGE, failedErrorUrl, feedActions, feedCounts, fileActions, groupByCategory, rawFileUrl, showCategoryHeadings } from './feeds-logic'
+import { feedFileHref } from '../../../../api/ingest-api'
+import { CATEGORY_LABEL, FEEDS_PAGE, FILES_PAGE, feedActions, feedCounts, fileActions, groupByCategory, showCategoryHeadings } from './feeds-logic'
 import { batchLog, errorLineLog } from './logrefs'
 import { emptyText, feedsInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
@@ -145,8 +145,8 @@ function FileActions({ file, onPath }: { file: FeedFile; onPath: (label: string,
         if (a.id === 'error-line') return <RawLogLink key={a.id} log={errorLineLog(file)} className={actionLinkClass()}>{a.label}</RawLogLink>
         const original = a.id === 'original'
         const path = (original ? file.raw_path : file.failed_dir) ?? ''
-        if (isRealDevApi()) {
-          const href = original ? rawFileUrl(DEV_API_URL, path) : failedErrorUrl(DEV_API_URL, path)
+        const href = feedFileHref(original ? 'original' : 'failed', path)
+        if (href) {
           return <a key={a.id} href={href} target="_blank" rel="noopener noreferrer" className={actionLinkClass()}>{a.label}</a>
         }
         return <ActionLink key={a.id} aria-label={`${a.label}: ${file.name}`} onClick={() => onPath(`${original ? 'Original' : 'Failed copy'} of ${file.name}`, path)}>{a.label}</ActionLink>

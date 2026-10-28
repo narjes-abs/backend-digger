@@ -8,10 +8,15 @@ from fastapi.responses import StreamingResponse
 
 from core.assistant import assistant as A
 from core.assistant.project_index import default_manifest_path, index_status
+from core.config import REPO_DIR
 from core.logs import get_logger, log_event
 from core.logs.run_context import bind_iter
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+
+# Where the console's files live in this repository; core/assistant takes them as arguments.
+FRONTEND_ROOT = "frontend/src/features/dev-console/"
+CONSOLE_MAP_PATH = REPO_DIR / FRONTEND_ROOT / "assistant" / "console-map.json"
 
 
 def _sse(body: A.AssistantRequest, kwargs: dict[str, Any]):
@@ -30,7 +35,8 @@ def _sse(body: A.AssistantRequest, kwargs: dict[str, Any]):
 
 @router.post("/chat")
 def assistant_chat(body: A.AssistantRequest, request: Request):
-    kwargs = dict(getattr(request.app.state, "assistant_kwargs", {}))
+    kwargs = {"console_map_path": CONSOLE_MAP_PATH, "frontend_root": FRONTEND_ROOT,
+              **getattr(request.app.state, "assistant_kwargs", {})}
     events = bind_iter(_sse(body, kwargs), body.session_id, "Assistant", "console")
     return StreamingResponse(events, media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"})
@@ -39,7 +45,7 @@ def assistant_chat(body: A.AssistantRequest, request: Request):
 @router.post("/reindex")
 def assistant_reindex(request: Request):
     """Index new and changed project files (incremental). Needs the embedding key; counts come back."""
-    index = getattr(request.app.state, "assistant_index", None) or A.default_index()
+    index = getattr(request.app.state, "assistant_index", None) or A.default_index(FRONTEND_ROOT)
     try:
         return index.reindex()
     except Exception as exc:  # noqa: BLE001  a readable message instead of a 500
@@ -50,7 +56,7 @@ def assistant_reindex(request: Request):
 @router.get("/status")
 def assistant_status(request: Request):
     index = getattr(request.app.state, "assistant_index", None)
-    return index.status() if index else index_status(default_manifest_path())
+    return index.status() if index else index_status(default_manifest_path(), FRONTEND_ROOT)
 
 
 @router.delete("/sessions/{session_id}")

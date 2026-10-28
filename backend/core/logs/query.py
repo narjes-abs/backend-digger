@@ -13,14 +13,19 @@ Keywords OR, AND, NOT count only in upper case. A "-" negates only at the start 
 character (also inside quotes). An unescaped "*" outside quotes is a wildcard. Errors raise QueryError with a 0-based
 position, so the API can say where the text is wrong instead of returning a 500.
 
+Time values (`time:-1h`, `time>2026-10-25`) are read by `parse_time_spec` into typed specs (Ago, Day, Span).
+
 AST nodes: {t:"text", v, phrase, wild} {t:"field", f, op, v, wild} {t:"not", c} {t:"and", c:[..]} {t:"or", c:[..]}.
 For a wildcard value, `v` keeps `*` for the wildcard and `\\*`, `\\\\` for a literal star or backslash.
 """
 
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
+
+from core.timeutil import parse_time
 
 Node = dict[str, Any]
 Entry = dict[str, Any]
@@ -154,7 +159,7 @@ def _check_field(tok: dict[str, Any]) -> None:
         if compare:
             raise QueryError("area only supports :, = and !=", tok["op_start"], tok["vstart"])
     elif name == "time":
-        if wild or _time_spec(value) is None:
+        if wild or parse_time_spec(value) is None:
             raise QueryError(_TIME_HELP, tok["vstart"], tok["end"])
     elif compare and not _NUMBER.match(value):
         raise QueryError(f"'{op}' needs a number, got '{value}'", tok["vstart"], tok["end"])
@@ -258,57 +263,76 @@ def _glob(pattern: str) -> str:
     return "".join(out)
 
 
-def _time_spec(value: str) -> tuple[Any, ...] | None:
-    """('point', delta | None) for -1h / now, ('span', lo, hi) for a day, minute or second; None if invalid."""
+@dataclass(frozen=True)
+class Ago:
+    """A point in time `delta` before now: -1h, now."""
+
+    delta: timedelta
+
+
+@dataclass(frozen=True)
+class Day:
+    """A calendar day (UTC) relative to now's: today (days_back 0) or yesterday."""
+
+    days_back: int
+
+
+@dataclass(frozen=True)
+class Span:
+    """A fixed stretch [lo, hi): an ISO day, minute, second or millisecond."""
+
+    lo: datetime
+    hi: datetime
+
+
+TimeSpec = Ago | Day | Span
+
+
+def parse_time_spec(value: str) -> TimeSpec | None:
+    """Text of a `time` field -> typed spec; None if it is not a time."""
     if value == "now":
-        return ("point", timedelta(0))
+        return Ago(timedelta(0))
     if value in ("today", "yesterday"):
-        return ("day", value)
+        return Day(int(value == "yesterday"))
     if m := _REL_TIME.match(value):
-        return ("point", _UNIT[m.group(2)] * int(m.group(1)))
+        return Ago(_UNIT[m.group(2)] * int(m.group(1)))
     if m := _ISO_TIME.match(value):
-        try:
-            when = datetime.fromisoformat(value)
-        except ValueError:
+        when = parse_time(value)
+        if when is None:
             return None
-        when = when.replace(tzinfo=UTC) if when.tzinfo is None else when.astimezone(UTC)
         if m.group(2) is None:
-            return ("span", when, when + timedelta(days=1))
+            return Span(when, when + timedelta(days=1))
         size = timedelta(minutes=1) if m.group(3) is None else timedelta(milliseconds=1) if "." in m.group(3) else timedelta(seconds=1)
-        return ("span", when, when + size)
+        return Span(when, when + size)
     return None
 
 
-def _time_predicate(op: str, value: str, now: datetime) -> Predicate:
-    spec = _time_spec(value)
-    assert spec is not None
-    if spec[0] == "point":
-        point, lo, hi = now - spec[1], now - spec[1], None
-    else:
-        day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        if spec[0] == "day":
-            lo = day - timedelta(days=1) if spec[1] == "yesterday" else day
-            hi = lo + timedelta(days=1)
-        else:
-            lo, hi = spec[1], spec[2]
-        point = lo
-
-    def moment(e: Entry) -> datetime:
-        m = e.get("moment")
-        return m if isinstance(m, datetime) else datetime.fromisoformat(e["time"])
-
-    if hi is None:  # a point in time: -1h, now
+def _time_predicate(op: str, spec: TimeSpec, now: datetime) -> Predicate:
+    """Compare an entry's time with a spec. An entry whose time cannot be read matches no time comparison."""
+    if isinstance(spec, Ago):  # a point in time: -1h, now
+        point = now - spec.delta
         table: dict[str, Callable[[datetime], bool]] = {
             ":": lambda m: m >= point, "=": lambda m: m >= point, "!=": lambda m: m < point,
             ">": lambda m: m > point, ">=": lambda m: m >= point, "<": lambda m: m < point, "<=": lambda m: m <= point,
         }
     else:  # a span: a day, a minute, a second
+        if isinstance(spec, Day):
+            lo = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=spec.days_back)
+            hi = lo + timedelta(days=1)
+        else:
+            lo, hi = spec.lo, spec.hi
         table = {
             ":": lambda m: lo <= m < hi, "=": lambda m: lo <= m < hi, "!=": lambda m: not lo <= m < hi,
             ">": lambda m: m >= hi, ">=": lambda m: m >= lo, "<": lambda m: m < lo, "<=": lambda m: m < hi,
         }
     test = table[op]
-    return lambda e: test(moment(e))
+
+    def matches(e: Entry) -> bool:
+        m = e.get("moment")
+        m = m if isinstance(m, datetime) else parse_time(e.get("time"))
+        return m is not None and test(m)
+
+    return matches
 
 
 def _field_predicate(node: Node, now: datetime) -> Predicate:
@@ -322,7 +346,9 @@ def _field_predicate(node: Node, now: datetime) -> Predicate:
         return (lambda e: not positive(e)) if negate else positive
 
     if lname == "time":
-        return _time_predicate(op, value, now)
+        spec = parse_time_spec(value)
+        assert spec is not None  # checked when the query was parsed
+        return _time_predicate(op, spec, now)
     if lname == "level":
         if rx is not None:
             return wrap(lambda e: bool(rx.fullmatch(e["level"].lower())))

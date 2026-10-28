@@ -11,18 +11,14 @@ from datetime import datetime
 from typing import Any
 
 from core.analytics._common import (
-    bucket_index,
-    bucket_label,
-    bucket_starts,
-    days_window,
     log_ref,
     median,
     pct,
     to_int,
-    window,
 )
 from core.llm.registry import cost as model_cost
 from core.timeutil import iso_ms as iso
+from core.timewindow import Window, bucket_window, range_window
 
 
 def turn_cost(t: dict[str, Any], fallback: str) -> float:
@@ -70,13 +66,13 @@ def answers_with_source(turns: list[dict[str, Any]]) -> tuple[float | None, int,
     return pct(sourced, len(looked)), sourced, len(looked)
 
 
-def series(turns: list[dict[str, Any]], w: dict[str, Any], fallback: str) -> list[dict[str, Any]]:
+def series(turns: list[dict[str, Any]], w: Window, fallback: str) -> list[dict[str, Any]]:
     """One point per bucket (chat questions only) plus eval turns apart."""
-    points = [{"t": iso(s), "label": bucket_label(s, w["hourly"]), "date": s.strftime("%Y-%m-%d"), "questions": 0,
+    points = [{"t": iso(s), "label": w.label(s), "date": s.strftime("%Y-%m-%d"), "questions": 0,
                "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "eval_turns": 0, "_ms": [], "_lookups": [], "_first": None}
-              for s in bucket_starts(w)]
+              for s in w.starts()]
     for t in turns:
-        i = bucket_index(t["moment"], w)
+        i = w.index(t["moment"])
         if i is None or not is_question(t):
             continue
         p = points[i]
@@ -122,8 +118,8 @@ def tool_usage(agent_entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def usage_report(agent_entries: list[dict[str, Any]], now: datetime, range_: str, fallback: str) -> dict[str, Any]:
     """`fallback`: the chat model id, pricing turn lines without a known `model=`."""
-    w = window(range_, now)
-    turns = [t for t in parse_turns(agent_entries) if w["start"] <= t["moment"] < w["end"]]
+    w = range_window(range_, now)
+    turns = [t for t in parse_turns(agent_entries) if w.contains(t["moment"])]
     chat = [t for t in turns if is_question(t) and not t["eval"]]
     points = series(turns, w, fallback)
     tin, tout = sum(t["tokens_in"] for t in chat), sum(t["tokens_out"] for t in chat)
@@ -133,7 +129,7 @@ def usage_report(agent_entries: list[dict[str, Any]], now: datetime, range_: str
     src_pct, sourced, looked = answers_with_source(chat)
     ok_ms = [t["ms"] for t in chat if t["status"] == "ok"]
     errors = [t for t in chat if t["status"].startswith("error")]
-    window_entries = [e for e in agent_entries if w["start"] <= e["moment"] < w["end"]]
+    window_entries = [e for e in agent_entries if w.contains(e["moment"])]
     tools = tool_usage(window_entries)
     busiest = max(points, key=lambda p: p["questions"], default=None)
     busiest = {"label": busiest["label"], "questions": busiest["questions"], "t": busiest["t"]} if busiest and busiest["questions"] else None
@@ -175,5 +171,5 @@ def usage_report(agent_entries: list[dict[str, Any]], now: datetime, range_: str
 
 def daily(agent_entries: list[dict[str, Any]], now: datetime, days: int, fallback: str) -> list[dict[str, Any]]:
     """Per-day points (chat questions, source %, median ms, cost) for the Overview KPIs and the 14-day chart."""
-    w = days_window(days, now)
+    w = bucket_window(days, now)
     return series(parse_turns(agent_entries), w, fallback)

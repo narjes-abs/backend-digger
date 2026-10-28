@@ -490,7 +490,7 @@ def test_assistant_runtime_uses_the_assistant_model_and_rebuilds_on_change(monke
     from core.assistant import assistant as A
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "YOUR_API_KEY")
-    monkeypatch.setattr(A, "default_index", lambda: None)
+    monkeypatch.setattr(A, "default_index", lambda *_: None)
     monkeypatch.setattr(A, "make_tools", lambda index: [])
     A.reset_runtime()
     try:

@@ -4,7 +4,7 @@ Separate from the product's knowledge base: own Chroma collection `project_docs`
 `project_keywords.sqlite`, own manifest `project_docs_manifest.json` (all in the db dir).
 
 What is indexed (see docs/dev-assistant.md): root README.md, `docs/**/*.md` (not `docs/diagrams/`), markdown under
-`backend/core` and `backend/api`, Python under `backend/core` and `backend/api`, and the dev-console frontend files.
+`backend/core` and `backend/api`, Python under `backend/core` and `backend/api`, and the frontend files under the folder the caller names (`frontend_root`, repo-relative, e.g. the dev console).
 Never read: `.env*`, anything git-ignored (root `.gitignore`), `data/`, `node_modules`, `.venv`, `graphify-out/`,
 `design/reference/`. Python files are reduced to the module docstring plus signatures and docstrings (no bodies);
 markdown is cut by heading; frontend files give their file name, top comment and exported names.
@@ -41,7 +41,6 @@ MANIFEST_FILE = "project_docs_manifest.json"
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "data", "graphify-out", "__pycache__", "dist", "build"}
 SKIP_PATHS = ("docs/diagrams/", "design/reference/")
 DOC_CHARS = 700  # longest docstring kept per symbol
-FRONTEND_ROOT = "frontend/src/features/dev-console/"
 _FRONTEND_EXPORT = re.compile(r"^export\s+(?:default\s+)?(?:async\s+)?(?:function|const|class|type|interface|enum)\s+(\w+)", re.MULTILINE)
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 
@@ -117,7 +116,7 @@ class GitIgnore:
 
 # ---- which files ----------------------------------------------------------------------------------------------------
 
-def _included(rel: str) -> str | None:
+def _included(rel: str, frontend_root: str | None = None) -> str | None:
     """Kind of an indexable file (`md`, `py`, `frontend`) or None."""
     if rel.startswith(SKIP_PATHS):
         return None
@@ -132,12 +131,12 @@ def _included(rel: str) -> str | None:
         return "md"
     if rel.startswith(("backend/core/", "backend/api/")) and rel.endswith(".py"):
         return "py"
-    if rel.startswith(FRONTEND_ROOT) and rel.endswith((".ts", ".tsx")) and not rel.endswith(".d.ts"):
+    if frontend_root and rel.startswith(frontend_root) and rel.endswith((".ts", ".tsx")) and not rel.endswith(".d.ts"):
         return "frontend"
     return None
 
 
-def collect_files(root: Path) -> list[str]:
+def collect_files(root: Path, frontend_root: str | None = None) -> list[str]:
     """Indexable files as paths relative to `root` (posix, sorted), honouring the skip rules and `.gitignore`."""
     root = Path(root)
     ignore = GitIgnore.from_file(root / ".gitignore")
@@ -148,7 +147,7 @@ def collect_files(root: Path) -> list[str]:
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not ignore.ignored(f"{rel_dir}/{d}".lstrip("/"), True))
         for name in files:
             rel = f"{rel_dir}/{name}".lstrip("/")
-            if _included(rel) and not ignore.ignored(rel):
+            if _included(rel, frontend_root) and not ignore.ignored(rel):
                 found.append(rel)
     return sorted(found)
 
@@ -262,7 +261,8 @@ class ProjectIndex:
     """Collection `project_docs` + keyword file + manifest. `reindex()` is incremental; `search()` is hybrid."""
 
     def __init__(self, root: Path, vector: ChromaVectorStore, keyword: SQLiteKeywordStore, embeddings: Embeddings,
-                 manifest_path: Path, settings: Settings | None = None) -> None:
+                 manifest_path: Path, settings: Settings | None = None, frontend_root: str | None = None) -> None:
+        self.frontend_root = frontend_root
         self.root, self.vector, self.keyword, self.embeddings = Path(root), vector, keyword, embeddings
         self.manifest_path = Path(manifest_path)
         self.settings = settings or get_settings()
@@ -274,13 +274,13 @@ class ProjectIndex:
             t0 = time.perf_counter()
             manifest = load_manifest(self.manifest_path)
             old: dict[str, dict[str, Any]] = manifest.get("files", {})
-            current = {rel: file_sha(self.root / rel) for rel in collect_files(self.root)}
+            current = {rel: file_sha(self.root / rel) for rel in collect_files(self.root, self.frontend_root)}
             removed = [r for r in old if r not in current]
             changed = [r for r, sha in current.items() if force or old.get(r, {}).get("sha") != sha]
             docs: list[Document] = []
             counts: dict[str, int] = {}
             for rel in changed:
-                kind = _included(rel) or "md"
+                kind = _included(rel, self.frontend_root) or "md"
                 try:
                     text = (self.root / rel).read_text(encoding="utf-8")
                 except (OSError, UnicodeDecodeError):
@@ -342,13 +342,13 @@ def save_manifest(path: Path, data: dict[str, Any]) -> None:
     tmp.replace(path)
 
 
-def index_status(manifest_path: Path) -> dict[str, Any]:
+def index_status(manifest_path: Path, frontend_root: str | None = None) -> dict[str, Any]:
     """Size and age of the index, read from the manifest only (needs no embeddings and no API key)."""
     m = load_manifest(manifest_path)
     files = m.get("files", {})
     kinds: dict[str, int] = {}
     for rel in files:
-        k = _included(rel) or "other"
+        k = _included(rel, frontend_root) or "other"
         kinds[k] = kinds.get(k, 0) + 1
     return {"indexed": bool(files), "files": len(files), "chunks": sum(v.get("chunks", 0) for v in files.values()),
             "files_by_kind": kinds, "last_indexed": m.get("last_indexed"), "collection": COLLECTION}
@@ -359,7 +359,8 @@ def default_manifest_path(settings: Settings | None = None) -> Path:
     return (settings or get_settings()).db_dir / ("project_docs_manifest_fake.json" if fake else MANIFEST_FILE)
 
 
-def build_default_index(settings: Settings | None = None, root: Path | None = None) -> ProjectIndex:
+def build_default_index(settings: Settings | None = None, root: Path | None = None,
+                       frontend_root: str | None = None) -> ProjectIndex:
     """The real index (OpenRouter embeddings; RETRIEVAL_FAKE=1 -> fake embeddings and *_fake files)."""
     settings = settings or get_settings()
     fake = os.getenv("RETRIEVAL_FAKE") == "1"
@@ -373,4 +374,4 @@ def build_default_index(settings: Settings | None = None, root: Path | None = No
         emb = make_embeddings(settings)
     vector = ChromaVectorStore(emb, settings.db_dir / "chroma", COLLECTION + ("_fake" if fake else ""))
     keyword = SQLiteKeywordStore(settings.db_dir / (KEYWORD_FILE.replace(".sqlite", "_fake.sqlite") if fake else KEYWORD_FILE))
-    return ProjectIndex(root or REPO_DIR, vector, keyword, emb, default_manifest_path(settings), settings)
+    return ProjectIndex(root or REPO_DIR, vector, keyword, emb, default_manifest_path(settings), settings, frontend_root)

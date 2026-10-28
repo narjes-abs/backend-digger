@@ -3,7 +3,7 @@ import type { DragEvent, FormEvent } from 'react'
 import type { IngestInput } from '../../../../api/dev-types'
 import { Callout } from '../../../../design-system'
 import { isHttpUrl, kindFromName, SUPPORTED_KINDS } from './helpers'
-import { feedMock, openMockFolder } from './ingest-api'
+import { feedMock, openMockFolder } from '../../../../api/ingest-api'
 import { clampPercent, DEFAULT_BUGGY_PERCENT, isUploadable, mockSummary } from './ingest-logic'
 
 interface Props {

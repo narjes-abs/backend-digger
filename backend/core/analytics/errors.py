@@ -5,15 +5,12 @@ from datetime import datetime
 from typing import Any
 
 from core.analytics._common import (
-    bucket_index,
-    bucket_label,
-    bucket_starts,
     log_ref,
-    window,
 )
 from core.logs.area_logger import AREAS
 from core.logs.reader import parse_time, run_fields
 from core.timeutil import iso_ms as iso
+from core.timewindow import Window, range_window
 
 
 def error_code(e: dict[str, Any]) -> str:
@@ -33,10 +30,10 @@ def _skipped(e: dict[str, Any]) -> bool:
 
 def errors_report(entries_by_area: dict[str, list[dict[str, Any]]], ingest_errors: list[dict[str, Any]], now: datetime,
                   range_: str) -> dict[str, Any]:
-    w = window(range_, now)
+    w = range_window(range_, now)
     by_area = {a: {"area": a, "errors": 0, "warnings": 0} for a in AREAS}
     codes: dict[tuple[str, str], dict[str, Any]] = {}
-    points = [{"t": iso(s), "label": bucket_label(s, w["hourly"]), "errors": 0, "warnings": 0} for s in bucket_starts(w)]
+    points = [{"t": iso(s), "label": w.label(s), "errors": 0, "warnings": 0} for s in w.starts()]
     logged_ingest = set()
 
     def add(area: str, level: str, code: str, moment: datetime, line: int | None, run: dict[str, str] | None = None) -> None:
@@ -53,20 +50,20 @@ def errors_report(entries_by_area: dict[str, list[dict[str, Any]]], ingest_error
         if moment >= c["_m"]:
             c["_m"], c["last_seen"], c["line"] = moment, iso(moment), line
             c.update(run or run_fields({}))  # the run of the last occurrence
-        i = bucket_index(moment, w)
+        i = w.index(moment)
         if i is not None:
             points[i][key] += 1
 
     for area, entries in entries_by_area.items():
         for e in entries:
-            if not (w["start"] <= e["moment"] < w["end"]) or e["level"] not in ("ERROR", "WARN") or _skipped(e):
+            if not w.contains(e["moment"]) or e["level"] not in ("ERROR", "WARN") or _skipped(e):
                 continue
             if area == "ingest":
                 logged_ingest.add((e["fields"].get("run_id"), e["fields"].get("file"), e["fields"].get("code")))
             add(area, e["level"], error_code(e), e["moment"], e["line"], run_fields(e["fields"]))
     for r in ingest_errors:  # records the log never saw (older runs, other log folder); logged ones are not counted twice
         at = parse_time(r.get("at") or "")
-        if at is None or not (w["start"] <= at < w["end"]) or (r.get("run_id"), r.get("file"), r.get("code")) in logged_ingest:
+        if at is None or not w.contains(at) or (r.get("run_id"), r.get("file"), r.get("code")) in logged_ingest:
             continue
         add("ingest", "ERROR", r.get("code") or "error", at, None, {**run_fields({}), "run_id": r.get("run_id") or ""})
 
@@ -100,14 +97,14 @@ def errors_report(entries_by_area: dict[str, list[dict[str, Any]]], ingest_error
     }
 
 
-def fallbacks_summary(entries_by_area: dict[str, list[dict[str, Any]]], w: dict[str, Any]) -> dict[str, Any]:
+def fallbacks_summary(entries_by_area: dict[str, list[dict[str, Any]]], w: Window) -> dict[str, Any]:
     """LLM calls that went to the backup model (`model_fallback` WARN lines, core/llm/fallback.py):
     {count, by_use: [{use, count}], last_log} (`last_log` is the agent log when there are none)."""
     by_use: Counter[str] = Counter()
     last: tuple[datetime, str, int | None] | None = None
     for area, entries in entries_by_area.items():
         for e in entries:
-            if e["text"] != "model_fallback" or not (w["start"] <= e["moment"] < w["end"]):
+            if e["text"] != "model_fallback" or not w.contains(e["moment"]):
                 continue
             by_use[e["fields"].get("use") or "?"] += 1
             if last is None or e["moment"] >= last[0]:

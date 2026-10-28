@@ -7,7 +7,7 @@ Lines that do not match the format (a partial write, a stray traceback) are kept
 import ast
 import re
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,14 +16,13 @@ from core.logs.area_logger import AREAS, BACKUP_COUNT
 from core.logs.query import make_predicate
 from core.timeutil import iso_ms as _iso
 from core.timeutil import parse_time
+from core.timewindow import RANGES, check_range, range_span, range_window
 
 READ_AREAS = AREAS  # eval is already in AREAS
 LEVELS = ("DEBUG", "INFO", "WARN", "ERROR")
-RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
 FIELD_RANGES = (*RANGES, "all")
 _NUMBER = re.compile(r"^-?\d+(?:\.\d+)?$")
 _VALUE_MAX = 60  # longer values are not offered as suggestions
-_span = range  # area_stats has a parameter called range
 _RANGE_LABEL = {"24h": "24 h", "7d": "7 d", "30d": "30 d"}
 
 _LINE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)\s+(DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL)\s+\[([\w.-]+)\]\s?(.*)$")
@@ -234,7 +233,7 @@ def area_fields(area: str, range: str = "24h", now: datetime | None = None, logs
     now = (now or datetime.now(UTC)).astimezone(UTC)
     entries = _parsed(area, logs_dir)
     if range != "all":
-        entries = [e for e in entries if now - RANGES[range] <= e["moment"] <= now]
+        entries = [e for e in entries if now - range_span(range) <= e["moment"] <= now]
     counts: dict[str, Counter[str]] = {}
     for e in entries:
         for key, value in e["fields"].items():
@@ -280,24 +279,19 @@ def area_stats(area: str, range: str = "24h", now: datetime | None = None, logs_
 
     With `query` only the matching entries are counted, so the chart follows the search box.
     """
-    if range not in RANGES:
-        raise ValueError(f"unknown range {range!r}; expected one of {', '.join(RANGES)}")
+    check_range(range)
     now = (now or datetime.now(UTC)).astimezone(UTC)
     entries = _parsed(area, logs_dir)
     lines = len(_all_lines(area, logs_dir))
-    unit = "hour" if range == "24h" else "day"
-    step = timedelta(hours=1) if unit == "hour" else timedelta(days=1)
-    count = {"24h": 24, "7d": 7, "30d": 30}[range]
-    end = (now.replace(minute=0, second=0, microsecond=0) if unit == "hour" else now.replace(hour=0, minute=0, second=0, microsecond=0)) + step
-    start = end - step * count
+    w = range_window(range, now)
+    start, end = w.start, w.end
     pred = make_predicate(query, now)
     window = [e for e in entries if start <= e["moment"] < end and (pred is None or pred(e))]
     buckets = []
-    for i in _span(count):
-        b0 = start + step * i
-        buckets.append({"t": _iso(b0), "label": b0.strftime("%H:00" if unit == "hour" else "%m-%d"), "info": 0, "warn": 0, "error": 0})
+    for b0 in w.starts():
+        buckets.append({"t": _iso(b0), "label": w.label(b0), "info": 0, "warn": 0, "error": 0})
     for e in window:
-        b = buckets[int((e["moment"] - start) / step)]
+        b = buckets[w.index(e["moment"])]
         b["error" if e["level"] == "ERROR" else "warn" if e["level"] == "WARN" else "info"] += 1
     for b in buckets:
         tot = b["info"] + b["warn"] + b["error"]
@@ -315,7 +309,7 @@ def area_stats(area: str, range: str = "24h", now: datetime | None = None, logs_
     top_messages = sorted(top.values(), key=lambda r: (-r["count"], r["text"]))[:8]
     label = _RANGE_LABEL[range]
     return {
-        "area": area, "range": range, "unit": unit, "since": _iso(start), "until": _iso(end),
+        "area": area, "range": range, "unit": w.unit, "since": _iso(start), "until": _iso(end),
         "lines": lines, "total": total, "counts": counts,
         "error_share": round(100 * counts["ERROR"] / total, 1) if total else 0.0,
         "problem_share": round(100 * (counts["ERROR"] + counts["WARN"]) / total, 1) if total else 0.0,
@@ -334,7 +328,7 @@ def area_overview(area: str, now: datetime | None = None, logs_dir: Path | None 
     """One row of GET /logs/areas: lines, errors in the last 24 h, the last entry."""
     now = (now or datetime.now(UTC)).astimezone(UTC)
     entries = _parsed(area, logs_dir)
-    cutoff = now - timedelta(hours=24)
+    cutoff = now - range_span("24h")
     last = entries[-1] if entries else None
     return {
         "area": area,
@@ -385,10 +379,9 @@ def list_runs(range: str = "24h", now: datetime | None = None, logs_dir: Path | 
     Lines without a run_id (older files, background work) are not listed. name and source come from the first
     line of the run that carries them.
     """
-    if range not in RANGES:
-        raise ValueError(f"unknown range {range!r}; expected one of {', '.join(RANGES)}")
+    check_range(range)
     now = (now or datetime.now(UTC)).astimezone(UTC)
-    start = now - RANGES[range]
+    start = now - range_span(range)
     runs: dict[str, dict[str, Any]] = {}
     for area in READ_AREAS:
         for e in _parsed(area, logs_dir):

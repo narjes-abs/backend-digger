@@ -1,6 +1,6 @@
 /** What the Playground needs: answer a question with a trace and look up prices. The real one streams /chat; the offline one wraps the demo DevClient. */
 import { createHttpClient } from './client'
-import { DEV_API_URL, getRetrievalConfig, isRealDevApi } from './dev-real'
+import { DEV_API_URL, getRetrievalConfig, devApiEnabled } from './dev-real'
 import type { RetrievalConfig } from './dev-real'
 import type { DevClient, PlaygroundAnswer, Profile } from './dev-types'
 import type { ChatClient, ChatEvent } from './types'
@@ -86,5 +86,5 @@ export function mockPlaygroundApi(offline: DevClient): PlaygroundApi {
 
 /** The single mock/real switch (VITE_DEV_API_MODE) decides here, not in the component. */
 export function createPlaygroundApi(offline: DevClient): PlaygroundApi {
-  return isRealDevApi() ? realPlaygroundApi(offline) : mockPlaygroundApi(offline)
+  return devApiEnabled() ? realPlaygroundApi(offline) : mockPlaygroundApi(offline)
 }

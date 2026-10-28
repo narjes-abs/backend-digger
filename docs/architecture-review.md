@@ -94,6 +94,23 @@ Each candidate is one commit on a local branch, done by a subagent and reviewed 
 
 Verification after the last wave: backend 775 passed, 2 failed (both known timing-flaky, pass alone); frontend 642 tests, type check, lint and dead-code clean; dev console pages (Overview usage, Evaluation, Data sources, Playground) load on the live backend with no console errors. Paid end to end (2026-10-28): two live chat turns in one session (search, answer check pass, follow-up rewrite) and one eval run (agent answerer, retrieval and tools groups, 26 questions, $0.09, done; tool selection 0.93, hit@k 0.94), shown in the Runs tab through `run=latest`.
 
-Still open from Step 2 (not done): logs query language (S-M), analytics window helpers (S-M), `ingest/pipeline.py` run_ingest (M), pipeline Editor state (M), logs page hook (S-M), `assistant-logic.ts` split and console-map check (M). Step 1 breaks B1-B4, B6, B7 (other than the Playground) and B8 are also still open.
+Still open from Step 2: see Step 4 (all done).
 
 Known flaky, not caused by this work: `test_ingest_live.py` step-delay tests fail under full-suite load and pass alone; a clean checkout of the base commit also has one failure.
+
+## Step 4: leftovers applied (branch `refactor/architecture-leftovers`)
+
+| Item | Commit | What changed | Behaviour change |
+|------|--------|--------------|------------------|
+| Step 1 B1, B2, B3 | API thin: reindex, failed list and retrieval config move to core | `core/ingest/reindex.py` (`plan_reindex`, `staging_dir`), `core/ingest/failed.py` (`list_failed`), `core/retrieval/config_view.py` (`config_payload`). | None. |
+| Step 1 B4, B6, B7 | Data sources and chat page reach the backend only through api/ | `api/ingest-api.ts`, `api/ingest-types.ts`, `api/mock-logs.ts`, `canPickScenario()`, `feedFileHref()`. | None. |
+| Pipeline Editor | Pipeline editor: profile edit flow in a reducer and hook | `profile-editor.ts`, `useProfileEditor.ts`; 12 `useState` to one reducer. | None. |
+| Logs page | Logs page: one query module, entries in a hook | `logs/query/`, `use-logs-entries.ts`, `page-state.ts`, `recent.ts`; hook calls in `index.tsx` 20 to 6; unused `filter.ts` deleted. | None. |
+| Logs query, analytics windows | Logs and analytics: one typed time window, typed query time specs | `core/timewindow.py` (`Window`, `RANGES`); query time specs `Ago`, `Day`, `Span`; 72 new backend tests. | A stored entry with unreadable time text no longer raises inside a time filter; it matches no time comparison. |
+| Assistant, Step 1 B5, B8 | Assistant: split logic by concept; map and paths injected | Six concept modules, `api/assistant-api.ts`, a console-map vs registry test (no drift), core takes the map path and frontend root from the router. | Calling core `chat` directly without a map path now means "no map"; the API route is unchanged. |
+| Ingest run | Ingest: per-file stages in ingest_file, run_ingest aggregates | `ingest_file`, `FileResult`, `IngestStores`; `run_ingest` about 250 to 60 lines; pin test for a 2-file run. | None. |
+| Follow-up | Dev console: backend status hook out of api/, no direct mode reads | `api/backend-status.ts` (`pingBackend`, `backendLive`, `backendOfflineFallback`, `usesDemoData`); hook moved to the dev console; type re-export shim removed. | None. |
+
+Verification: backend 866 passed, 1 known timing-flaky (passes alone); frontend 660 tests, type check and dead-code clean, lint warnings only; Logs, Pipeline, Data sources (Failures) and the assistant panel load on the live backend.
+
+Remaining: Step 1 B9 (OS calls in the API layer) is left on purpose. `modules/ingest/index.tsx` still calls `devApiEnabled()` to pick the mock or live page before any ping.

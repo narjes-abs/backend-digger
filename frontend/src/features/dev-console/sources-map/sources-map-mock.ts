@@ -1,6 +1,6 @@
 /** Sample data for the Sources map demo when the backend is offline: five sources, each a cluster on the map. Deterministic. */
 import type { VectorMap, VectorPoint } from '../../../api/dev-real'
-import type { LiveSource } from '../modules/ingest/ingest-logic'
+import type { LiveSource } from '../../../api/ingest-types'
 import type { HitRow } from './sources-map-logic'
 
 const SPEC: Array<{ name: string; status: LiveSource['status']; cx: number; cy: number; n: number; failed?: number }> = [

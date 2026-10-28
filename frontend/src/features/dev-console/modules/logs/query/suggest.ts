@@ -1,7 +1,7 @@
-/** Search-box logic for the Logs page: chips, suggestions, history, filter terms, the summary line. Pure; no React. */
-import { formatCount } from '../../../../api/format'
-import type { LogSummary } from '../../../../api/dev-real'
-import { BUILTIN_FIELDS, tryParse, type Node, type QueryEntry } from './query-lang'
+/** Search-box logic for the Logs page: chips, suggestions, filter terms, the summary line. Pure; no React. */
+import { formatCount } from '../../../../../api/format'
+import type { LogSummary } from '../../../../../api/dev-real'
+import { BUILTIN_FIELDS, tryParse, type Node, type QueryEntry } from './lang'
 
 export interface FieldInfo { name: string; count: number; distinct?: number; numeric?: boolean; values: Array<{ value: string; count: number }> }
 export interface SavedQuery { label: string; q: string }
@@ -180,28 +180,6 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
 export function applySuggestion(text: string, s: Suggestion): { text: string; caret: number } {
   const next = text.slice(0, s.from) + s.insert + text.slice(s.to)
   return { text: next, caret: s.from + s.insert.length }
-}
-
-// ---------------------------------------------------------------- history
-
-const RECENT_KEY = 'backend-digger-dev-logs-recent'
-const RECENT_MAX = 8
-
-export function pushRecent(list: string[], q: string): string[] {
-  const t = q.trim()
-  if (!t) return list
-  return [t, ...list.filter((x) => x !== t)].slice(0, RECENT_MAX)
-}
-
-export function loadRecent(): string[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : []
-  } catch { return [] }
-}
-
-export function saveRecent(list: string[]): void {
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)) } catch { /* private mode: history is optional */ }
 }
 
 // ---------------------------------------------------------------- summary

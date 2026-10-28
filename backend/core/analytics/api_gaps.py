@@ -11,9 +11,10 @@ Three signals, all real:
 from datetime import datetime, timedelta
 from typing import Any
 
-from core.analytics._common import log_ref, window
+from core.analytics._common import log_ref
 from core.logs.reader import parse_time, search_hits, search_query
 from core.timeutil import iso_ms as iso
+from core.timewindow import Window, range_window
 
 PAIR_WINDOW = timedelta(seconds=3)
 
@@ -31,12 +32,12 @@ def _no_hits(message: str) -> bool:
     return isinstance(best, int) and best == 0
 
 
-def _inside(moment: datetime | None, w: dict[str, Any]) -> bool:
-    return moment is not None and w["start"] <= moment < w["end"]
+def _inside(moment: datetime | None, w: Window) -> bool:
+    return moment is not None and w.contains(moment)
 
 
 def collect_requests(agent_entries: list[dict[str, Any]], retrieval_entries: list[dict[str, Any]],
-                     eval_runs: list[dict[str, Any]], w: dict[str, Any]) -> list[dict[str, Any]]:
+                     eval_runs: list[dict[str, Any]], w: Window) -> list[dict[str, Any]]:
     """Every single request: {text, kind: suggested | no_match, origin, moment, log, run_id}."""
     searches = [(e["moment"], e) for e in retrieval_entries if e["text"] == "search" and search_query(e["message"]) is not None]
     used: set[int] = set()
@@ -74,7 +75,7 @@ def collect_requests(agent_entries: list[dict[str, Any]], retrieval_entries: lis
 
 def gaps_report(agent_entries: list[dict[str, Any]], retrieval_entries: list[dict[str, Any]],
                 eval_runs: list[dict[str, Any]], now: datetime, range_: str) -> dict[str, Any]:
-    w = window(range_, now)
+    w = range_window(range_, now)
     groups: dict[str, dict[str, Any]] = {}
     for r in sorted(collect_requests(agent_entries, retrieval_entries, eval_runs, w), key=lambda r: r["moment"]):
         key = normalize(r["text"])

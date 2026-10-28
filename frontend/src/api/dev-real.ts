@@ -1,11 +1,10 @@
 /** Real-API client for the features that already have a backend. Everything else stays on the mock DevClient. */
-import { useEffect, useState } from 'react'
 import type { AnalyticsReportMap, AnalyticsTab } from './analytics-types'
 import type { LogArea, LogLevel, OverviewData } from './dev-types'
 
 export const DEV_API_URL: string = ((import.meta.env.VITE_DEV_API_URL as string | undefined) ?? 'http://localhost:8000').replace(/\/+$/, '')
 /** Real developer API by default (pages fall back to mocks when the backend is offline); VITE_DEV_API_MODE=mock forces mocks. */
-export function isRealDevApi(): boolean {
+export function devApiEnabled(): boolean {
   return import.meta.env.VITE_DEV_API_MODE !== 'mock'
 }
 export const BACKEND_START_HINT = 'cd backend && uv run uvicorn api.app:app --port 8000'
@@ -110,25 +109,6 @@ export interface VectorMap { points: VectorPoint[]; duplicates: Array<{ a: strin
 }
 export interface VectorQueryResult { query: string; x: number; y: number; mode: string; top: Array<{ id: string; score: number; rank: number }> }
 export const getVectorMap = () => request<VectorMap>('/vectors/map')
-
-export type BackendStatus = 'checking' | 'online' | 'offline'
-
-/** Pings GET /health once on mount; `recheck()` tries again. */
-export function useBackendStatus(): { status: BackendStatus; recheck: () => void } {
-  const [status, setStatus] = useState<BackendStatus>('checking')
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    let cancelled = false
-    const ctl = new AbortController()
-    const timer = setTimeout(() => ctl.abort(), 4000)
-    fetch(`${DEV_API_URL}/health`, { signal: ctl.signal })
-      .then((r) => { if (!cancelled) setStatus(r.ok ? 'online' : 'offline') })
-      .catch(() => { if (!cancelled) setStatus('offline') })
-      .finally(() => clearTimeout(timer))
-    return () => { cancelled = true; clearTimeout(timer); ctl.abort() }
-  }, [tick])
-  return { status, recheck: () => { setStatus('checking'); setTick((t) => t + 1) } }
-}
 
 // ---------- logs (GET /logs/..., backend/api/routers/logs.py) ----------
 

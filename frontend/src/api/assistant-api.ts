@@ -1,7 +1,14 @@
-import { readSse } from '../../../api/client'
-import { BACKEND_START_HINT, DEV_API_URL } from '../../../api/dev-real'
-import { offlineMessage } from './assistant-logic'
-import type { AssistantEvent, PageSnapshot } from './assistant-logic'
+/** Transport of the developer assistant: POST /assistant/chat (SSE) and GET /assistant/status. */
+import type { AssistantEvent, PageSnapshot } from './assistant-types'
+import { readSse } from './client'
+import { BACKEND_START_HINT, DEV_API_URL } from './dev-real'
+
+/** Friendly text for a failed request; `status` is the HTTP status when the server answered at all. */
+export function offlineMessage(error: unknown, status?: number): string {
+  if (status === 404 || status === 405) return 'The assistant is not available on this backend yet (POST /assistant/chat was not found).'
+  if (status === undefined) return 'The assistant needs the backend, and it is not reachable right now.'
+  return error instanceof Error ? error.message : String(error)
+}
 
 export class AssistantError extends Error {
   /** true when the backend (or this endpoint) cannot be reached, so the panel shows the offline notice */

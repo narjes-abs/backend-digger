@@ -16,7 +16,6 @@ from pydantic import BaseModel, Field
 from core.config import get_settings
 from core.ingest.catalog import (
     DEFAULT_SOURCE,
-    find_original,
     list_documents,
     list_sources,
     remove_document,
@@ -24,7 +23,7 @@ from core.ingest.catalog import (
 )
 from core.ingest.live import Job, LiveRuns, replay_events
 from core.ingest.loaders import LOADERS
-from core.ingest.loaders._common import make_doc_id
+from core.ingest.reindex import ReindexRejected, discard_jobs, plan_reindex, staging_dir
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
@@ -63,10 +62,6 @@ def clean_filename(raw: str | None) -> str:
     return "" if name in ("", ".", "..") else name[:200]
 
 
-def _staging(run_id: str) -> Path:
-    return get_settings().data_dir / "uploads" / run_id
-
-
 def _inside(root: Path, target: Path) -> bool:
     return target.resolve().is_relative_to(root.resolve())
 
@@ -90,7 +85,7 @@ async def upload(request: Request, files: Annotated[list[UploadFile], File()], s
             raise HTTPException(422, f"{name} was sent twice in one upload.")
         names.append(name)
     run_id = uuid4().hex[:12]
-    folder = _staging(run_id)
+    folder = staging_dir(run_id)
     limit = settings.max_upload_mb * 1024 * 1024
     try:
         folder.mkdir(parents=True)
@@ -169,55 +164,18 @@ def documents(request: Request, status: str | None = Query(None, max_length=20))
 
 @router.post("/reindex", status_code=202)
 def reindex(body: ReindexRequest, request: Request):
-    records = request.app.state.records
-    wanted = {*(body.doc_ids or []), *(make_doc_id(f) for f in (body.files or []))}
-    bad = [d for d in wanted if not valid_doc_id(d)]
-    if bad:
-        raise HTTPException(422, "A document id is not valid.")
-    docs = [d for d in records.query("documents", order_by="doc_id") if not wanted or d["doc_id"] in wanted]
-    if not docs:
-        raise HTTPException(404 if wanted else 422, "Document not found." if wanted else "There are no documents to re-index.")
-    run_names = {r["run_id"]: r["name"] or DEFAULT_SOURCE for r in records.query("ingest_runs")}
-    by_source: dict[str, list[tuple[dict, Path]]] = {}
-    skipped = []
-    for d in docs:
-        original = find_original(d["source"], d.get("last_run_id"))
-        if original is None:
-            skipped.append({"doc_id": d["doc_id"], "name": d["source"], "reason": "The original file is not kept."})
-            continue
-        by_source.setdefault(run_names.get(d.get("last_run_id") or "", DEFAULT_SOURCE), []).append((d, original))
-    if not by_source:
-        raise HTTPException(422, "No original file is kept for the selected documents, so they cannot be re-indexed.")
-    jobs: list[Job] = []
     try:
-        for name, items in by_source.items():
-            run_id = uuid4().hex[:12]
-            folder = _staging(run_id)
-            folder.mkdir(parents=True)
-            paths, sources_ = [], []
-            for d, original in items:
-                rel = Path(d["source"])
-                target = folder / rel
-                if rel.is_absolute() or not _inside(folder, target):
-                    skipped.append({"doc_id": d["doc_id"], "name": d["source"], "reason": "The file name is not valid."})
-                    continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(original, target)
-                paths.append(target)
-                sources_.append(d["source"])
-            jobs.append(Job(run_id, name, paths, folder, sources_, force=body.force, cleanup=folder,
-                            step_delay_s=SLOW_STEP_DELAY_S if body.slow else 0.0))
-        jobs = [j for j in jobs if j.paths]
-        if not jobs:
-            raise HTTPException(422, "No original file is kept for the selected documents, so they cannot be re-indexed.")
+        plan = plan_reindex(request.app.state.records, body.doc_ids, body.files, body.force, SLOW_STEP_DELAY_S if body.slow else 0.0)
+    except ReindexRejected as e:
+        raise HTTPException(404 if e.not_found else 422, str(e)) from None
+    jobs = plan.jobs
+    try:
         _submit(request, jobs)
     except BaseException:
-        for j in jobs:
-            if j.cleanup:
-                shutil.rmtree(j.cleanup, ignore_errors=True)
+        discard_jobs(jobs)
         raise
     return {"run_id": jobs[0].run_id, "run_ids": [j.run_id for j in jobs],
-            "files": [f for j in jobs for f in j.files], "skipped": skipped}
+            "files": [f for j in jobs for f in j.files], "skipped": plan.skipped}
 
 
 @router.delete("/documents/{doc_id}")

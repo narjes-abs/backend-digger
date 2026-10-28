@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { isRealDevApi, useBackendStatus } from '../../../../api/dev-real'
-import type { PipelineSchema, Profile, SettingValue } from '../../../../api/dev-types'
-import { Callout, ConfirmDialog, DeleteLink, SchemaForm, Tile, TileGrid, applyDefaults, diffValues, isSliceLocked, validate } from '../../../../design-system'
+import { backendLive, backendOfflineFallback } from '../../../../api/backend-status'
+import { useBackendStatus } from '../../useBackendStatus'
+import type { PipelineSchema, Profile } from '../../../../api/dev-types'
+import { Callout, ConfirmDialog, DeleteLink, SchemaForm, Tile, TileGrid, applyDefaults, diffValues, isSliceLocked } from '../../../../design-system'
 import { formatAgo } from '../../../../api/dev-logic'
 import { usePageContext } from '../../assistant/page-context'
 import { useDevClient } from '../../context'
 import { useAsync } from '../../hooks'
 import { AsyncView, ModulePage } from '../../components'
-import { backupErrors, changedByGroup, copyName, defaultGroup, modeErrors, renameError, showValue, visibleSettings } from './profile-logic'
+import { changedByGroup, defaultGroup, renameError, showValue, visibleSettings } from './profile-logic'
+import { editorErrors } from './profile-editor'
+import { useProfileEditor } from './useProfileEditor'
 import { FlowStrip, ModePicker } from './summary'
 import { StepWinner } from './StepWinner'
 import { useLatestComparison } from '../evaluation/useLatestComparison'
@@ -24,17 +27,15 @@ function withProfile(params: URLSearchParams, id: string) {
   return next
 }
 
-type Values = Record<string, SettingValue>
-
 export default function Module() {
   const client = useDevClient()
   const { status, recheck } = useBackendStatus()
-  const real = isRealDevApi() && status === 'online'
+  const real = backendLive(status)
   const api = useMemo(() => (real ? realPipelineApi : mockPipelineApi(client)), [real, client])
   const state = useAsync(async () => (status === 'checking' ? new Promise<never>(() => {}) : { schema: await api.getSchema(), profiles: await api.list() }), [api, status])
   return (
     <ModulePage title="Pipeline config" subtitle="One card per pipeline step. The active profile is used by search, the chat agent and evaluation runs.">
-      {status === 'offline' && isRealDevApi() && (
+      {backendOfflineFallback(status) && (
         <p className="dc-card dc-error" role="status">
           Backend offline: these are demo profiles that only live in this browser. <button type="button" className="dc-btn dc-btn--sm" onClick={recheck}>Check again</button>
         </p>
@@ -50,25 +51,16 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   const [params, setParams] = useSearchParams()
   const allSettings = useMemo(() => schema.steps.flatMap((s) => s.settings), [schema])
 
-  const [profiles, setProfiles] = useState(initialProfiles)
-  const fromUrl = params.get('profile')
-  const [selectedId, setSelectedId] = useState(() => (initialProfiles.some((p) => p.id === fromUrl) ? (fromUrl as string) : (initialProfiles.find((p) => p.active) ?? initialProfiles[0]).id))
-  const selected = profiles.find((p) => p.id === selectedId) ?? profiles[0]
+  const { state, dispatch, selected, requestSwitch, confirmSwitch, save, duplicate, rename, remove, makeActive } = useProfileEditor(
+    api, allSettings, initialProfiles, params.get('profile'), (id) => setParams(withProfile(params, id), { replace: true }),
+  )
+  const { profiles, draft, compareId, busy, message, groups, renaming, renameValue, pendingSwitch, failure } = state
   const readOnly = selected.builtin === true
   const saved = useMemo(() => applyDefaults(allSettings, selected.values), [allSettings, selected])
-  const [draft, setDraft] = useState<Values>(saved)
-  const [compareId, setCompareId] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [groups, setGroups] = useState<Record<string, string>>({})
-  const [renaming, setRenaming] = useState(false)
-  const [renameValue, setRenameValue] = useState('')
-  const [pendingSwitch, setPendingSwitch] = useState<string | null>(null)
-  const [failure, setFailure] = useState('')
 
   const changed = useMemo(() => new Set(diffValues(draft, saved).map((d) => d.key)), [draft, saved])
   const dirty = changed.size > 0
-  const errors = useMemo(() => ({ ...validate(allSettings, draft), ...modeErrors(draft), ...backupErrors(allSettings, draft) }), [allSettings, draft])
+  const errors = useMemo(() => editorErrors(allSettings, draft), [allSettings, draft])
   const errorKeys = Object.keys(errors)
   const compareProfile = profiles.find((p) => p.id === compareId && p.id !== selected.id)
   const labelOf = useMemo(() => new Map(allSettings.map((s) => [s.key, s.label])), [allSettings])
@@ -94,90 +86,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
     },
   })
 
-  function select(id: string) {
-    const p = profiles.find((x) => x.id === id)
-    if (!p) return
-    setSelectedId(id)
-    setDraft(applyDefaults(allSettings, p.values))
-    setCompareId('')
-    setRenaming(false)
-    setMessage('')
-    setFailure('')
-    setParams(withProfile(params, id), { replace: true })
-  }
-
-  function requestSwitch(id: string) {
-    if (id === selected.id) return
-    if (dirty) setPendingSwitch(id)
-    else select(id)
-  }
-
-  /** Runs a write; shows the server's message when it fails. */
-  async function run<T>(work: () => Promise<T>, failMessage = 'Could not save'): Promise<T | undefined> {
-    setBusy(true)
-    setFailure('')
-    try {
-      return await work()
-    } catch (e) {
-      setFailure(`${failMessage}: ${e instanceof Error ? e.message : String(e)}`)
-      return undefined
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function save(): Promise<boolean> {
-    if (errorKeys.length || readOnly) return false
-    const next = await run(() => api.update(selected.id, { values: draft }))
-    if (!next) return false
-    setProfiles(next)
-    setMessage(`Saved profile "${selected.name}".`)
-    return true
-  }
-
-  async function duplicate() {
-    const name = copyName(selected.name, profiles.map((p) => p.name))
-    const r = await run(() => api.create(name, draft, selected.id), 'Could not duplicate')
-    if (r) {
-      setProfiles(r.profiles)
-      setSelectedId(r.created.id)
-      setCompareId('')
-      setMessage(`Created "${name}" from the current values.`)
-      setParams(withProfile(params, r.created.id), { replace: true })
-    }
-  }
-
-  async function rename(e: FormEvent) {
-    e.preventDefault()
-    if (renameError(renameValue, selected, profiles)) return
-    const next = await run(() => api.update(selected.id, { name: renameValue.trim() }), 'Could not rename')
-    if (next) {
-      setProfiles(next)
-      setRenaming(false)
-      setMessage(`Renamed to "${renameValue.trim()}".`)
-    }
-  }
-
-  async function remove() {
-    const next = await run(() => api.remove(selected.id), 'Could not delete')
-    if (!next) return
-    setProfiles(next)
-    const first = next.find((p) => p.active) ?? next[0]
-    setSelectedId(first.id)
-    setDraft(applyDefaults(allSettings, first.values))
-    setParams(withProfile(params, first.id), { replace: true })
-    setMessage(`Deleted profile "${selected.name}".`)
-  }
-
-  async function makeActive() {
-    if (!api.activate) return
-    const next = await run(() => api.activate!(selected.id), 'Could not activate')
-    if (next) {
-      setProfiles(next)
-      setMessage(`"${selected.name}" is now the active profile: search, the chat agent and new evaluation runs use it.`)
-    }
-  }
-
   async function testProfile() {
     if (dirty && !(await save())) return
     navigate(`/dev/evaluation?tab=runs&profile=${encodeURIComponent(selected.id)}`)
@@ -195,14 +103,14 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
         </label>
         <label className="dc-field">
           Compare with
-          <select className="dc-input" data-assist-id="pipeline-compare-select" value={compareProfile?.id ?? ''} onChange={(e) => setCompareId(e.target.value)}>
+          <select className="dc-input" data-assist-id="pipeline-compare-select" value={compareProfile?.id ?? ''} onChange={(e) => dispatch({ type: 'compare', id: e.target.value })}>
             <option value="">(none)</option>
             {profiles.filter((p) => p.id !== selected.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
         <div className="dc-row">
-          <button type="button" className="dc-btn dc-btn--sm" onClick={() => { setRenaming(true); setRenameValue(selected.name) }} disabled={busy || renaming || readOnly}>Rename</button>
-          <button type="button" className="dc-btn dc-btn--sm" onClick={duplicate} disabled={busy}>Duplicate</button>
+          <button type="button" className="dc-btn dc-btn--sm" onClick={() => dispatch({ type: 'startRename' })} disabled={busy || renaming || readOnly}>Rename</button>
+          <button type="button" className="dc-btn dc-btn--sm" onClick={() => { void duplicate() }} disabled={busy}>Duplicate</button>
           <DeleteLink name={selected.name} noun="profile" disabled={busy || profiles.length < 2 || readOnly}
             message={`Profile "${selected.name}" will be removed${api.real ? '. Evaluation runs keep a copy of the values they used' : ' from this demo'}.`}
             onConfirm={() => { void remove() }} />
@@ -216,7 +124,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   )
 
   const notesEl = readOnly ? (
-        <Callout icon="&#128274;" data-assist-id="pipeline-readonly" role="status" actions={<button type="button" className="dc-btn dc-btn--primary" onClick={duplicate} disabled={busy}>Duplicate to edit</button>}>
+        <Callout icon="&#128274;" data-assist-id="pipeline-readonly" role="status" actions={<button type="button" className="dc-btn dc-btn--primary" onClick={() => { void duplicate() }} disabled={busy}>Duplicate to edit</button>}>
           Default follows backend/.env: it is read-only. Duplicate it to edit.
         </Callout>
       ) : (
@@ -239,13 +147,13 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   )
 
   const renameEl = renaming && (
-        <form className="pipeline-rename" onSubmit={rename} aria-label="Rename profile">
+        <form className="pipeline-rename" onSubmit={(e: FormEvent) => { e.preventDefault(); void rename() }} aria-label="Rename profile">
           <label className="dc-field">
             New name
-            <input className="dc-input" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} autoFocus aria-invalid={renameErr ? true : undefined} />
+            <input className="dc-input" value={renameValue} onChange={(e) => dispatch({ type: 'renameInput', value: e.target.value })} autoFocus aria-invalid={renameErr ? true : undefined} />
           </label>
           <button type="submit" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || renameErr !== undefined} style={{ alignSelf: 'flex-end' }}>Rename</button>
-          <button type="button" className="dc-btn dc-btn--sm" onClick={() => setRenaming(false)} style={{ alignSelf: 'flex-end' }}>Cancel</button>
+          <button type="button" className="dc-btn dc-btn--sm" onClick={() => dispatch({ type: 'cancelRename' })} style={{ alignSelf: 'flex-end' }}>Cancel</button>
           {renameErr && <p className="pipeline-rename__err" role="alert">{renameErr}</p>}
         </form>
       )
@@ -300,13 +208,13 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
               <p className="pipeline-step__desc">{step.description}</p>
               {step.id === 'retrieval' && (
                 <ModePicker values={draft} errors={errors} disabled={busy || readOnly || locked} defaultSetting={step.settings.find((x) => x.key === 'retrieval_default_mode')}
-                  onChange={(next) => { setMessage(''); setDraft(next) }} />
+                  onChange={(next) => dispatch({ type: 'draft', values: next })} />
               )}
               {sel && (
                 <div className="pipeline-group sf__row">
                   <div className="sf__head"><label className="sf__label" htmlFor={`pipeline-group-${step.id}`}>{sel.label}</label></div>
                   <div className="sf__control">
-                    <select id={`pipeline-group-${step.id}`} className="sf__input" value={group} onChange={(e) => setGroups((g) => ({ ...g, [step.id]: e.target.value }))}>
+                    <select id={`pipeline-group-${step.id}`} className="sf__input" value={group} onChange={(e) => dispatch({ type: 'group', step: step.id, value: e.target.value })}>
                       {sel.options.map((o) => {
                         const n = perGroup[o.value] ?? 0
                         return <option key={o.value} value={o.value}>{o.label}{n > 0 ? ` (${n} changed)` : ''}{badPerGroup.has(o.value) ? ' (invalid)' : ''}</option>
@@ -324,7 +232,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
                 errors={errors}
                 disabled={busy}
                 changedKeys={changed}
-                onChange={(key, value) => { setMessage(''); setDraft((d) => ({ ...d, [key]: value })) }}
+                onChange={(key, value) => dispatch({ type: 'setting', key, value })}
               />
               <StepWinner stepId={step.id} cmp={cmp} />
             </Tile>
@@ -351,7 +259,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
             {errorKeys.length > 0 && <p className="pipeline-unsaved__errs">Fix {errorKeys.length} invalid value{errorKeys.length === 1 ? '' : 's'} before saving.</p>}
           </div>
           <div className="dc-row">
-            <button type="button" className="dc-btn" onClick={() => { setDraft(saved); setMessage('Changes discarded.') }} disabled={busy}>Discard</button>
+            <button type="button" className="dc-btn" onClick={() => dispatch({ type: 'discard' })} disabled={busy}>Discard</button>
             <button type="button" className="dc-btn dc-btn--primary" onClick={() => { void save() }} disabled={busy || errorKeys.length > 0}>{busy ? 'Saving...' : 'Save'}</button>
           </div>
         </div>
@@ -362,8 +270,8 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
         title="Discard unsaved changes?"
         confirmLabel="Discard and switch"
         danger
-        onConfirm={() => { const id = pendingSwitch; setPendingSwitch(null); if (id) select(id) }}
-        onCancel={() => setPendingSwitch(null)}
+        onConfirm={confirmSwitch}
+        onCancel={() => dispatch({ type: 'cancelSwitch' })}
       >
         <p>"{selected.name}" has {changed.size} unsaved change{changed.size === 1 ? '' : 's'}. Switching profile drops them.</p>
       </ConfirmDialog>

@@ -1,17 +1,18 @@
 import { useMemo } from 'react'
 import {
-  getLogEntriesPage, getLogFields, getLogRuns, getLogRawPage, getLogSearch, getLogStats, logFileUrl, logPlainUrl, REAL_LOG_AREAS, useBackendStatus,
-  type BackendStatus, type LogEntriesPage, type LogEntryRow, type LogFields, type LogRange, type LogRawPage, type LogRun, type LogStats, type RealLogArea,
+  getLogEntriesPage, getLogFields, getLogRuns, getLogRawPage, getLogSearch, getLogStats, logFileUrl, logPlainUrl, REAL_LOG_AREAS,
+  type LogEntriesPage, type LogEntryRow, type LogFields, type LogRange, type LogRawPage, type LogRun, type LogStats, type RealLogArea,
 } from '../../../../api/dev-real'
+import type { BackendStatus } from '../../../../api/backend-status'
+import { useBackendStatus } from '../../useBackendStatus'
 import type { DevClient, LogLevel } from '../../../../api/dev-types'
 import { LOG_AREAS } from '../../../../api/dev-types'
 import { mockNow, parseLog, targetLine } from '../../../../api/dev-logic'
 import { useDevClient } from '../../context'
 import { RAW_PAGE } from './logic'
-import { compileQuery, messageText, parseFields, tryParse, type Predicate } from './query-lang'
-import { summarize } from './query-ui'
+import { compileQuery, messageText, parseFields, summarize, tryParse, type Predicate } from './query'
 
-export interface EntriesQuery { level?: string; text?: string; since?: string; /** filter language, see query-lang.ts */ q?: string; limit: number; offset: number }
+export interface EntriesQuery { level?: string; text?: string; since?: string; /** filter language, see query/lang.ts */ q?: string; limit: number; offset: number }
 export interface RawQuery { from?: number; to?: number; fromTime?: string; toTime?: string }
 
 /** Where the Logs page and the raw viewer get data: the real API, or the mock files when the backend is offline. */

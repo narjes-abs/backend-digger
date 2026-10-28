@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { failedErrorUrl, feedFileHref, feedMock, getMockFile, mockFolderName, openMockFolder, parseSse, rawFileUrl, streamRunEvents } from './ingest-api'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+describe('mock feed calls', () => {
+  it('POSTs the buggy chance', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ folder: 'data/mock/x', prompt: 'p', files: [], expected: 'EXPECTED.txt' }), { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    await feedMock(40)
+    const [url, init] = f.mock.calls[0]
+    expect(String(url)).toMatch(/\/ingest\/mock$/)
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe('{"buggy_chance":40}')
+  })
+  it('fetches a file by the last folder segment', async () => {
+    const f = vi.fn().mockResolvedValue(new Response('hello', { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    const file = await getMockFile('data/mock/20261025-101500', 'a b.md')
+    expect(String(f.mock.calls[0][0])).toMatch(/\/ingest\/mock\/file\?folder=20261025-101500&name=a%20b\.md$/)
+    expect(file.name).toBe('a b.md')
+    expect(await file.text()).toBe('hello')
+  })
+  it('asks the backend to open the folder by its stamp', async () => {
+    const f = vi.fn().mockResolvedValue(new Response('{"opened":true}', { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    expect(await openMockFolder('data/mock/20261025-101500')).toEqual({ opened: true })
+    const [url, init] = f.mock.calls[0]
+    expect(String(url)).toMatch(/\/ingest\/mock\/open$/)
+    expect(init.body).toBe('{"folder":"20261025-101500"}')
+  })
+  it('throws on a failed download', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
+    await expect(getMockFile('data/mock/x', 'a.md')).rejects.toThrow('HTTP 404')
+  })
+})
+
+describe('mock folder name', () => {
+  it('takes the last path segment', () => {
+    expect(mockFolderName('data/mock/20261025-101500')).toBe('20261025-101500')
+    expect(mockFolderName('data/mock/20261025-101500/')).toBe('20261025-101500')
+  })
+})
+
+describe('parseSse', () => {
+  const ev = (seq: number) => JSON.stringify({ v: 1, session_id: 'r', seq, type: 'ingest_done', data: { files: 1, chunks: 2, failed: 0 } })
+  it('returns complete events and keeps the unfinished rest', () => {
+    const { events, rest } = parseSse(`data: ${ev(0)}\n\n: keep-alive\n\ndata: ${ev(1)}\n\ndata: {"v":1,"ty`)
+    expect(events.map((e) => e.seq)).toEqual([0, 1])
+    expect(rest).toBe('data: {"v":1,"ty')
+  })
+  it('works across chunk boundaries and CRLF, and skips broken json', () => {
+    let buf = `data: ${ev(0)}\r\n`
+    expect(parseSse(buf).events).toHaveLength(0)
+    buf += `\r\ndata: not json\r\n\r\n`
+    const out = parseSse(buf)
+    expect(out.events.map((e) => e.seq)).toEqual([0])
+    expect(out.rest).toBe('')
+  })
+})
+
+describe('streamRunEvents', () => {
+  const sse = (...seqs: number[]) => seqs.map((seq) => `data: ${JSON.stringify({ v: 1, session_id: 'r', seq, type: seq === 1 ? 'ingest_done' : 'ingest_progress', data: {} })}\n\n`).join('')
+  it('yields events until ingest_done', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(sse(0, 1, 2), { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    const seen: number[] = []
+    for await (const e of streamRunEvents('run 1')) seen.push(e.seq)
+    expect(seen).toEqual([0, 1])
+    expect(String(f.mock.calls[0][0])).toMatch(/\/ingest\/runs\/run%201\/events$/)
+  })
+  it('says so when the run is unknown or the backend is down', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
+    await expect(streamRunEvents('x').next()).rejects.toThrow('The run was not found.')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('failed')))
+    await expect(streamRunEvents('x').next()).rejects.toThrow('The backend is not reachable.')
+  })
+})
+
+describe('file links', () => {
+  it('builds the original-file url with encoding', () => {
+    expect(rawFileUrl('http://api.test', 'data/raw/my file #1.pdf')).toBe('http://api.test/ingest/raw/file?path=data%2Fraw%2Fmy%20file%20%231.pdf')
+  })
+  it('trims trailing slashes of the base', () => {
+    expect(rawFileUrl('http://api.test//', 'a.pdf')).toBe('http://api.test/ingest/raw/file?path=a.pdf')
+  })
+  it('points the failed copy at error.json inside the folder', () => {
+    expect(failedErrorUrl('http://api.test/', 'data/failed/run 1#/a.pdf')).toBe('http://api.test/ingest/failed/file?path=data%2Ffailed%2Frun%201%23%2Fa.pdf%2Ferror.json')
+  })
+  it('does not double the slash when the folder ends with one', () => {
+    expect(failedErrorUrl('http://api.test', 'data/failed/x/')).toBe('http://api.test/ingest/failed/file?path=data%2Ffailed%2Fx%2Ferror.json')
+  })
+})
+
+describe('feedFileHref', () => {
+  it('links to the backend in real mode and gives nothing in mock mode', () => {
+    vi.stubEnv('VITE_DEV_API_MODE', 'real')
+    expect(feedFileHref('original', 'a b.pdf')).toMatch(/\/ingest\/raw\/file\?path=a%20b\.pdf$/)
+    expect(feedFileHref('failed', 'data/failed/x')).toMatch(/\/ingest\/failed\/file\?path=data%2Ffailed%2Fx%2Ferror\.json$/)
+    vi.stubEnv('VITE_DEV_API_MODE', 'mock')
+    expect(feedFileHref('original', 'a.pdf')).toBeNull()
+  })
+})

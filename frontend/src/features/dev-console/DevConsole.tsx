@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { createDevClient } from '../../api/dev-client'
-import { isRealDevApi, useBackendStatus } from '../../api/dev-real'
+import { backendLive } from '../../api/backend-status'
+import { useBackendStatus } from './useBackendStatus'
 import { Assistant } from './assistant'
 import { PageContextProvider } from './assistant/page-context'
 import { ConfirmDialog, isSliceLocked } from '../../design-system'
@@ -68,7 +69,7 @@ export default function DevConsole() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetKey, setResetKey] = useState(0)
   const { status } = useBackendStatus()
-  const live = isRealDevApi() && status === 'online'
+  const live = backendLive(status)
   const envLabel = live ? 'LIVE' : 'DEMO DATA'
   const envTip = live
     ? 'LIVE: the backend is online and this console reads real data from the developer API.'

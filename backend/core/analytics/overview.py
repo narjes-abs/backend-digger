@@ -11,21 +11,23 @@ from typing import Any
 
 from core.analytics import answers, api_gaps, briefing, errors, freshness, usage
 from core.analytics._common import (
-    RANGES,
     load_entries,
     log_ref,
     now_utc,
     to_int,
-    window,
 )
 from core.ingest.catalog import list_sources
 from core.logs.area_logger import AREAS
 from core.logs.reader import parse_time
+from core.timewindow import check_range, range_span, range_window
 
 TABS = ("usage", "freshness", "errors", "gaps", "answers")
 STAGES = (("received", "Received"), ("loading", "Loading"), ("chunking", "Chunking"), ("embedding", "Embedding"),
           ("writing_vectors", "Vector store"), ("saving", "Saving"))
 EVAL_RUNS_READ = 10
+DAILY_DAYS = 14  # the Overview trend: one point per day
+WEEK = range_span("7d")
+DAY = range_span("24h")
 
 
 def _gap_runs(eval_store: Any, start: datetime) -> list[dict[str, Any]]:
@@ -73,9 +75,9 @@ def build_overview(records: Any, eval_store: Any, now: datetime | None = None, l
                    feedback: Any = None) -> dict[str, Any]:
     """`feedback` (the feedback store) adds the answer KPIs (core.analytics.answers); without it they are left out."""
     now = now_utc(now)
-    week_start = now - timedelta(days=7)
-    agent = load_entries(("agent",), now - timedelta(days=14), None, logs_dir)["agent"]
-    daily = usage.daily(agent, now, 14, chat_model)
+    week_start = now - WEEK
+    agent = load_entries(("agent",), now - timedelta(days=DAILY_DAYS), None, logs_dir)["agent"]
+    daily = usage.daily(agent, now, DAILY_DAYS, chat_model)
     week = usage.usage_report(agent, now, "7d", chat_model)
     day = usage.usage_report(agent, now, "24h", chat_model)
     docs = records.query("documents")
@@ -90,7 +92,7 @@ def build_overview(records: Any, eval_store: Any, now: datetime | None = None, l
     ingest_runs = records.query("ingest_runs", order_by="started_at DESC", limit=1)
     run = ingest_runs[0] if ingest_runs else None
 
-    last24 = [e for e in all_logs["agent"] if e["level"] == "ERROR" and e["moment"] >= now - timedelta(hours=24)]
+    last24 = [e for e in all_logs["agent"] if e["level"] == "ERROR" and e["moment"] >= now - DAY]
     kinds = errors.error_counts(last24).most_common(1)
     done_runs = [r for r in runs if r["status"] == "done"]
     s = week["summary"]
@@ -142,20 +144,19 @@ def build_report(tab: str, range_: str, records: Any, eval_store: Any, now: date
                  feedback: Any = None) -> dict[str, Any]:
     if tab not in TABS:
         raise ValueError(f"unknown report {tab!r}; expected one of {', '.join(TABS)}")
-    if range_ not in RANGES:
-        raise ValueError(f"unknown range {range_!r}; expected one of {', '.join(RANGES)}")
+    check_range(range_)
     now = now_utc(now)
-    w = window(range_, now)
+    w = range_window(range_, now)
     if tab == "freshness":
         return {"range": range_, **freshness.freshness_report(list_sources(records, active_files, now), now, stale_days)}
     if tab == "usage":
-        agent = load_entries(("agent",), w["start"], None, logs_dir)["agent"]
+        agent = load_entries(("agent",), w.start, None, logs_dir)["agent"]
         return usage.usage_report(agent, now, range_, chat_model)
     if tab == "answers":
         if feedback is None:
             raise ValueError("the answers report needs the feedback store")
         return answers.answers_report(feedback, now, range_)
     if tab == "errors":
-        return errors.errors_report(load_entries(AREAS, w["start"], None, logs_dir), records.query("ingest_errors"), now, range_)
-    logs = load_entries(("agent", "retrieval"), w["start"], None, logs_dir)
-    return api_gaps.gaps_report(logs["agent"], logs["retrieval"], _gap_runs(eval_store, w["start"]), now, range_)
+        return errors.errors_report(load_entries(AREAS, w.start, None, logs_dir), records.query("ingest_errors"), now, range_)
+    logs = load_entries(("agent", "retrieval"), w.start, None, logs_dir)
+    return api_gaps.gaps_report(logs["agent"], logs["retrieval"], _gap_runs(eval_store, w.start), now, range_)

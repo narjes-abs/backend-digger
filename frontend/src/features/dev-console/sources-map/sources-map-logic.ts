@@ -1,7 +1,7 @@
 /** Pure logic of the Sources map demo: join the source list with the map points, selection, highlight, question hits. */
 import type { VectorPoint } from '../../../api/dev-real'
 import type { SearchReport } from '../../../api/dev-real'
-import type { LiveSource } from '../modules/ingest/ingest-logic'
+import type { LiveSource } from '../../../api/ingest-types'
 import { groupPoints } from '../modules/ingest/map/vectors-logic'
 import type { PointTone } from '../modules/ingest/map/vectors-logic'
 

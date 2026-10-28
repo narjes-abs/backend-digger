@@ -118,6 +118,8 @@ def test_reindex_one_failed_file_and_all(client):
     events_of(client, run_id)
     r = client.post("/ingest/reindex", json={"files": ["bad.json"]})
     assert r.status_code == 202 and r.json()["files"] == ["bad.json"]
+    assert set(r.json()) == {"run_id", "run_ids", "files", "skipped"} and r.json()["run_ids"] == [r.json()["run_id"]]
+    assert r.json()["skipped"] == []
     ev = events_of(client, r.json()["run_id"])
     assert ev[-1]["type"] == "ingest_done" and ev[-1]["data"]["failed"] == 1
     # unchanged files are skipped by hash unless forced; force re-embeds them
@@ -134,7 +136,8 @@ def test_reindex_one_failed_file_and_all(client):
 
 def test_reindex_errors(client):
     assert client.post("/ingest/reindex", json={}).status_code == 422  # nothing to re-index
-    assert client.post("/ingest/reindex", json={"doc_ids": ["abc"]}).status_code == 404
+    r = client.post("/ingest/reindex", json={"doc_ids": ["abc"]})
+    assert r.status_code == 404 and r.json() == {"detail": "Document not found."}
     assert client.post("/ingest/reindex", json={"doc_ids": ["../x"]}).status_code == 422
 
 

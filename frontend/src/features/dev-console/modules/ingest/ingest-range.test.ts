@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { docsInRange, emptyText, failedInRange, feedsInRange, parseRange, rangeLine, sourcesInRange } from './ingest-range'
-import type { LiveDocument, LiveSource } from './ingest-logic'
+import type { LiveDocument, LiveSource } from '../../../../api/ingest-types'
 import type { Feed } from '../../../../api/dev-types'
 import type { IngestFailed } from '../../../../api/dev-real'
 

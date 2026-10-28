@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatScore } from '../../../api/format'
-import { ALL_MODES, getVectorMap, isRealDevApi, searchRetrieval, useBackendStatus } from '../../../api/dev-real'
+import { usesDemoData } from '../../../api/backend-status'
+import { ALL_MODES, getVectorMap, searchRetrieval } from '../../../api/dev-real'
 import type { RetrievalMode, VectorMap } from '../../../api/dev-real'
 import { Callout, Fold, StatusTag, SwatchList, Tile, TileGrid, tileAt } from '../../../design-system'
 import type { SwatchItem } from '../../../design-system'
 import { ModulePage } from '../components'
-import { getSources } from '../modules/ingest/ingest-api'
-import type { LiveDocStatus, LiveSource } from '../modules/ingest/ingest-logic'
+import { useBackendStatus } from '../useBackendStatus'
+import { getSources } from '../../../api/ingest-api'
+import type { LiveDocStatus, LiveSource } from '../../../api/ingest-types'
 import { VectorCanvas } from '../modules/ingest/map/VectorCanvas'
 import { groupPoints } from '../modules/ingest/map/vectors-logic'
 import { formatChunks, highlightIds, hitRowsOf, rowOfSource, sourceOfPoint, sourceRows, toggleId, unlistedCount } from './sources-map-logic'
@@ -27,7 +29,7 @@ function useSourcesMapData(): { load: Load; showSample: () => void } {
   const [fetched, setFetched] = useState<Load>({ state: 'loading' })
   const [forced, setForced] = useState(false)
   const sample = useMemo<Load>(() => ({ state: 'ready', origin: 'sample', sources: mockSources(), map: mockMap() }), [])
-  const useMock = forced || !isRealDevApi() || status === 'offline'
+  const useMock = forced || usesDemoData(status)
   useEffect(() => {
     if (useMock || status !== 'online') return
     let cancelled = false

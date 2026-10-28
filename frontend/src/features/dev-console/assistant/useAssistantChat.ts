@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AssistantError, chat } from './assistant-api'
-import { describeMissing, describePending, describeUiAction, emptyTurn, foldEvent, newSessionId, targetRoute, validateUiAction } from './assistant-logic'
-import type { PageSnapshot, Turn, UiAction } from './assistant-logic'
+import { AssistantError, chat } from '../../../api/assistant-api'
+import type { PageSnapshot } from '../../../api/assistant-types'
+import { targetRoute } from './console-map'
+import { newSessionId } from './session'
+import { emptyTurn, foldEvent } from './turn-fold'
+import type { Turn } from './turn-fold'
+import { describeMissing, describePending, describeUiAction, validateUiAction } from './ui-action-model'
+import type { UiAction } from './ui-action-model'
 
 /** What the console did for a `ui_action` event, shown as a chip under the answer. */
 export interface ActionChip {

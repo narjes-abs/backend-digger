@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { useBackendStatus } from '../../../../api/dev-real'
+import { useBackendStatus } from '../../useBackendStatus'
 import { usePageContext } from '../../assistant/page-context'
 import { BackendOffline, ModulePage } from '../../components'
 import { COMPARE_TAB_LABEL } from './eval-logic'

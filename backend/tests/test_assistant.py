@@ -10,6 +10,7 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from api.routers.assistant import CONSOLE_MAP_PATH, FRONTEND_ROOT
 from core.assistant import assistant as A
 from core.assistant import console_map as CM
 from core.assistant.project_index import (
@@ -20,9 +21,16 @@ from core.assistant.project_index import (
     scrub,
 )
 from core.assistant.tools import make_tools
+from core.config import REPO_DIR
 from core.contracts.chat_events import ChatEventAdapter
 from core.eval.run_store import EvalRunStore
 from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStore
+
+
+def map_path(root: Path | None) -> Path:
+    """The console map file under `root` (a test repo), or the real one when no root is given."""
+    return CONSOLE_MAP_PATH if root is None else root / CONSOLE_MAP_PATH.relative_to(REPO_DIR)
+
 
 SECRET = "sk-test-secret-value-123"
 PY = '''"""Hybrid retrieval: fuses semantic and keyword hits."""
@@ -79,13 +87,13 @@ def repo(tmp_path: Path) -> Path:
 def make_index(repo: Path, tmp_data_dir: Path) -> ProjectIndex:
     emb = DeterministicFakeEmbedding(size=32)
     return ProjectIndex(repo, ChromaVectorStore(emb, tmp_data_dir / "chroma", "project_docs"),
-                        SQLiteKeywordStore(tmp_data_dir / "pk.sqlite"), emb, tmp_data_dir / "manifest.json")
+                        SQLiteKeywordStore(tmp_data_dir / "pk.sqlite"), emb, tmp_data_dir / "manifest.json", frontend_root=FRONTEND_ROOT)
 
 
 # ---- index ---------------------------------------------------------------------------------------------------------
 
 def test_collect_files_rules(repo):
-    assert collect_files(repo) == [
+    assert collect_files(repo, FRONTEND_ROOT) == [
         "README.md", "backend/api/app.py", "backend/core/retrieval/fusion.py", "docs/a.md",
         "frontend/src/features/dev-console/modules/logs/Logs.tsx"]
 
@@ -157,12 +165,13 @@ def test_search_finds_by_symbol(repo, tmp_data_dir):
 # ---- console map + tools -------------------------------------------------------------------------------------------
 
 def test_console_map_missing_is_tolerated(tmp_path):
-    assert CM.load_console_map(tmp_path) == {}
+    assert CM.load_console_map(tmp_path / "missing.json") == {}
+    assert CM.load_console_map() == {}
     assert CM.find_module({}, "logs") and CM.search_map({}, "evaluation")[0]["module"] == "evaluation"
 
 
 def write_map(root: Path) -> None:
-    p = root / CM.MAP_PATH
+    p = map_path(root)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(MAP))
 
@@ -180,7 +189,7 @@ def tools(repo, tmp_data_dir):
                       "rows": [{"question_id": "q1", "question": "Q?", "metrics": {"faithfulness": faith}, "error": None}]})
     records = SQLiteRecordStore(tmp_data_dir / "rec.sqlite")
     records.insert("documents", {"doc_id": "d1", "source": "a.md", "type": "md", "status": "failed", "error_code": "parse_failed"})
-    return {t.name: t for t in make_tools(idx, store, records, root=repo)}
+    return {t.name: t for t in make_tools(idx, store, records, console_map_path=map_path(repo))}
 
 
 def test_all_tools_are_read_only_and_named(tools):
@@ -232,7 +241,7 @@ def env(tools, script):
 
 
 def run(agent, message="tell me about faithfulness", page=None, voice=False, session="s1", root=None):
-    events = list(A.chat(session, message, page, voice=voice, agent=agent, console_root=root))
+    events = list(A.chat(session, message, page, voice=voice, agent=agent, console_map_path=map_path(root)))
     for i, e in enumerate(events):
         ChatEventAdapter.validate_python(e.model_dump(mode="json", exclude_none=True))
         assert e.seq == i
@@ -374,7 +383,7 @@ FIND_MAP = {"modules": [
 
 @pytest.fixture
 def find_tools(tools, repo):
-    (repo / CM.MAP_PATH).write_text(json.dumps(FIND_MAP))
+    map_path(repo).write_text(json.dumps(FIND_MAP))
     return tools
 
 
@@ -383,7 +392,7 @@ def actions_of(ev):
 
 
 def test_real_console_map_is_read_with_targets():
-    cmap = CM.load_console_map()
+    cmap = CM.load_console_map(CONSOLE_MAP_PATH)
     assert len(CM.all_targets(cmap)) > 50
     top = CM.search_map(cmap, "where do I see faithfulness?")[0]
     assert top["target_id"] in {"eval-tile-faithfulness", "eval-metric-faithfulness"}
@@ -399,7 +408,7 @@ def test_text_only_model_still_navigates_then_highlights_before_the_answer(find_
 
 
 def test_target_params_are_in_the_route_and_decide_whether_it_is_on_page(find_tools, repo):
-    cmap = CM.load_console_map(repo)
+    cmap = CM.load_console_map(map_path(repo))
     tile = next(t for t in CM.all_targets(cmap) if t["id"] == "eval-tile-faithfulness")
     assert tile["route"] == "/dev/evaluation?tab=runs&run=latest" and tile["params"] == {"tab": "runs", "run": "latest"}
     match = {"module": "evaluation", "tab": "runs", "params": tile["params"]}
@@ -413,7 +422,7 @@ def test_target_params_are_in_the_route_and_decide_whether_it_is_on_page(find_to
 
 
 def test_note_to_the_model_does_not_claim_a_highlight(find_tools, repo):
-    matches = CM.search_map(CM.load_console_map(repo), "where do I see faithfulness?")
+    matches = CM.search_map(CM.load_console_map(map_path(repo)), "where do I see faithfulness?")
     page = A.PageContext(route="/dev/overview", module="overview")
     _, note = A._find_actions(A._Turn("s1"), matches, page)
     assert "Opening Evaluation > Runs (latest run) to show faithfulness tile" in note
@@ -448,4 +457,4 @@ def test_no_duplicate_when_model_also_navigates(find_tools, repo):
 
 def test_non_find_question_does_not_act(find_tools):
     agent, _ = env(find_tools, [AIMessage(content="It measures quality.")])
-    assert actions_of(run(agent, "what does faithfulness mean?", None, root=repo)) == []
+    assert actions_of(run(agent, "what does faithfulness mean?", None)) == []

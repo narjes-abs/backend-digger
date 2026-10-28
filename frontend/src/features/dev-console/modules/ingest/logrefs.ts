@@ -1,5 +1,5 @@
 import type { LogRef } from '../../../../api/dev-types'
-import ingestLog from '../../../../../../mocks/logs/ingest.log?raw'
+import { MOCK_INGEST_LOG as ingestLog } from '../../../../api/mock-logs'
 import { findLogLine } from './helpers'
 
 /** Raw-log reference for a file (its first log line), else the whole ingest log. */

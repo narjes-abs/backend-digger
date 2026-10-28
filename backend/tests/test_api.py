@@ -49,6 +49,7 @@ def test_health(client):
 
 def test_config(client):
     body = client.get("/retrieval/config").json()
+    assert set(body) == {"modes", "default_mode", "k", "fusion_weight", "prices", "models", "eval_defaults"}
     prices = body.pop("prices")
     models = body.pop("models")
     defaults = body.pop("eval_defaults")
@@ -112,6 +113,8 @@ def test_ingest_runs_and_failed(client):
     assert err["failed_dir"] == "failed/r1/bad.json" and err["stage"] == "loading"
     assert err["files"] == ["failed/r1/bad.json/error.json"]
     assert err["run_name"] == "" and err["source"] == ""  # no log line names run r1
+    body = client.get("/ingest/failed").json()
+    assert set(body) == {"errors", "flags"} and body["flags"] == []
 
 
 def test_failed_file_served_and_traversal_blocked(client):

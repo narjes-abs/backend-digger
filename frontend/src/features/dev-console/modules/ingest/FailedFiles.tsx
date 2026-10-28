@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { failedFileUrl, getIngestFailed, useBackendStatus } from '../../../../api/dev-real'
+import { failedFileUrl, getIngestFailed } from '../../../../api/dev-real'
+import { useBackendStatus } from '../../useBackendStatus'
 import type { IngestFailed } from '../../../../api/dev-real'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { BarChart, MetricRow, MetricTile, RunLabel, ScrollList, useShown } from '../../../../design-system'

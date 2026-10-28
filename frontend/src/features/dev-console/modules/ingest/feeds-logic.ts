@@ -47,15 +47,3 @@ export function feedCounts(feed: Pick<Feed, 'files_count' | 'chunks' | 'failed'>
   if (feed.failed > 0) parts.push(`${feed.failed} failed`)
   return parts.join(', ')
 }
-
-const trimBase = (base: string) => base.replace(/\/+$/, '')
-
-/** Link to the original file served by the backend. */
-export function rawFileUrl(base: string, rawPath: string): string {
-  return `${trimBase(base)}/ingest/raw/file?path=${encodeURIComponent(rawPath)}`
-}
-
-/** Link to error.json inside a failed-copy folder (the backend serves single files only). */
-export function failedErrorUrl(base: string, failedDir: string): string {
-  return `${trimBase(base)}/ingest/failed/file?path=${encodeURIComponent(`${failedDir.replace(/\/+$/, '')}/error.json`)}`
-}

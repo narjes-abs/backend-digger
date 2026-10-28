@@ -1,41 +1,11 @@
-/** Pure logic of the live Data sources page: summary and verdict, filters, upload checks, SSE parsing. */
-import type { IngestEvent } from '../../../../api/dev-types'
+/** Pure logic of the live Data sources page: summary and verdict, filters, upload checks. */
+import type { LiveDocStatus, LiveDocument, LiveSource, MockFile, MockResult } from '../../../../api/ingest-types'
 
 /** Days after which an indexed document counts as stale; matches the backend default (STALE_DAYS). */
 export const STALE_DAYS = 7
 
-export type LiveDocStatus = 'indexed' | 'indexing' | 'failed' | 'stale'
 export const LIVE_DOC_STATUSES: LiveDocStatus[] = ['indexed', 'indexing', 'failed', 'stale']
 export type DocFilter = 'all' | LiveDocStatus
-
-export interface LiveSource {
-  id: string
-  kind: string
-  name: string
-  documents: number
-  chunks: number
-  failed: number
-  stale_docs: number
-  stale: boolean
-  status: LiveDocStatus
-  last_indexed: string | null
-}
-
-export interface LiveDocument {
-  id: string
-  name: string
-  source: string
-  source_id: string
-  type: string | null
-  size: number | null
-  chunks: number
-  status: LiveDocStatus
-  updated_at: string | null
-  error: string | null
-  last_run_id: string | null
-}
-
-export interface ReindexResult { run_id: string; run_ids: string[]; files: string[]; skipped: Array<{ doc_id: string; name: string; reason: string }> }
 
 export interface Summary { documents: number; chunks: number; sources: number; stale: number; failing: number; indexing: number }
 export interface Verdict { tone: 'ok' | 'warn' | 'bad'; text: string }
@@ -98,27 +68,6 @@ export function docIdsOfSource(docs: LiveDocument[], sourceId: string): string[]
   return docs.filter((d) => d.source_id === sourceId).map((d) => d.id)
 }
 
-/**
- * Server-Sent Events: pass the text received so far, get the complete `data:` events and the unfinished rest back.
- * Comment lines (": keep-alive") and broken JSON are skipped.
- */
-export function parseSse(buffer: string): { events: IngestEvent[]; rest: string } {
-  const parts = buffer.split(/\r?\n\r?\n/)
-  const rest = parts.pop() ?? ''
-  const events: IngestEvent[] = []
-  for (const block of parts) {
-    const data = block.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n')
-    if (!data) continue
-    try {
-      const ev = JSON.parse(data) as IngestEvent
-      if (ev && typeof ev.type === 'string') events.push(ev)
-    } catch { /* skip a broken line */ }
-  }
-  return { events, rest }
-}
-
-export interface MockFile { name: string; kind: string; supported: boolean }
-export interface MockResult { folder: string; prompt: string; files: MockFile[]; expected: string; counts?: Record<string, unknown> }
 
 export const DEFAULT_BUGGY_PERCENT = 30
 
@@ -132,11 +81,6 @@ export function clampPercent(value: string | number, fallback = DEFAULT_BUGGY_PE
 /** Names of the generated files that can be uploaded (the backend flags `supported`). */
 export function pickSupported(files: MockFile[]): string[] {
   return files.filter((f) => f.supported).map((f) => f.name)
-}
-
-/** The folder name the file endpoint expects: the last path segment of `data/mock/<stamp>`. */
-export function mockFolderName(folder: string): string {
-  return folder.split(/[\\/]+/).filter(Boolean).pop() ?? ''
 }
 
 /** One status line after generation: folder, prompt, file counts and where EXPECTED.txt is. */

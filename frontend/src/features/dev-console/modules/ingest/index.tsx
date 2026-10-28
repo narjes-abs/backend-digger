@@ -1,11 +1,12 @@
-import { isRealDevApi, useBackendStatus } from '../../../../api/dev-real'
+import { devApiEnabled } from '../../../../api/dev-real'
+import { useBackendStatus } from '../../useBackendStatus'
 import { BackendOffline } from '../../components'
 import { LiveIngest } from './LiveIngest'
 import { MockIngest } from './MockIngest'
 
 /** Data sources: real (upload, live progress, records) when the developer API is on; the mock page stays as the offline fallback. */
 export default function Module() {
-  return isRealDevApi() ? <RealOrFallback /> : <MockIngest />
+  return devApiEnabled() ? <RealOrFallback /> : <MockIngest />
 }
 
 function RealOrFallback() {

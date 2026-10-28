@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { clampPercent, docIdsOfSource, filterDocs, isUploadable, mockFolderName, mockSummary, parseSse, pickSupported, sourceAges, statusCounts, summarize, verdict } from './ingest-logic'
-import type { LiveDocument, LiveSource, MockResult } from './ingest-logic'
+import { clampPercent, docIdsOfSource, filterDocs, isUploadable, mockSummary, pickSupported, sourceAges, statusCounts, summarize, verdict } from './ingest-logic'
+import type { LiveDocument, LiveSource, MockResult } from '../../../../api/ingest-types'
 
 const doc = (id: string, status: LiveDocument['status'], over: Partial<LiveDocument> = {}): LiveDocument => ({
   id, name: `${id}.md`, source: 'Uploaded files', source_id: 'uploaded-files', type: 'md', size: 1, chunks: 3, status,
@@ -44,23 +44,6 @@ describe('upload check', () => {
   })
 })
 
-describe('parseSse', () => {
-  const ev = (seq: number) => JSON.stringify({ v: 1, session_id: 'r', seq, type: 'ingest_done', data: { files: 1, chunks: 2, failed: 0 } })
-  it('returns complete events and keeps the unfinished rest', () => {
-    const { events, rest } = parseSse(`data: ${ev(0)}\n\n: keep-alive\n\ndata: ${ev(1)}\n\ndata: {"v":1,"ty`)
-    expect(events.map((e) => e.seq)).toEqual([0, 1])
-    expect(rest).toBe('data: {"v":1,"ty')
-  })
-  it('works across chunk boundaries and CRLF, and skips broken json', () => {
-    let buf = `data: ${ev(0)}\r\n`
-    expect(parseSse(buf).events).toHaveLength(0)
-    buf += `\r\ndata: not json\r\n\r\n`
-    const out = parseSse(buf)
-    expect(out.events.map((e) => e.seq)).toEqual([0])
-    expect(out.rest).toBe('')
-  })
-})
-
 describe('feed mock helpers', () => {
   const r: MockResult = { folder: 'data/mock/20261025-101500', prompt: 'p1.md', expected: 'EXPECTED.txt', files: [{ name: 'a.json', kind: 'json', supported: true }, { name: 'b.yaml', kind: 'yaml', supported: false }, { name: 'c.md', kind: 'md', supported: true }] }
   it('clamps to a whole percent, default when empty or junk', () => {
@@ -71,10 +54,8 @@ describe('feed mock helpers', () => {
     expect(clampPercent('')).toBe(30)
     expect(clampPercent('abc')).toBe(30)
   })
-  it('picks supported files and the folder stamp', () => {
+  it('picks supported files', () => {
     expect(pickSupported(r.files)).toEqual(['a.json', 'c.md'])
-    expect(mockFolderName('data/mock/20261025-101500')).toBe('20261025-101500')
-    expect(mockFolderName('data/mock/20261025-101500/')).toBe('20261025-101500')
   })
   it('summarises the run in one line', () => {
     const s = mockSummary(r)

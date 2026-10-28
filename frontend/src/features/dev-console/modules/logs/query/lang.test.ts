@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import cases from './query-cases.json'
-import { compileQuery, messageText, parseFields, parseQuery, QueryError, stripSpans, tryParse, type QueryEntry } from './query-lang'
+import cases from '../query-cases.json'
+import { compileQuery, messageText, parseFields, parseQuery, QueryError, stripSpans, tryParse, type QueryEntry } from './lang'
 
 // The same file drives backend/tests/test_logs_query.py: both parsers must agree on every case.
 const entries = cases.entries as unknown as QueryEntry[]

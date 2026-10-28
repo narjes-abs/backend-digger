@@ -1,37 +1,26 @@
 import './logs.css'
 import { usePageContext } from '../../assistant/page-context'
-import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { isRealLogArea, LOG_RANGE_LABEL, type LogEntryRow, type LogRun, type LogRange, type LogStats, type LogSummary, type RealLogArea } from '../../../../api/dev-real'
+import { LOG_RANGE_LABEL, type LogRun, type LogRange, type LogStats, type RealLogArea } from '../../../../api/dev-real'
 import type { LogArea, LogLevel } from '../../../../api/dev-types'
 import { formatDateTime } from '../../../../api/dev-logic'
 import { AsyncView, BackendOffline, ModulePage, RawLogLink } from '../../components'
 import { useAsync } from '../../hooks'
 import { formatShare } from '../../../../api/format'
-import { defaultArea } from './logic'
-import { tryParse } from './query-lang'
-import { filterTerm, loadRecent, pushRecent, SAVED_QUERIES, saveRecent, summaryLine, toggleTerm, type FieldInfo, type SuggestContext } from './query-ui'
+import { allAreasOf, areaOf, queryOf, rangeOf, withArea, withParam, withRange } from './page-state'
+import { filterTerm, summaryLine, toggleTerm } from './query'
 import { SearchBox } from './search-box'
 import { ErrorsFold } from './ErrorsFold'
-import { useLogsSource, type EntriesQuery, type LogsSource } from './source'
+import { useLogsSource, type LogsSource } from './source'
+import { useLogsEntries, useMatchingStats } from './use-logs-entries'
 import { Fold, RunLabel, ScrollList, Sparkline, StatusTag } from '../../../../design-system'
 
-const PAGE = 40
 const RUN_FIELDS = new Set(['run_id', 'run_name', 'source']) // shown in the Run column, not as pills
 const LEVEL_TAG: Record<LogLevel, string> = { DEBUG: 'dc-tag', INFO: 'dc-tag', WARN: 'dc-tag dc-tag--warn', ERROR: 'dc-tag dc-tag--bad' }
 const RANGES: LogRange[] = ['24h', '7d', '30d']
 type SetParam = (k: string, v: string) => void
 
 const rawRef = (area: RealLogArea, line?: number) => ({ area: area as LogArea, line }) // the viewer route also serves eval
-
-function useDebounced<T>(value: T, ms = 300): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
-}
 
 function SummaryCards({ all, area, pick, runs }: { all: LogStats[]; area: RealLogArea; pick: (a: RealLogArea) => void; runs: LogRun[] }) {
   const unit = all[0]?.unit === 'day' ? 'day' : 'hour'
@@ -58,56 +47,10 @@ function SummaryCards({ all, area, pick, runs }: { all: LogStats[]; area: RealLo
 const SKELETON_ROWS = 9
 
 function EntriesTable({ source, area, params, setParam }: { source: LogsSource; area: RealLogArea; params: URLSearchParams; setParam: SetParam }) {
-  const q = params.get('q') ?? ''
-  const all = params.get('all') === '1'
-  const [draft, setDraft] = useState(q)
-  const debounced = useDebounced(draft)
-  useEffect(() => { setDraft(q) }, [q]) // a run picked above fills the search box
-  const [rows, setRows] = useState<LogEntryRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [summary, setSummary] = useState<LogSummary>()
-  const [busy, setBusy] = useState(true)
-  const [error, setError] = useState<string>()
-  const [tick, setTick] = useState(0)
-  const [fields, setFields] = useState<FieldInfo[]>([])
-  const [recent, setRecent] = useState(loadRecent)
-  const syntax = useMemo(() => tryParse(q).error, [q])
-  const ctx = useMemo<SuggestContext>(() => ({ fields, areas: source.areas, recent, examples: SAVED_QUERIES }), [fields, source.areas, recent])
-  const run = (offset: number) => (all ? source.search : (p: EntriesQuery) => source.entries(area, p))({ q, limit: PAGE, offset })
-
-  // the text box is instant; the address bar (and so every fetch) follows after a short pause
-  useEffect(() => { if (debounced !== q) setParam('q', debounced) }, [debounced]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    let cancelled = false
-    source.fields(area, 'all').then((f) => { if (!cancelled) setFields(f.fields) }, () => { if (!cancelled) setFields([]) })
-    return () => { cancelled = true }
-  }, [source, area])
-
-  useEffect(() => {
-    if (syntax) return // the search box says what is wrong; do not send a query the server would refuse
-    let cancelled = false
-    setBusy(true)
-    run(0).then(
-      (p) => { if (!cancelled) { setRows(p.entries); setTotal(p.total); setSummary(p.summary); setError(undefined); setBusy(false) } },
-      (e: unknown) => { if (!cancelled) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) } },
-    )
-    return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, area, q, all, tick, !!syntax])
-
-  function more() {
-    setBusy(true)
-    run(rows.length).then(
-      (p) => { setRows((r) => [...r, ...p.entries]); setTotal(p.total); setSummary(p.summary); setBusy(false) },
-      (e: unknown) => { setError(e instanceof Error ? e.message : String(e)); setBusy(false) },
-    )
-  }
-  function commit(v: string) {
-    const next = pushRecent(recent, v)
-    setRecent(next)
-    saveRecent(next)
-  }
-  const add = (field: string, value: string, exclude = false) => setDraft((d) => toggleTerm(d, filterTerm(field, value, exclude)))
+  const q = queryOf(params)
+  const all = allAreasOf(params)
+  const { rows, total, summary, busy, error, draft, edit, syntax, ctx, commit, more, retry, tick, pageSize } = useLogsEntries({ source, area, q, all, setParam })
+  const add = (field: string, value: string, exclude = false) => edit((d) => toggleTerm(d, filterTerm(field, value, exclude)))
   const loading = busy && rows.length === 0 && !error
   const summaryText = syntax ? 'Fix the underlined part to search.' : loading ? 'Searching...' : error ? '' : summary ? summaryLine(summary) : `${total} ${total === 1 ? 'entry matches' : 'entries match'}`
   const oldBackend = !busy && !error && !!q.trim() && !summary
@@ -116,7 +59,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
     <section className="dc-card" data-assist-id="logs-entries" aria-labelledby="logs-entries">
       <div className="dc-card__head"><h2 className="dc-card__title" id="logs-entries">Latest entries</h2></div>
       <form className="logs-filters" data-assist-id="logs-filters" role="search" aria-label="Filter entries" onSubmit={(e) => e.preventDefault()}>
-        <SearchBox value={draft} onChange={setDraft} onCommit={commit} ctx={ctx} />
+        <SearchBox value={draft} onChange={edit} onCommit={commit} ctx={ctx} />
         <label className="logs-all"><input type="checkbox" checked={all} onChange={(e) => setParam('all', e.target.checked ? '1' : '')} /> All areas</label>
       </form>
       <div className="logs-meta" role="status" aria-live="polite">
@@ -124,7 +67,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
         {!syntax && !error && summary && rows.length < total && <span className="dc-faint">showing {rows.length}</span>}
         {oldBackend && <span className="dc-faint">The backend looks older than this page and may ignore the search: restart it.</span>}
       </div>
-      <ScrollList label="Log entries" busy={busy} resetKey={`${area}|${q}|${all}|${tick}`} moreCount={error ? 0 : Math.max(0, Math.min(PAGE, total - rows.length))} onMore={more}>
+      <ScrollList label="Log entries" busy={busy} resetKey={`${area}|${q}|${all}|${tick}`} moreCount={error ? 0 : Math.max(0, Math.min(pageSize, total - rows.length))} onMore={more}>
         <table className="dc-table logs-table" data-assist-id="logs-table">
           <thead><tr><th scope="col">Time (UTC)</th>{all && <th scope="col">Area</th>}<th scope="col">Level</th><th scope="col">Run</th><th scope="col">Message</th><th scope="col">Raw</th></tr></thead>
           <tbody>
@@ -158,7 +101,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
             ))}
           </tbody>
         </table>
-        {error && <div className="logs-box__center"><div className="dc-error" role="alert">Could not load entries: {error} <button type="button" className="dc-btn dc-btn--sm" onClick={() => setTick((t) => t + 1)}>Retry</button></div></div>}
+        {error && <div className="logs-box__center"><div className="dc-error" role="alert">Could not load entries: {error} <button type="button" className="dc-btn dc-btn--sm" onClick={retry}>Retry</button></div></div>}
         {!error && !busy && rows.length === 0 && !syntax && <div className="logs-box__center"><p className="dc-empty">No entries match{q.trim() ? ' this search' : ''}.</p></div>}
       </ScrollList>
     </section>
@@ -167,16 +110,7 @@ function EntriesTable({ source, area, params, setParam }: { source: LogsSource; 
 
 function AreaDetail({ source, stats: whole, range, params, setParam }: { source: LogsSource; stats: LogStats; range: LogRange; params: URLSearchParams; setParam: SetParam }) {
   // with a query the fold and links describe only the matching entries
-  const q = params.get('q') ?? ''
-  const [matching, setMatching] = useState<LogStats>()
-  const valid = !!q.trim() && !tryParse(q).error
-  useEffect(() => {
-    if (!valid) { setMatching(undefined); return }
-    let cancelled = false
-    source.stats(whole.area, range, q).then((s) => { if (!cancelled) setMatching(s) }, () => { if (!cancelled) setMatching(undefined) })
-    return () => { cancelled = true }
-  }, [source, whole.area, range, q, valid])
-  const stats = valid && matching ? matching : whole
+  const stats = useMatchingStats(source, whole, range, queryOf(params))
   return (
     <>
       <section className="dc-card" data-assist-id="logs-chart" aria-labelledby="logs-chart">
@@ -231,25 +165,13 @@ function Overview({ source, range }: { source: LogsSource; range: LogRange }) {
   const [params, setParams] = useSearchParams()
   const state = useAsync(() => Promise.all(source.areas.map((a) => source.stats(a, range))), [source, range])
   const runs = useAsync(() => source.runs(range), [source, range])
-  const setParam: SetParam = (k, v) => {
-    const next = new URLSearchParams(params)
-    if (v) next.set(k, v)
-    else next.delete(k)
-    setParams(next, { replace: true })
-  }
+  const setParam: SetParam = (k, v) => setParams(withParam(params, k, v), { replace: true })
   return (
     <AsyncView state={state}>
       {(all) => {
-        const raw = params.get('area') ?? undefined
-        const area = isRealLogArea(raw) && source.areas.includes(raw) ? raw : defaultArea(all) ?? source.areas[0]
+        const area = areaOf(params, source.areas, all)
         const stats = all.find((s) => s.area === area) ?? all[0]
-        const pick = (a: RealLogArea) => {
-          // the search carries over to the other area; the range stays too
-          const next = new URLSearchParams()
-          next.set('area', a)
-          for (const k of ['range', 'q', 'all']) if (params.get(k)) next.set(k, params.get(k) as string)
-          setParams(next, { replace: true })
-        }
+        const pick = (a: RealLogArea) => setParams(withArea(params, a), { replace: true }) // the search and the range carry over
         return (
           <div className="dc-stack">
             <LogsContext all={all} area={area} range={range} live={source.live !== false} />
@@ -265,14 +187,8 @@ function Overview({ source, range }: { source: LogsSource; range: LogRange }) {
 export default function Module() {
   const { source, status, recheck } = useLogsSource()
   const [params, setParams] = useSearchParams()
-  const rr = params.get('range')
-  const range: LogRange = rr === '7d' || rr === '30d' ? rr : '24h'
-  const setRange = (r: LogRange) => {
-    const next = new URLSearchParams(params)
-    if (r === '24h') next.delete('range')
-    else next.set('range', r)
-    setParams(next, { replace: true })
-  }
+  const range = rangeOf(params)
+  const setRange = (r: LogRange) => setParams(withRange(params, r), { replace: true })
   return (
     <ModulePage
       title="Logs"

@@ -1,8 +1,31 @@
 /** Real calls of the Data sources page (backend api/routers/ingest_live.py). */
-import { DEV_API_URL, request } from '../../../../api/dev-real'
-import type { Feed, IngestEvent } from '../../../../api/dev-types'
-import { mockFolderName, parseSse } from './ingest-logic'
-import type { LiveDocument, LiveSource, MockResult, ReindexResult } from './ingest-logic'
+import { DEV_API_URL, devApiEnabled, request } from './dev-real'
+import type { Feed, IngestEvent } from './dev-types'
+import type { LiveDocument, LiveSource, MockResult, ReindexResult } from './ingest-types'
+
+/**
+ * Server-Sent Events: pass the text received so far, get the complete `data:` events and the unfinished rest back.
+ * Comment lines (": keep-alive") and broken JSON are skipped.
+ */
+export function parseSse(buffer: string): { events: IngestEvent[]; rest: string } {
+  const parts = buffer.split(/\r?\n\r?\n/)
+  const rest = parts.pop() ?? ''
+  const events: IngestEvent[] = []
+  for (const block of parts) {
+    const data = block.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n')
+    if (!data) continue
+    try {
+      const ev = JSON.parse(data) as IngestEvent
+      if (ev && typeof ev.type === 'string') events.push(ev)
+    } catch { /* skip a broken line */ }
+  }
+  return { events, rest }
+}
+
+/** The folder name the file endpoint expects: the last path segment of `data/mock/<stamp>`. */
+export function mockFolderName(folder: string): string {
+  return folder.split(/[\\/]+/).filter(Boolean).pop() ?? ''
+}
 
 const json = { 'Content-Type': 'application/json' }
 const enc = encodeURIComponent
@@ -68,4 +91,22 @@ export async function getMockFile(folder: string, name: string): Promise<File> {
   }
   if (!res.ok) throw new Error(`Could not fetch ${name} (HTTP ${res.status}).`)
   return new File([await res.blob()], name)
+}
+
+const trimBase = (base: string) => base.replace(/\/+$/, '')
+
+/** Link to the original file served by the backend. */
+export function rawFileUrl(base: string, rawPath: string): string {
+  return `${trimBase(base)}/ingest/raw/file?path=${encodeURIComponent(rawPath)}`
+}
+
+/** Link to error.json inside a failed-copy folder (the backend serves single files only). */
+export function failedErrorUrl(base: string, failedDir: string): string {
+  return `${trimBase(base)}/ingest/failed/file?path=${encodeURIComponent(`${failedDir.replace(/\/+$/, '')}/error.json`)}`
+}
+
+/** Where a feed file's original or failed copy can be opened directly; null when there is no backend to serve it (demo data). */
+export function feedFileHref(kind: 'original' | 'failed', path: string): string | null {
+  if (!devApiEnabled()) return null
+  return kind === 'original' ? rawFileUrl(DEV_API_URL, path) : failedErrorUrl(DEV_API_URL, path)
 }

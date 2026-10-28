@@ -62,9 +62,9 @@ def _brief_run(run: dict[str, Any]) -> dict[str, Any]:
 
 
 def make_tools(index: ProjectIndex, eval_store: EvalRunStore | None = None, records: SQLiteRecordStore | None = None,
-               settings: Settings | None = None, root: Path | None = None) -> list[BaseTool]:
-    """The assistant's tools. `eval_store` and `records` default to the real stores, opened on first use; `root` is
-    the repo root where the console map is read (at call time). The page's own targets arrive in the run config
+               settings: Settings | None = None, console_map_path: Path | None = None) -> list[BaseTool]:
+    """The assistant's tools. `eval_store` and `records` default to the real stores, opened on first use; `console_map_path`
+    is the console map file (read at call time; None -> no map). The page's own targets arrive in the run config
     (`configurable.page_targets`)."""
     state: dict[str, Any] = {"eval": eval_store, "records": records}
 
@@ -180,13 +180,13 @@ def make_tools(index: ProjectIndex, eval_store: EvalRunStore | None = None, reco
                 for t in raw if (isinstance(t, dict) and t.get("id")) or isinstance(t, str)}
 
     def find_in_app(query: str) -> dict:
-        cmap = CM.load_console_map(root)
+        cmap = CM.load_console_map(console_map_path)
         matches = CM.search_map(cmap, query)
         return {"ok": True, "query": query, "matches": matches, "map_available": bool(cmap),
                 **({} if matches else {"note": "nothing in the console map matches; say so and suggest the closest module"})}
 
     def navigate_to(module: str, tab: str | None = None, params: dict[str, Any] | None = None) -> dict:
-        cmap = CM.load_console_map(root)
+        cmap = CM.load_console_map(console_map_path)
         mod = CM.find_module(cmap, module)
         if not mod:
             return {"ok": False, "error": f"unknown module {module!r}", "modules": [str(m["id"]) for m in CM.modules(cmap)]}
@@ -201,7 +201,7 @@ def make_tools(index: ProjectIndex, eval_store: EvalRunStore | None = None, reco
 
     def highlight(target_id: str, config: RunnableConfig = None) -> dict:  # type: ignore[assignment]
         here = page_targets(config)
-        known = {t["id"]: t for t in CM.all_targets(CM.load_console_map(root))}
+        known = {t["id"]: t for t in CM.all_targets(CM.load_console_map(console_map_path))}
         if target_id in here:
             label, where = here[target_id], "current page"
         elif target_id in known:
