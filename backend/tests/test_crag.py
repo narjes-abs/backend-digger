@@ -177,3 +177,58 @@ def test_check_calls_skip_the_models_own_usage_callbacks():
     assert retry_model(model, get_settings(), 5.0).callbacks is None and model.callbacks == [handler]
     plain = TranslatorLLM()
     assert retry_model(plain, get_settings(), 5.0) is plain
+
+
+# ---- the model reads whole chunks, not 200-character snippets ------------------------------------------------------
+
+def _hit(id_: str, weak: bool = False) -> dict:
+    return {"id": id_, "source": "s", "location": "l", "api_key": None, "team": None, "score": 0.9, "weak": weak,
+            "snippet": "Team one."}
+
+
+class _Chunks:
+    def __init__(self, texts):
+        self.texts = texts
+        self.keyword = self  # `keyword_store(stores)` reads `stores.keyword`
+
+    def get_many(self, ids):
+        return {i: (self.texts[i], {}) for i in ids if i in self.texts}
+
+
+def test_with_full_text_gives_the_strongest_hits_their_whole_chunk():
+    from core.tools._common import FULL_TEXT_CHARS, FULL_TEXT_HITS, with_full_text
+
+    long = "Team one. " + "x " * 300 + "LAST TEAM"  # the last item sits far past the 200-character snippet
+    texts = {f"d:{i}": long for i in range(FULL_TEXT_HITS + 1)} | {"w:0": "weak text"}
+    hits = [_hit(f"d:{i}") for i in range(FULL_TEXT_HITS + 1)] + [_hit("w:0", weak=True)]
+    full = {"ok": True, "query": "q", "results": hits, "no_good_match": False}
+    out = with_full_text("search_knowledge_base", full, _Chunks(texts))
+    got = out["results"]
+    assert all("LAST TEAM" in h["snippet"] for h in got[:FULL_TEXT_HITS])  # the strongest hits are whole
+    assert got[FULL_TEXT_HITS]["snippet"] == "Team one." and got[-1]["snippet"] == hits[-1]["snippet"]  # the rest and weak keep theirs
+    assert all(len(h["snippet"]) <= FULL_TEXT_CHARS for h in got) and full["results"] == hits  # input unchanged
+
+
+def test_with_full_text_who_owns_evidence_and_unknown_ids():
+    from core.tools._common import with_full_text
+
+    owners = {"ok": True, "query": "x", "teams": [{"team": "T", "evidence": [{"id": "a", "weak": False, "snippet": "s"},
+                                                                         {"id": "gone", "weak": False, "snippet": "t"}]}]}
+    out = with_full_text("who_owns", owners, _Chunks({"a": "whole   text"}))
+    assert [e["snippet"] for e in out["teams"][0]["evidence"]] == ["whole text", "t"]
+    assert with_full_text("find_api", owners, _Chunks({})) is owners
+    assert with_full_text("who_owns", owners, _Chunks({})) is owners  # nothing known: unchanged
+
+
+def test_middleware_widens_the_model_view_but_keeps_the_artifact(monkeypatch):
+    import json
+
+    from langchain_core.messages import ToolMessage
+
+    from core.agent import agent as A
+
+    full = {"ok": True, "query": "q", "results": [_hit("d:0")], "no_good_match": False}
+    monkeypatch.setattr(A, "with_full_text", lambda name, res: {**res, "results": [{**res["results"][0], "snippet": "WHOLE"}]})
+    req = type("R", (), {"tool_call": {"name": "search_knowledge_base"}})()
+    out = A.DropWeakResults().wrap_tool_call(req, lambda r: ToolMessage(content=json.dumps(full), tool_call_id="1"))
+    assert json.loads(out.content)["results"][0]["snippet"] == "WHOLE" and out.artifact == full

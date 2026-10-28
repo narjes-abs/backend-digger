@@ -21,7 +21,7 @@ from core.config import Settings, get_settings
 from core.logs.area_logger import get_logger
 from core.logs.log_format import log_event
 from core.tools import ALL_TOOLS
-from core.tools._common import for_model
+from core.tools._common import for_model, with_full_text
 
 SYSTEM_PROMPT_PATH = Path(__file__).with_name("system_prompt.md")
 GRADED_TOOLS = ("search_knowledge_base", "who_owns", "suggest_missing_api")
@@ -65,13 +65,15 @@ class DropWeakResults(AgentMiddleware):
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         msg = handler(request)
         if not isinstance(msg, ToolMessage) or msg.status == "error" or request.tool_call["name"] not in GRADED_TOOLS \
-                or not isinstance(msg.content, str) or not _drop_weak_on():
+                or not isinstance(msg.content, str):
             return msg
         try:
             full = json.loads(msg.content)
         except ValueError:
             return msg
-        graded = for_model(request.tool_call["name"], full) if isinstance(full, dict) else full
+        name = request.tool_call["name"]
+        graded = for_model(name, full) if isinstance(full, dict) and _drop_weak_on() else full
+        graded = with_full_text(name, graded) if isinstance(graded, dict) else graded
         if graded is full:
             return msg
         return msg.model_copy(update={"content": json.dumps(graded, ensure_ascii=False, default=str), "artifact": full})

@@ -212,7 +212,7 @@ def build_answer(answer: AgentAnswer, results: list[ResultData], settings: Any =
         groups = [r.group for r in (used if items else results)]
     sources = list(dict.fromkeys(g for g in groups if g not in NOT_A_SOURCE))
     matched = any(it.result_id for it in items)
-    weak = kind in ("search", "how_to", "question") and not matched and (retrieval_weak or not results or bool(items))
+    weak = kind in ("search", "how_to", "question") and not matched and (retrieval_weak or (not results and not items) or any(it.api_key for it in items))
     return AnswerData(kind=kind, headline=answer.headline.strip(), confidence="weak" if weak else "strong",
                       numbered=kind == "how_to", items=items, more_count=more, warnings=warnings,
                       not_covered=[n.strip() for n in answer.not_covered if n.strip()],

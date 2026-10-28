@@ -475,15 +475,18 @@ def _on_fail(answer: AgentAnswer, result: CheckResult, results: list[ResultData]
 
     keep, dropped = [], []
     for it in answer.items:
-        if it.missing or (it.api_key and match_results(it.api_key, results, allow_suggested=False)):
+        # an item naming no API (a team, a rule) has nothing to confirm against the API results: it stays when the
+        # search found strong evidence, and goes only when the retrieval itself was weak
+        if it.missing or (it.api_key and match_results(it.api_key, results, allow_suggested=False)) \
+                or (not it.api_key and not weak):
             keep.append(it.model_copy(update={"label": clean(it.label), "detail": clean(it.detail)}))
         else:
             dropped.append(it.api_key or it.label)
     not_covered = [clean(n) for n in answer.not_covered]
     if dropped:
-        not_covered.append("Not confirmed by your sources: " + ", ".join(dropped) + ".")
+        not_covered.append("Not found in the results: " + ", ".join(dropped) + ".")
     if "weak_results" in result.reasons:
-        not_covered.append("The sources found do not clearly answer this.")
+        not_covered.append("The search found only weak matches for this question.")
     fixed = answer.model_copy(update={"headline": clean(answer.headline) or UNSURE, "items": keep,
                                       "warnings": [clean(w) for w in answer.warnings],
                                       "not_covered": [n for n in not_covered if n],

@@ -154,7 +154,7 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
 - **Check reasons by phase** (`core/agent/check.py`, pure). Generation: `unknown_api` (a non-missing item names no
   found API; accepted proposals do not count), `file_name` (file name or local path in any text field),
   `items_on_unrelated`, `no_choices` (clarify with < 2 choices). Retrieval: `weak_results` (search / how_to /
-  question with no strong hit or no results). Generation wins when both apply. Results an answer may point to are
+  question with no strong hit; strong passages that name no API give no result card but still count, so a count or list of teams is grounded). Generation wins when both apply. Results an answer may point to are
   this turn's plus the conversation's earlier ones (a follow-up answered without a new search stays grounded); each
   earlier result an item points to is sent as a `result` event before `answer` (the UI clears the map for a new
   question) and joins the turn's results (also in the feedback row).
@@ -175,7 +175,7 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
   `search_knowledge_base` (keyword mode when the question names an exact endpoint and `crag_exact_path_keyword` is
   on, else hybrid; k = `retrieval_k` x `crag_retry_k_multiplier`, default 2), new
   `source` / `result` events, then a generation call; nothing new found stops the retry. Still failing:
-  `answer_on_fail=partial` keeps matched and missing items, drops file names, adds a `not_covered` line, confidence
+  `answer_on_fail=partial` keeps matched and missing items (and items naming no API, e.g. teams, when the retrieval was strong), drops file names, adds a `not_covered` line ("Not found in the results: ..."), confidence
   weak; `unsure` answers "I couldn't confirm an answer from your sources." with no items. Both report `partial`.
   A retry that runs out of time ends the same way, with the extra reason `retry_timeout`.
   A reply without a structured answer (plain text, step-limit fallback) is wrapped as kind `question` with its first
@@ -195,6 +195,7 @@ Built 2026-10-25 (contract: `answer` event, `done.answer_check`, `POST /feedback
   `result` events, the answer check's signals and evaluation see every hit exactly as before. The step-limit
   fallback prompt leaves weak hits out too. The turn's settings reach the shared agent through a context variable
   (`use_turn_settings`, set by `chat()` next to the profile). Off: the model reads every hit, weak flag included.
+- **Whole chunks for the model** (`with_full_text` in `core/tools/_common.py`, applied by the same middleware, also when `crag_drop_weak` is off). The 3 strongest non-weak hits of `search_knowledge_base` and `who_owns` carry their whole chunk text (up to 1500 characters, read from the keyword store by id) instead of the 200-character snippet, so an answer past the cut (the fifth team of a list) can be read and counted. The artifact, `tool_result` / `source` events and evaluation (which already reads full chunks) are unchanged.
 - **Usage.** `done.usage` (and the logged `turn ... input_tokens= output_tokens=` line that cost reports read)
   counts the agent's model calls plus the answer check's own calls: the generation retry and the retry's query
   rewrite (`include_raw=True`, tokens from the raw message). Query translation and follow-ups are still not counted.

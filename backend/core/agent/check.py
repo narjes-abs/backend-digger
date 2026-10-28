@@ -89,7 +89,7 @@ def check_answer(answer: AgentAnswer, results: list[ResultData], signals: Retrie
     if answer.kind == "clarify" and len([c for c in answer.choices if c.strip()]) < 2:
         reasons.append("no_choices")
         notes.append("An answer of kind `clarify` needs 2 or 3 choices.")
-    if answer.kind in ("search", "how_to", "question") and (not results or signals.strong_hits == 0):
+    if answer.kind in ("search", "how_to", "question") and signals.strong_hits == 0:
         reasons.append("weak_results")
         notes.append("The results are weak or empty; if they do not answer the question, use kind `no_answer`.")
     if not reasons:

@@ -114,7 +114,7 @@ def test_partial_drops_unconfirmed_items(tmp_data_dir):
     assert check.status == "partial" and check.attempts == 2 and check.reasons == ["unknown_api", "retry_failed"]
     answer = next(e.data for e in ev if e.type == "answer")
     assert [i.api_key for i in answer.items] == ["POST /v2/checkout"]
-    assert "Not confirmed by your sources: POST /v2/gift-cards." in answer.not_covered
+    assert "Not found in the results: POST /v2/gift-cards." in answer.not_covered
 
 
 def test_unsure_on_fail_keeps_no_items(tmp_data_dir):
@@ -189,7 +189,7 @@ def test_research_uses_keyword_mode_for_an_exact_endpoint_and_stops_when_nothing
     assert llm.retry_prompts == []  # nothing new found: no generation call
     check = ev[-1].data.answer_check
     assert check.status == "partial" and check.reasons == ["weak_results"]
-    assert "The sources found do not clearly answer this." in next(e.data for e in ev if e.type == "answer").not_covered
+    assert "The search found only weak matches for this question." in next(e.data for e in ev if e.type == "answer").not_covered
 
 
 def test_research_strategy_searches_even_for_a_generation_failure(tmp_data_dir):
@@ -442,4 +442,20 @@ def test_partial_answer_does_not_call_a_replacement_unconfirmed():
     events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
     assert events == [] and out.check.status == "partial" and out.check.reasons == ["unknown_api"]
     assert [i.api_key for i in out.final.items] == ["GET /v2/payments/cards"]
-    assert out.final.not_covered == ["Not confirmed by your sources: POST /v2/gift-cards."]
+    assert out.final.not_covered == ["Not found in the results: POST /v2/gift-cards."]
+
+
+def test_partial_keeps_items_that_name_no_api_when_retrieval_was_strong():
+    from core.agent.answer import AgentAnswer
+    from core.agent.runtime import AgentRuntime
+    from core.agent.turn import Draft, Emitter, Found, Turn, check_and_retry
+
+    ans = AgentAnswer(kind="search", headline="The knowledge base lists 2 teams.", items=[
+        {"label": "Storefront team", "api_key": None}, {"label": "Payments team", "api_key": None},
+        {"label": "Gift", "api_key": "POST /v2/gift-cards"}])
+    for strong, expected in ((True, ["Storefront team", "Payments team"]), (False, [])):
+        hits = [{"id": "a:0", "weak": not strong}]
+        turn = Turn(Emitter("s-teams"), found=Found(results=[], tool_results=[("search_knowledge_base", {"results": hits})]))
+        events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
+        assert [i.label for i in out.final.items] == expected
+        assert ("Not found in the results: POST /v2/gift-cards." in out.final.not_covered) == strong

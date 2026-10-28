@@ -256,3 +256,21 @@ def test_not_covered_line_has_no_doubled_periods():
     data = build_answer(AgentAnswer(kind="search", headline="h", not_covered=["Refunds.", "Gift cards", "More..."]), [])
     assert data.not_covered == ["Refunds.", "Gift cards", "More..."]  # the data keeps them as written
     assert "Not covered: Refunds; Gift cards; More..." in answer_to_text(data).splitlines()
+
+
+# ---- answers about things that are not APIs (teams, rules): grounded in strong passages, no API result --------------
+
+def test_strong_hits_without_api_results_pass_the_check():
+    # a list of teams lives in a plain document: strong passages, but no chunk names an API, so no ResultData
+    ans = AgentAnswer(kind="search", headline="The knowledge base lists 5 teams.",
+                      items=[item("Storefront team", None), item("Payments team", None)])
+    assert check_answer(ans, [], STRONG).ok
+    assert check_answer(ans, [], RetrievalSignals(strong_hits=0, searched=True)).reasons == ["weak_results"]
+
+
+def test_keyless_items_with_strong_retrieval_are_not_weak():
+    ans = AgentAnswer(kind="search", headline="5 teams.", items=[item("Storefront team", None)])
+    assert build_answer(ans, [], retrieval_weak=False).confidence == "strong"
+    assert build_answer(ans, [], retrieval_weak=True).confidence == "weak"
+    named = AgentAnswer(kind="search", headline="h", items=[item("Gift", "POST /v2/gift-cards")])
+    assert build_answer(named, [res("GET /a")], retrieval_weak=False).confidence == "weak"  # unmatched API stays weak

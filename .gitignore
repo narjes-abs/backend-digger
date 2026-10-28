@@ -31,3 +31,6 @@ data/eval/runs/
 graphify-out/20*/
 graphify-out/.graphify_labels.json.sig
 graphify-out/.graphify_root
+
+# demo-data backups
+data/.backup-*/

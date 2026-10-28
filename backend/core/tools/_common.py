@@ -11,6 +11,8 @@ from core.retrieval.search import Hit
 from core.storage import SQLiteKeywordStore
 
 SNIPPET_CHARS = 200
+FULL_TEXT_HITS = 3  # the strongest hits whose whole chunk the model reads (the rest keep their snippet)
+FULL_TEXT_CHARS = 1500  # per chunk, so one long chunk cannot fill the context
 
 _default: Stores | None = None
 
@@ -135,3 +137,34 @@ def for_model(name: str, result: dict[str, Any]) -> dict[str, Any]:
                                                        *(result.get("missing_terms") or [])]))
         return out
     return result
+
+
+def with_full_text(name: str, result: dict[str, Any], keyword: Any = None) -> dict[str, Any]:
+    """The tool result as the model should read it: the strongest hits carry their whole chunk text (up to
+    FULL_TEXT_CHARS) instead of the 200-character snippet, so an answer that sits past the cut (the fifth team of a
+    list) is readable. Hits the store does not know keep their snippet. The input is not changed; the chat stream,
+    `source` events and evaluation keep reading the full result."""
+    if not isinstance(result, dict) or result.get("ok") is False or name not in ("search_knowledge_base", "who_owns"):
+        return result
+    if name == "search_knowledge_base":
+        groups = [result.get("results") or []]
+    else:
+        groups = [t.get("evidence") or [] for t in result.get("teams") or []]
+    hits = [h for g in groups for h in g if isinstance(h, dict) and h.get("id") and not h.get("weak")][:FULL_TEXT_HITS]
+    if not hits:
+        return result
+    try:
+        chunks = keyword_store(keyword).get_many([h["id"] for h in hits])
+    except Exception as exc:  # noqa: BLE001  no readable store: the model keeps the snippets
+        get_logger("agent").warning("full text lookup failed: %s: %s", type(exc).__name__, exc)
+        return result
+    full = {h["id"]: " ".join(chunks[h["id"]][0].split())[:FULL_TEXT_CHARS] for h in hits if h["id"] in chunks}
+    if not full:
+        return result
+
+    def widen(h: Any) -> Any:
+        return {**h, "snippet": full[h["id"]]} if isinstance(h, dict) and h.get("id") in full else h
+
+    if name == "search_knowledge_base":
+        return {**result, "results": [widen(h) for h in result.get("results") or []]}
+    return {**result, "teams": [{**t, "evidence": [widen(e) for e in t.get("evidence") or []]} for t in result.get("teams") or []]}
