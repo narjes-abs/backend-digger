@@ -6,9 +6,22 @@ The Orders service stores every order created by checkout.
 
 Endpoints
   GET  /v2/orders                  list orders; filter by customerId, status, createdFrom, createdTo
+    Request headers: `Authorization` (required)
+    Request query: `customerId` (string, optional); `status` (string, optional); `createdFrom` (string, optional); `createdTo` (string, optional); `cursor` (string, optional)
+    Response 200: page of orders with a `nextCursor`
+    Response 401: `unauthorized`
   GET  /v2/orders/{orderId}        one order with lines, totals, shipping address and payment status
+    Request headers: `Authorization` (required)
+    Response 200: order with lines, totals, shipping address and payment status
+    Response 404: `order_not_found`
   POST /v2/orders/{orderId}/cancel cancel an order that has not shipped yet
+    Request headers: `Authorization` (required)
+    Response 200: order cancelled, a refund starts when the order was paid
+    Response 409: `already_shipped`, the order can no longer be cancelled
   GET  /v2/orders/{orderId}/tracking  shipment tracking events
+    Request headers: `Authorization` (required)
+    Response 200: list of shipment tracking events
+    Response 404: `order_not_found`
 
 Order status values: created, paid, packed, shipped, delivered, cancelled, refunded.
 

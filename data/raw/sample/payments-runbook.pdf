@@ -3,10 +3,10 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 7 0 R >> >> >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 9 0 R >> >> >>
 endobj
 4 0 obj
 << /Length 245 >>
@@ -24,7 +24,7 @@ ET
 endstream
 endobj
 5 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 9 0 R >> >> >>
 endobj
 6 0 obj
 << /Length 181 >>
@@ -39,20 +39,47 @@ ET
 endstream
 endobj
 7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 8 0 R /Resources << /Font << /F1 9 0 R >> >> >>
+endobj
+8 0 obj
+<< /Length 580 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 740 Td
+(API reference) '
+() '
+(### GET /v2/payments/{paymentId}) '
+(- Request headers: `Authorization` \(required\)) '
+(- Response 200: body has `status` \(pending, requires_action, paid or failed\)) '
+(- Response 404: `payment_not_found`) '
+() '
+(### POST /v2/payments/{paymentId}/refunds) '
+(- Request headers: `Authorization` \(required\)) '
+(- Request body \(application/json\): `amount` \(integer, optional\); `reason` \(string, optional\)) '
+(- Response 201: refund started, body has `refundId` and `status`) '
+(- Response 409: `already_refunded`) '
+ET
+endstream
+endobj
+9 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 xref
-0 8
+0 10
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
-0000000121 00000 n 
-0000000247 00000 n 
-0000000543 00000 n 
-0000000669 00000 n 
-0000000901 00000 n 
+0000000127 00000 n 
+0000000253 00000 n 
+0000000549 00000 n 
+0000000675 00000 n 
+0000000907 00000 n 
+0000001033 00000 n 
+0000001664 00000 n 
 trailer
-<< /Size 8 /Root 1 0 R >>
+<< /Size 10 /Root 1 0 R >>
 startxref
-971
+1734
 %%EOF

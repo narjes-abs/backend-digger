@@ -19,3 +19,11 @@ Partners can register a URL with `POST /v2/webhooks` and receive events as HTTP 
 - Each request carries `X-Acme-Signature`, an HMAC-SHA256 of the body with the webhook secret.
 - Failed deliveries are retried 5 times with growing delays (1 min up to 6 hours).
 - `GET /v2/webhooks/{webhookId}/deliveries` shows recent attempts.
+
+## Request and response
+
+### POST /v2/webhooks
+- Request headers: `Authorization` (required)
+- Request body (application/json): `url` (string, required); `events` (array, required)
+- Response 201: webhook registered, body has `webhookId` and `secret`
+- Response 400: `invalid_url`

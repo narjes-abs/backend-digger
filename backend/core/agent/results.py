@@ -33,6 +33,57 @@ _RESPONSE = re.compile(r"(?:^|\.)responses\.(\d{3})\.description$")
 _PARAM = re.compile(r"(?:^|\.)parameters\[(\d+)\]\.(name|in|required)$")
 _BODY = re.compile(r"(?:^|\.)requestBody\.content\.([\w.+-]+/[\w+-]+(?:\.(?!schema\b|examples?\b)[\w+-]+)*)\.")
 _PM_HEADER = re.compile(r"(?:^|\.)request\.header\[(\d+)\]\.(key|value)$")
+_DOC_REQUEST = re.compile(r"^\s*[-*]?\s*Request (headers|query|body)(?: \(([\w.+/-]+)\))?:\s*(.+)$", re.IGNORECASE)
+_DOC_RESPONSE = re.compile(r"^\s*[-*]?\s*Response (\d{3}):\s*(.+)$", re.IGNORECASE)
+_DOC_ITEM = re.compile(r"`([^`]+)`\s*(?:\(([^)]*)\))?")
+
+
+def parse_doc_spec(text: str, api_key: str) -> tuple[RequestSpec | None, list[ResponseSpec] | None]:
+    """Request and responses from a prose document, only when a heading or list item names the API and lists them under it:
+    `- Request headers: `Name` (required); ...`, `- Request query: `name` (string, optional); ...`,
+    `- Request body (application/json): `field` (type, required); ...`, `- Response 201: description`."""
+    lines = text.splitlines()
+    for i, first in enumerate(lines):
+        if api_key not in " ".join(first.split()):
+            continue
+        request, responses = _doc_block(lines, i)
+        if request or responses:
+            return request, responses
+    return None, None
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _doc_block(lines: list[str], start: int) -> tuple[RequestSpec | None, list[ResponseSpec] | None]:
+    """The Request/Response lines that belong to the line naming the API: everything under a heading up to the
+    next heading, or the deeper-indented lines under a list item."""
+    is_heading = lines[start].lstrip().startswith("#")
+    base = _indent(lines[start])
+    headers: list[HeaderSpec] = []
+    query: list[FieldSpec] = []
+    body: BodySpec | None = None
+    responses: list[ResponseSpec] = []
+    for line in lines[start + 1:]:
+        if line.lstrip().startswith("#") or (not is_heading and line.strip() and _indent(line) <= base):
+            break
+        if m := _DOC_RESPONSE.match(line):
+            responses.append(ResponseSpec(status=int(m.group(1)), description=m.group(2).strip()))
+        elif m := _DOC_REQUEST.match(line):
+            kind, content_type, rest = m.group(1).lower(), m.group(2), m.group(3)
+            items = [(n, [w.strip().lower() for w in (d or "").split(",") if w.strip()]) for n, d in _DOC_ITEM.findall(rest)]
+            if kind == "headers":
+                headers += [HeaderSpec(name=n, required="required" in w) for n, w in items]
+            elif kind == "query":
+                query += [FieldSpec(name=n, type=next((x for x in w if x not in ("required", "optional")), "string"),
+                                    required="required" in w) for n, w in items]
+            else:
+                fields = [FieldSpec(name=n, type=next((x for x in w if x not in ("required", "optional")), "string"),
+                                    required="required" in w) for n, w in items]
+                body = BodySpec(content_type=content_type or "application/json", fields=fields or None)
+    request = RequestSpec(headers=headers, query=query or None, body=body) if (headers or query or body) else None
+    return request, (responses or None)
 
 
 def result_id(group: str, api_key: str) -> str:
@@ -169,11 +220,19 @@ def build_results(refs: list[dict[str, Any]], chunks: dict[str, tuple[str, dict[
             m["platforms"] = list(dict.fromkeys([*m["platforms"], *_platforms(meta)]))
             if meta.get("api_key") == api_key or not m["text"]:
                 m["text"] = text
+            m.setdefault("texts", []).append(text)
             m["title"] = m["title"] or _title(text, api_key, meta.get("api_key") == api_key)
     out: list[ResultData] = []
     for (api_key, group), m in list(merged.items())[:limit]:
         method, path = _split_api(api_key)
-        request, responses = parse_spec(m["text"]) if m["meta"].get("api_key") == api_key else (None, None)
+        if m["meta"].get("api_key") == api_key:
+            request, responses = parse_spec(m["text"])
+        else:
+            request, responses = None, None
+            for t in m["texts"]:
+                request, responses = parse_doc_spec(t, api_key)
+                if request or responses:
+                    break
         src = m["evidence"][0].source if m["evidence"] else "the knowledge base"
         reason = f'{m["why"]}; found in {src}' + (f" ({len(m['evidence'])} passages)" if len(m["evidence"]) > 1 else "")
         out.append(ResultData(id=result_id(group, api_key), api_key=api_key, group=group, method=method, path=path,

@@ -48,3 +48,24 @@ def test_min_chunk_chars_comes_from_settings(monkeypatch):
     assert split_with_stats([_doc("tiny one")])[1] == 0
     monkeypatch.setenv("MIN_CHUNK_CHARS", "100")
     assert split_with_stats([_doc("tiny one")]) == ([], 1)
+
+
+def test_endpoint_block_is_never_cut_from_its_request_and_response_lines():
+    block = (
+        "- `POST /v2/orders` creates an order.\n"
+        "  - Request headers: `Authorization` (required)\n"
+        "  - Response 201: order created\n"
+    )
+    filler = "".join(f"- `GET /v2/item{i}` returns item {i}.\n" for i in range(6))
+    text = filler + block + filler
+    chunks = split_documents([_doc(text)], chunk_size=200, chunk_overlap=20, min_chars=1)
+    holder = [c.page_content for c in chunks if "POST /v2/orders" in c.page_content]
+    assert len(holder) == 1
+    assert "Request headers" in holder[0] and "Response 201" in holder[0]
+
+
+def test_heading_keeps_its_request_lines_and_oversize_blocks_are_still_split():
+    text = "### POST /v2/x\n- Request headers: `A` (required)\n- Response 200: ok\n\n" + "word " * 100
+    chunks = split_documents([_doc(text)], chunk_size=120, chunk_overlap=0, min_chars=1)
+    assert "Response 200" in next(c.page_content for c in chunks if "POST /v2/x" in c.page_content)
+    assert all(len(c.page_content) <= 120 for c in chunks)
