@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useBackendStatus } from './useBackendStatus'
+import { useOnActivate } from './keep-alive'
 
 export interface LiveResult<T> {
   /** false until the backend check and (when online) the request are done */
@@ -15,6 +16,8 @@ export function useLiveAnalytics<T>(load: () => Promise<T>, deps: unknown[]): Li
   const { status } = useBackendStatus()
   const [res, setRes] = useState<{ key: string; data?: T; reason?: string }>()
   const key = `${status}|${JSON.stringify(deps)}`
+  const [visit, setVisit] = useState(0)
+  useOnActivate(() => setVisit((v) => v + 1)) // coming back to a kept-alive tab shows fresh numbers (the old ones stay until they arrive)
   useEffect(() => {
     if (status === 'checking') return
     if (status === 'offline') { setRes({ key, reason: 'The backend is not reachable.' }); return }
@@ -25,7 +28,7 @@ export function useLiveAnalytics<T>(load: () => Promise<T>, deps: unknown[]): Li
     )
     return () => { off = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, visit])
   const fresh = res?.key === key
   return { settled: fresh, data: fresh ? res?.data : undefined, reason: fresh ? res?.reason : undefined }
 }

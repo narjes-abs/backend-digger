@@ -24,6 +24,7 @@ import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize,
 import type { DocFilter } from './ingest-logic'
 import type { LiveDocStatus, LiveDocument, LiveSource } from '../../../../api/ingest-types'
 import { ActionLink, Callout, ConfirmDialog, Fold, MetricRow, MetricTile, ScrollList, Segmented, TileGrid, tileAt } from '../../../../design-system'
+import { useModuleActive, useOnActivate } from '../../keep-alive'
 import './ingest.css'
 
 const TONE: Record<LiveDocStatus, string> = { indexed: 'dc-tag--ok', stale: 'dc-tag--warn', failed: 'dc-tag--bad', indexing: '' }
@@ -71,7 +72,8 @@ export function LiveIngest() {
     setParams(next, { replace: true })
     setReveal(runId)
   }
-  const needMap = tab === 'overview' // the map is fetched only while the Overview is shown
+  const shown = useModuleActive()
+  const needMap = tab === 'overview' && shown // the map is fetched only while the Overview is shown
   const [{ run, running, map: vmap, mapError, freshIds, newCount }, follower] = useRunFollower(needMap)
   const goTab = (id: IngestTabId) => {
     const next = new URLSearchParams(params)
@@ -97,6 +99,7 @@ export function LiveIngest() {
     }
   }, [])
   useEffect(() => { void refresh() }, [refresh])
+  useOnActivate(() => { void refresh() })
 
   /** Follow runs (see RunFollower); when the followed run ends, reload the lists and the feeds. */
   const follow = useCallback(async (runIds: string[], initial: IngestRunRecord) => {

@@ -1,31 +1,17 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { canPickScenario, createClient, currentScenarioName, getScenario, SCENARIO_NAMES } from '../../api/client'
+import { canPickScenario, getScenario, SCENARIO_NAMES } from '../../api/client'
 import type { ScenarioName } from '../../api/client'
-import type { AnswerData, ChatEvent, FieldSpec, HeaderSpec, RequestSpec, ResponseSpec, ResultData } from '../../api/types'
+import type { FieldSpec, HeaderSpec, RequestSpec, ResponseSpec, ResultData } from '../../api/types'
 import { GraphCanvas } from './graph/GraphCanvas'
 import { MessageBubble } from './AnswerBubble'
-import type { Rating } from './AnswerBubble'
-import { submitRating } from './feedback'
-import { FIRST_LINE, pushProgress } from './progress-logic'
+import { useChatSession } from './chat-session'
 import type { BrainState } from './graph/GraphCanvas'
-import { buildLeaves, groupInfo, meterSegments } from './graph/leaves'
+import { groupInfo, meterSegments } from './graph/leaves'
 import { readTheme, saveTheme, THEMES } from '../../styles/themes'
 import type { ThemeId } from '../../styles/themes'
 import './chat-page.css'
-
-interface Message {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  error?: boolean
-  /** structured answer; when set it is shown instead of the streamed text */
-  answer?: AnswerData
-  /** known once the turn is done; needed for the thumbs */
-  messageId?: string
-  rating?: Rating
-}
 
 const BASE_URL = 'https://api.example.com'
 const WIDTH_KEY = 'backend-digger-panel-width'
@@ -82,32 +68,19 @@ function formatExample(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 }
 
-function newId() {
-  return Math.random().toString(36).slice(2, 10)
-}
-
 export function ChatPage() {
-  const client = useMemo(() => createClient(), [])
-  const sessionId = useRef(`session-${newId()}`)
+  const {
+    scenario, messages, results, brainState, progress, loading, followUps, draft, leaves, activeLeafId, selectedResultId, activeResult,
+    send, rate, setDraft, selectLeaf, selectResult, clearSelection: clearSession, changeScenario: switchScenario,
+  } = useChatSession()
   const [theme, setTheme] = useState<ThemeId>(readTheme)
-  const [scenario, setScenario] = useState<ScenarioName>(currentScenarioName)
   const [zoom, setZoom] = useState(1)
-  const [messages, setMessages] = useState<Message[]>([])
-  const [results, setResults] = useState<ResultData[]>([])
-  const [brainState, setBrainState] = useState<BrainState>('idle')
-  const [progress, setProgress] = useState<string[]>([])
-  const [loading, setLoading] = useState(false)
-  const [followUps, setFollowUps] = useState<string[]>([])
-  const [selectedLeafId, setSelectedLeafId] = useState<string | null>(null)
-  const [selectedResultId, setSelectedResultId] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState(false)
   const [panelWidth, setPanelWidth] = useState(readWidth)
   const [viewport, setViewport] = useState(() => window.innerWidth)
   const [resizing, setResizing] = useState(false)
   const drag = useRef<{ x: number; w: number } | null>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
-  const runId = useRef(0)
 
   useEffect(() => saveTheme(theme), [theme])
 
@@ -149,133 +122,30 @@ export function ChatPage() {
     e.preventDefault()
   }
 
-  const leaves = useMemo(() => buildLeaves(results), [results])
-  const leafValid = selectedLeafId !== null && leaves.some((l) => l.id === selectedLeafId)
-  const activeLeafId = leafValid ? selectedLeafId : null
-  const selectedResult = results.find((r) => r.id === selectedResultId) ?? null
-  const activeResult = activeLeafId ? selectedResult : null
-
   const clearSelection = useCallback(() => {
-    setSelectedLeafId(null)
-    setSelectedResultId(null)
+    clearSession()
     setCopied(false)
-  }, [])
+  }, [clearSession])
 
   const handleSelectLeaf = useCallback(
     (id: string | null) => {
+      selectLeaf(id)
       setCopied(false)
-      if (id === null) return clearSelection()
-      const leaf = leaves.find((l) => l.id === id)
-      setSelectedLeafId(id)
-      setSelectedResultId(leaf?.results[0]?.id ?? null)
     },
-    [leaves, clearSelection],
+    [selectLeaf],
   )
 
   const handleSelectResult = useCallback(
     (id: string) => {
+      selectResult(id)
       setCopied(false)
-      const current = leaves.find((l) => l.id === activeLeafId)
-      const keepLeaf =
-        current &&
-        (current.results.some((r) => r.id === id) ||
-          current.results.some((r) => r.suggestion?.near.includes(id)))
-      if (!keepLeaf) {
-        const owner = leaves.find((l) => l.results.some((r) => r.id === id))
-        if (owner) setSelectedLeafId(owner.id)
-      }
-      setSelectedResultId(id)
     },
-    [leaves, activeLeafId],
-  )
-
-  const send = useCallback(
-    async (rawText: string) => {
-      const text = rawText.trim()
-      if (!text || loading) return
-      const focusId = activeResult?.id
-      const run = ++runId.current
-      const answerId = `a-${newId()}`
-      setDraft('')
-      setLoading(true)
-      setProgress([FIRST_LINE])
-      setMessages((m) => [...m, { id: `u-${newId()}`, role: 'user', text }, { id: answerId, role: 'assistant', text: '' }])
-      if (!focusId) {
-        setResults([])
-        setFollowUps([])
-        clearSelection()
-        setBrainState('searching')
-      }
-      let found = focusId ? results.length : 0
-      const apply = (event: ChatEvent) => {
-        switch (event.type) {
-          case 'status':
-            setProgress((lines) => pushProgress(lines, event))
-            break
-          case 'result':
-            found += 1
-            setResults((prev) => (prev.some((r) => r.id === event.data.id) ? prev : [...prev, event.data]))
-            break
-          case 'answer':
-            setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, answer: event.data } : x)))
-            break
-          case 'token':
-            setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, text: x.text + event.data.text } : x)))
-            break
-          case 'error':
-            setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, text: event.data.message, error: true } : x)))
-            break
-          case 'done':
-            setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, messageId: event.data.message_id } : x)))
-            if (event.data.follow_ups) setFollowUps(event.data.follow_ups)
-            if (!focusId) setBrainState(found > 0 ? 'answered' : 'nothing')
-            break
-          default:
-            break
-        }
-      }
-      try {
-        for await (const event of client.send({ session_id: sessionId.current, message: text, focus_id: focusId })) {
-          if (run !== runId.current) return
-          apply(event)
-        }
-      } catch (err) {
-        if (run !== runId.current) return
-        const message = err instanceof Error ? err.message : 'Something went wrong'
-        setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, text: message, error: true } : x)))
-        if (!focusId) setBrainState('idle')
-      } finally {
-        if (run === runId.current) {
-          setLoading(false)
-          setProgress([])
-        }
-      }
-    },
-    [client, loading, activeResult, results.length, clearSelection],
-  )
-
-  const rate = useCallback(
-    (id: string, rating: Rating) => {
-      const target = messages.find((m) => m.id === id)
-      if (!target || !submitRating(client, sessionId.current, target, rating)) return
-      setMessages((m) => m.map((x) => (x.id === id ? { ...x, rating } : x)))
-    },
-    [client, messages],
+    [selectResult],
   )
 
   const changeScenario = (name: ScenarioName) => {
-    const url = new URL(window.location.href)
-    url.searchParams.set('scenario', name)
-    window.history.replaceState(null, '', url)
-    runId.current += 1
-    setScenario(name)
-    setMessages([])
-    setResults([])
-    setFollowUps([])
-    setBrainState('idle')
-    setProgress([])
-    setLoading(false)
-    clearSelection()
+    switchScenario(name)
+    setCopied(false)
   }
 
   const onSubmit = (e: FormEvent) => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useModuleActive, useOnActivate } from '../../keep-alive'
 import { deleteRun, getRun, getTestset, listRuns } from './eval-api'
 import { resolveRunAlias } from './eval-logic'
 import type { EvalRun } from './eval-types'
@@ -58,10 +59,12 @@ export function useRunList() {
   }, [rawSelected, runs, select])
   const runningId = active?.status === 'running' ? active.run_id : sorted.find((r) => r.status === 'running')?.run_id
 
+  const shown = useModuleActive()
+  useOnActivate(reload)
   useEffect(() => {
-    if (!runningId) return
+    if (!runningId || !shown) return // a hidden tab stops asking; it asks again when it is shown
     return pollRun(runningId, { fetchRun: getRun, onRun: setActive, onEnded: (r) => { reload(); select(r.run_id) } })
-  }, [runningId, reload, select])
+  }, [runningId, shown, reload, select])
 
   const started = (id: string) => {
     setActive({ run_id: id, label: '', started_at: new Date().toISOString(), status: 'running', config: { answerer: 'simple_rag', modes: [], k: 0, groups: [] }, done: 0, total: 0 })

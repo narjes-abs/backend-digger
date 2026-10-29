@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { createDevClient } from '../../api/dev-client'
 import { backendLive } from '../../api/backend-status'
@@ -14,6 +14,7 @@ import SourcesMapPage from './sources-map/SourcesMapPage'
 import { RawLogViewer } from './RawLogViewer'
 import { legacyReportsTarget, legacyVectorsTarget } from './legacy-routes'
 import { DEV_MODULES } from './registry'
+import { KeepAliveModules, railTarget, useKeepAlive, useScrollMemory } from './keep-alive'
 import { readTheme, saveTheme, THEMES } from './theme'
 import type { ThemeId } from './theme'
 import '../../design-system/primitives.css'
@@ -31,13 +32,13 @@ function VectorsRedirect() {
   return <Navigate to={legacyVectorsTarget(search)} replace />
 }
 
-function Rail({ onNavigate }: { onNavigate: () => void }) {
+function Rail({ onNavigate, locations }: { onNavigate: () => void; locations: Parameters<typeof railTarget>[2] }) {
   const schema = useAsync((c) => c.getPipelineSchema())
   const current = schema.data?.current_slice
   return (
     <nav className="dc-rail" aria-label="Modules">
       {DEV_MODULES.map((m) => (
-        <NavLink key={m.id} to={`/dev/${m.route}`} className="dc-rail__item" onClick={onNavigate}>
+        <NavLink key={m.id} to={railTarget(m.route, m.id, locations)} className="dc-rail__item" onClick={onNavigate}>
           <Icon name={m.icon} />
           <span>{m.label}</span>
           {current && isSliceLocked(m.slice, current) && <span className="dc-tag dc-tag--slice" title={`Real backend lands in slice ${m.slice}`}>{m.slice}</span>}
@@ -68,6 +69,10 @@ export default function DevConsole() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetKey, setResetKey] = useState(0)
+  const location = useLocation()
+  const keep = useKeepAlive(location, DEV_MODULES)
+  const mainRef = useRef<HTMLElement>(null)
+  const scroll = useScrollMemory(mainRef, keep.activeId ?? '')
   const { status } = useBackendStatus()
   const live = backendLive(status)
   const envLabel = live ? 'LIVE' : 'DEMO DATA'
@@ -86,7 +91,8 @@ export default function DevConsole() {
   function doReset() {
     client.reset()
     setConfirmReset(false)
-    setResetKey((k) => k + 1) // remounts the module so it reloads fresh data
+    keep.reset()
+    setResetKey((k) => k + 1) // remounts the modules so they reload fresh data
   }
 
   return (
@@ -118,10 +124,10 @@ export default function DevConsole() {
         </header>
         <div className="dc-body">
           <div id="dc-rail-wrap" className="dc-rail-wrap">
-            <Rail onNavigate={() => setMenuOpen(false)} />
+            <Rail onNavigate={() => setMenuOpen(false)} locations={keep.locations} />
           </div>
           <button type="button" className="dc-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setMenuOpen(false)} />
-          <main className="dc-main">
+          <main className="dc-main" ref={mainRef} onScroll={scroll.onScroll}>
             <Routes key={resetKey}>
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="logs/raw/:area" element={<RawLogViewer />} />
@@ -129,12 +135,11 @@ export default function DevConsole() {
               <Route path="vectors/*" element={<VectorsRedirect />} />
               <Route path="design-system" element={<DesignSystemPage />} />
               <Route path="sources-map" element={<SourcesMapPage />} />
-              {DEV_MODULES.map((m) => {
-                const Module = m.component
-                return <Route key={m.id} path={`${m.route}/*`} element={<Module />} />
-              })}
+              {/* the modules themselves are kept mounted below; here they only claim their paths so NotFound stays away */}
+              {DEV_MODULES.map((m) => <Route key={m.id} path={`${m.route}/*`} element={null} />)}
               <Route path="*" element={<NotFound />} />
             </Routes>
+            <KeepAliveModules key={resetKey} modules={DEV_MODULES} locations={keep.locations} activeId={keep.activeId} />
           </main>
         </div>
         <ConfirmDialog open={confirmReset} title="Reset demo data?" confirmLabel="Reset" danger onConfirm={doReset} onCancel={() => setConfirmReset(false)}>

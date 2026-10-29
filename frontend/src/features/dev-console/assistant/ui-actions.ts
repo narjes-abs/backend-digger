@@ -7,7 +7,8 @@ export const WAIT_MS = 4000
 let clearTimer = 0
 
 export function findTarget(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-assist-id="${CSS.escape(id)}"]`)
+  // a kept-alive module that is hidden may carry the same id: only what is on screen counts
+  return [...document.querySelectorAll<HTMLElement>(`[data-assist-id="${CSS.escape(id)}"]`)].find((e) => !e.closest('[hidden]')) ?? null
 }
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true

@@ -3,14 +3,14 @@ import { revealTarget } from './ui-actions'
 
 /** Minimal DOM: one element appears (or never does) after a delay; MutationObserver fires when it is added. */
 function setup(appearAfterMs: number | null) {
-  const el = { classList: { add: vi.fn(), remove: vi.fn() }, scrollIntoView: vi.fn() }
+  const el = { classList: { add: vi.fn(), remove: vi.fn() }, scrollIntoView: vi.fn(), closest: () => null }
   let present = false
   let observer: (() => void) | undefined
   vi.stubGlobal('CSS', { escape: (s: string) => s })
   vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0))
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { observer = cb } observe() {} disconnect() { observer = undefined } })
   vi.stubGlobal('window', { setTimeout, matchMedia: () => ({ matches: false }) })
-  vi.stubGlobal('document', { body: {}, querySelector: () => (present ? el : null), querySelectorAll: () => [] })
+  vi.stubGlobal('document', { body: {}, querySelectorAll: (sel: string) => (present && sel.startsWith('[data-assist-id') ? [el] : []) })
   if (appearAfterMs !== null) setTimeout(() => { present = true; observer?.() }, appearAfterMs)
   return el
 }

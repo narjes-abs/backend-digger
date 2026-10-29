@@ -11,6 +11,7 @@ import { allAreasOf, areaOf, queryOf, rangeOf, withArea, withParam, withRange } 
 import { filterTerm, summaryLine, toggleTerm } from './query'
 import { SearchBox } from './search-box'
 import { ErrorsFold } from './ErrorsFold'
+import { useOnActivate } from '../../keep-alive'
 import { useLogsSource, type LogsSource } from './source'
 import { useLogsEntries, useMatchingStats } from './use-logs-entries'
 import { Fold, RunLabel, ScrollList, Sparkline, StatusTag } from '../../../../design-system'
@@ -165,6 +166,7 @@ function Overview({ source, range }: { source: LogsSource; range: LogRange }) {
   const [params, setParams] = useSearchParams()
   const state = useAsync(() => Promise.all(source.areas.map((a) => source.stats(a, range))), [source, range])
   const runs = useAsync(() => source.runs(range), [source, range])
+  useOnActivate(() => { state.reload(); runs.reload() })
   const setParam: SetParam = (k, v) => setParams(withParam(params, k, v), { replace: true })
   return (
     <AsyncView state={state}>

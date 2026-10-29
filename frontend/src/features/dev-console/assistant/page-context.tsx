@@ -38,12 +38,12 @@ function useVisibleTargets(): string[] {
     let timer = 0
     const scan = () => {
       timer = 0
-      const next = [...new Set([...document.querySelectorAll('[data-assist-id]')].map((e) => e.getAttribute('data-assist-id') ?? '').filter(Boolean))].slice(0, MAX_TARGETS)
+      const next = [...new Set([...document.querySelectorAll('[data-assist-id]')].filter((e) => !e.closest('[hidden]')).map((e) => e.getAttribute('data-assist-id') ?? '').filter(Boolean))].slice(0, MAX_TARGETS)
       setIds((old) => (old.length === next.length && old.every((x, i) => x === next[i]) ? old : next))
     }
     const schedule = () => { if (!timer) timer = window.setTimeout(scan, 250) }
     const mo = new MutationObserver(schedule)
-    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-assist-id'] })
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-assist-id', 'hidden'] })
     schedule()
     return () => { mo.disconnect(); if (timer) clearTimeout(timer) }
   }, [])

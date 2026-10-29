@@ -34,6 +34,9 @@
 .dc-rail__item.active { background: var(--row-highlight); color: var(--text); font-weight: 600; }
 .dc-rail__item .dc-tag { margin-left: auto; }
 .dc-main { overflow: auto; min-width: 0; }
+/* a kept-alive module adds no box of its own; a hidden one is gone from layout (and from the page scan of the assistant) */
+.dc-keep { display: contents; }
+.dc-keep[hidden] { display: none; }
 .dc-scrim { display: none; }
 
 /* ---- page ---- */
