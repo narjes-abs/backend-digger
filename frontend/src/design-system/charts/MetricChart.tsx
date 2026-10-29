@@ -69,6 +69,34 @@ export function ValuesTable({ axes, series, caption, rowLabel = 'Name', highligh
   )
 }
 
+/** One metric across the series: ranked best first, colour chip and trophy like the other boxes, the gap to the best in points, hidden series dimmed. */
+function RankedValues({ axis, series, winner, hidden, hot, rowLabel, format }: { axis: MetricAxis; series: MetricSeries[]; winner: string | null; hidden: Set<string>; hot: string | null; rowLabel?: string; format: (v: number | null | undefined) => string }) {
+  const val = (s: MetricSeries) => s.values[0]
+  const rows = [...series].sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1))
+  const top = Math.max(...series.map(val).filter((v): v is number => typeof v === 'number'))
+  return (
+    <div className="dc-table-wrap">
+      <table className="dc-table chart-values">
+        <thead><tr><th scope="col">{rowLabel ?? 'Name'}</th><th scope="col" className="chart-values__num">{axis.label}</th><th scope="col" className="chart-values__num">Δ best</th></tr></thead>
+        <tbody>
+          {rows.map((s) => {
+            const v = val(s)
+            const gap = typeof v === 'number' && !axis.lower ? Math.round((v - top) * 100) : null
+            const isBest = typeof v === 'number' && v === top && !axis.lower && series.length > 1
+            return (
+              <tr key={s.id} className={hidden.has(s.id) ? 'is-off' : hot && hot !== s.id ? 'is-faded' : undefined}>
+                <th scope="row"><span className="chart__swatch chart__swatch--series" style={s.style} /> {s.id === winner ? '🏆 ' : ''}{s.label}</th>
+                <td className={`chart-values__num${isBest ? ' chart-values__best' : ''}`}>{typeof v === 'number' ? (axis.lower ? v : format(v)) : '–'}</td>
+                <td className="chart-values__num dc-muted">{gap === null ? '–' : gap === 0 ? 'best' : `${gap} pts`}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export interface MetricChartProps {
   /** box title; the metric count is added after it */
   heading: string
@@ -118,7 +146,9 @@ export function MetricChart({ heading, title, chipsLabel, rowLabel, axes, series
             return { title: a.label, footer: `minimum ${format(minOf(a))}`, rows: rows.map((s) => ({ id: s.id, style: s.style, label: s.id === winner ? '🏆' : '', value: format(s.values[gi]), note: '' })) }
           }} />
       )}
-      {kind === 'table' && <ValuesTable axes={axes} series={series} format={format} rowLabel={rowLabel} />}
+      {kind === 'table' && (axes.length === 1
+        ? <RankedValues axis={axes[0]} series={series} winner={winner} hidden={hidden} hot={hot} rowLabel={rowLabel} format={format} />
+        : <ValuesTable axes={axes} series={series} format={format} rowLabel={rowLabel} />)}
       {kind !== 'table' && (
         <ul className="metric-chart__chips" aria-label={chipsLabel ?? `${heading} totals`}>
           {series.map((s) => ({ s })).sort((a, b) => (b.s.total ?? 0) - (a.s.total ?? 0)).map(({ s }) => (
@@ -132,7 +162,7 @@ export function MetricChart({ heading, title, chipsLabel, rowLabel, axes, series
   )
 }
 
-/** Grid of `MetricChart` boxes (a table box takes a full row). Put it in a `ChartBoard` next to a `LegendPanel`. */
+/** Grid of `MetricChart` boxes (boxes sit inline, a table box too). Put it in a `ChartBoard` next to a `LegendPanel`. */
 export function MetricChartGrid({ children }: { children: ReactNode }) {
   return <div className="chart-board__chart metric-grid">{children}</div>
 }

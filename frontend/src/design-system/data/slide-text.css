@@ -1,0 +1,13 @@
+/* SlideText: ellipsis at rest, slides to show the full text while its `.ds-slide-host` is hovered or focused. Tokens only. */
+.ds-slide { display: block; min-width: 0; overflow: hidden; }
+.ds-slide__text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-slide-host:hover .ds-slide[data-overflow='true'] .ds-slide__text,
+.ds-slide-host:focus-within .ds-slide[data-overflow='true'] .ds-slide__text {
+  display: inline-block; overflow: visible; text-overflow: clip;
+  animation: ds-slide var(--ds-slide-dur) ease-in-out infinite alternate;
+}
+@keyframes ds-slide { 0%, 20% { transform: translateX(0); } 80%, 100% { transform: translateX(var(--ds-slide-shift)); } }
+@media (prefers-reduced-motion: reduce) {
+  .ds-slide-host:hover .ds-slide[data-overflow='true'] .ds-slide__text,
+  .ds-slide-host:focus-within .ds-slide[data-overflow='true'] .ds-slide__text { animation: none; display: block; overflow: hidden; text-overflow: ellipsis; }
+}

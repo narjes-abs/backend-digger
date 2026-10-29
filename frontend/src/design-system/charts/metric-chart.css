@@ -15,7 +15,7 @@
 
 .metric-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); align-content: start; align-items: stretch; }
 .metric-chart { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface-raised); }
-.metric-chart--table { grid-column: 1 / -1; } /* a table box takes a full row, so it leaves no hole beside it */
+.metric-chart--table { align-content: start; } /* a table box sits inline beside the others, like any box */
 .metric-chart__title { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
 .metric-chart__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) 10px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .metric-chart__chips li { display: inline-flex; align-items: center; gap: 4px; }
@@ -26,3 +26,5 @@
 .chart-values th, .chart-values td { padding: var(--space-1) var(--space-2); }
 .chart-values__num { text-align: right; font-variant-numeric: tabular-nums; }
 .chart-values__best { background: var(--row-highlight); font-weight: 600; color: var(--ok-text); }
+.chart-values tr.is-off { opacity: 0.35; }
+.chart-values tr.is-faded { opacity: 0.6; }

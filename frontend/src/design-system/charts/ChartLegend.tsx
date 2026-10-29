@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { SlideText } from '../data/SlideText'
 
 export interface LegendItem {
   id: string
@@ -42,10 +43,10 @@ export function ChartLegend({ label, items, hidden, onToggle, onAll, onNone, onH
       <ul className="chart-legend__list" style={height !== undefined ? { maxHeight: height } : undefined}>
         {items.map((it) => (
           <li key={it.id}>
-            <label className={`chart-legend__row${hidden.has(it.id) ? ' is-off' : ''}`} title={it.title} onPointerEnter={() => onHover?.(it.id)} onPointerLeave={() => onHover?.(null)}>
+            <label className={`chart-legend__row ds-slide-host${hidden.has(it.id) ? ' is-off' : ''}`} title={it.title} onPointerEnter={() => onHover?.(it.id)} onPointerLeave={() => onHover?.(null)}>
               <input type="checkbox" checked={!hidden.has(it.id)} onChange={() => onToggle(it.id)} aria-label={`Show ${typeof it.label === 'string' ? it.label : it.id}`} />
               <span className="chart__swatch chart__swatch--series" style={it.style} />
-              <span className="chart-legend__text"><b>{it.label}</b>{it.sub && <span>{it.sub}</span>}</span>
+              <span className="chart-legend__text"><b><SlideText>{it.label}</SlideText></b>{it.sub && <span><SlideText>{it.sub}</SlideText></span>}</span>
               {it.value !== undefined && <strong className="chart-legend__value">{it.value}</strong>}
             </label>
           </li>

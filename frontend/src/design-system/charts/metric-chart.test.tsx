@@ -27,6 +27,14 @@ describe('MetricChart', () => {
     expect(h).not.toContain('metric-chart__chips')
     expect(h).toContain('· 1 metric<')
   })
+  it('1 metric: runs ranked best first with colour chip, trophy and the gap to the best in points', () => {
+    const h = html(1)
+    expect(h.indexOf('run x')).toBeLessThan(h.indexOf('run y'))
+    expect(h).toContain('chart__swatch--series')
+    expect(h).toContain('🏆 run x')
+    expect(h).toContain('best</td>')
+    expect(h).toContain('-30 pts')
+  })
   it('2 metrics: a line chart with one chip per series, trophy on the winner', () => {
     const h = html(2)
     expect(h).toContain('role="img"')

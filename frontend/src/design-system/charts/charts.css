@@ -57,7 +57,8 @@
 .chart-legend__bulk .dc-link { background: none; border: 0; padding: 0; cursor: pointer; font-size: var(--fs-xs); }
 .chart-legend__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-y: auto; min-height: 0; }
 .chart-legend--dense .chart-legend__list { gap: 2px; }
-.chart-legend__row { display: flex; align-items: flex-start; gap: 6px; padding: var(--space-1) 6px; border-radius: 6px; cursor: pointer; }
+.chart-legend__list > li { min-width: 0; } /* a long name slides or is cut, it never widens the list */
+.chart-legend__row { min-width: 0; display: flex; align-items: flex-start; gap: 6px; padding: var(--space-1) 6px; border-radius: 6px; cursor: pointer; }
 .chart-legend__row:hover { background: var(--row-highlight); }
 .chart-legend__row.is-off { opacity: 0.45; }
 .chart-legend__row input { margin: 0; flex-shrink: 0; }
