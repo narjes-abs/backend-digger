@@ -132,6 +132,7 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
             break
           case 'answer':
             setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, answer: event.data } : x)))
+            setLoading(false)
             break
           case 'token':
             setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, text: x.text + event.data.text } : x)))

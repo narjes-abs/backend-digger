@@ -78,6 +78,17 @@ describe('ChatSessionProvider', () => {
     expect(screen.getByTestId('loading').textContent).toBe('false')
   })
 
+  it('unlocks the input once the answer has arrived, before the stream ends', async () => {
+    const fake = controlledClient()
+    render(<ChatSessionProvider client={fake.client}><Consumer /></ChatSessionProvider>)
+    act(() => screen.getByText('ask').click())
+    fake.push({ type: 'answer', session_id: 's', data: {} } as unknown as ChatEvent)
+    await flush()
+    expect(screen.getByTestId('loading').textContent).toBe('false')
+    fake.finish()
+    await flush()
+  })
+
   it('clears the conversation when the scenario changes', async () => {
     const fake = controlledClient()
     render(<ChatSessionProvider client={fake.client}><Consumer /></ChatSessionProvider>)
