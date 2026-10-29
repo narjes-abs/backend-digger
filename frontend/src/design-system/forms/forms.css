@@ -39,8 +39,14 @@
 .sf__adv-btn { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .sf__adv-body { margin-top: 10px; }
 .sf__info {
-  display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: none; cursor: help;
+  display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: none; cursor: pointer; padding: 0; background: none;
   border: 1px solid var(--edge-strong); border-radius: 999px; font-size: 10px; line-height: 1; color: var(--text-faint);
+}
+.sf__info:hover, .sf__info[aria-expanded="true"] { color: var(--text); border-color: var(--text-faint); }
+.sf__info-wrap { display: inline-flex; }
+.sf__info-pop {
+  position: fixed; z-index: 1000; width: 260px; padding: 8px 10px; font-size: 12px; line-height: 1.4; font-weight: 400; text-align: left;
+  color: var(--text); background: linear-gradient(var(--surface-raised), var(--surface-raised)), var(--ground); border: 1px solid var(--edge-strong); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow-soft);
 }
 /* compact rows: two small fields per row, small switches in a wrapped row */
 .sf, .sf__adv-body { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }

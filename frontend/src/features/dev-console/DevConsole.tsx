@@ -5,9 +5,8 @@ import { backendLive } from '../../api/backend-status'
 import { useBackendStatus } from './useBackendStatus'
 import { Assistant } from './assistant'
 import { PageContextProvider } from './assistant/page-context'
-import { ConfirmDialog, isSliceLocked } from '../../design-system'
+import { ConfirmDialog } from '../../design-system'
 import { DevClientContext } from './context'
-import { useAsync } from './hooks'
 import { Icon } from './icons'
 import { DesignSystemPage } from './DesignSystemPage'
 import SourcesMapPage from './sources-map/SourcesMapPage'
@@ -33,15 +32,12 @@ function VectorsRedirect() {
 }
 
 function Rail({ onNavigate, locations }: { onNavigate: () => void; locations: Parameters<typeof railTarget>[2] }) {
-  const schema = useAsync((c) => c.getPipelineSchema())
-  const current = schema.data?.current_slice
   return (
     <nav className="dc-rail" aria-label="Modules">
       {DEV_MODULES.map((m) => (
         <NavLink key={m.id} to={railTarget(m.route, m.id, locations)} className="dc-rail__item" onClick={onNavigate}>
           <Icon name={m.icon} />
           <span>{m.label}</span>
-          {current && isSliceLocked(m.slice, current) && <span className="dc-tag dc-tag--slice" title={`Real backend lands in slice ${m.slice}`}>{m.slice}</span>}
         </NavLink>
       ))}
       <NavLink to="/dev/design-system" className="dc-rail__item dc-rail__item--bottom" onClick={onNavigate}>

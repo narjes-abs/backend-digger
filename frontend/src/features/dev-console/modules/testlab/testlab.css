@@ -8,6 +8,10 @@
 .testlab-meta { font-size: 12px; color: var(--text-faint); margin: 0; }
 .testlab-trace__body { padding: 4px 10px 10px; }
 .testlab-tile.dc-card.ds-tile { padding: 8px 10px; }
+/* Debug trace stays glass: no flat gray in the inner boxes. The sticky table header keeps a light tint and blurs the rows under it so it stays readable. */
+.testlab-tile.dc-card.ds-tile { background: transparent; border-color: var(--rule); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.testlab-tile .dc-scrollbox { background: transparent; border-color: var(--rule); }
+.testlab-tile .dc-scrollbox th, .testlab-tile .dc-scrollbox__more { background: var(--surface); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
 .testlab-tile .dc-card__head { margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
 .testlab-tile .dc-card__title { font-size: 13px; }
 .testlab-check { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }

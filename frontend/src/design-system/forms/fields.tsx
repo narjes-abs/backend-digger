@@ -1,11 +1,41 @@
 import './forms.css'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { formatStepValue } from './schema'
 
-/** Small "i" icon; the full help text sits in the tooltip. Pair it with a one-sentence hint. */
+/** Small "i" button; click (or Enter/Space) opens the full help text, click again, click elsewhere or Escape closes it. Pair it with a one-sentence hint. */
 export function InfoIcon({ text }: { text: string }) {
-  return <span className="sf__info" title={text} aria-hidden="true">i</span>
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const ref = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!pos) return
+    const close = (e: Event) => { if (!(e.target instanceof Node && (ref.current?.contains(e.target) || popRef.current?.contains(e.target)))) setPos(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPos(null) }
+    const off = () => setPos(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    window.addEventListener('scroll', off, true)
+    window.addEventListener('resize', off)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+      window.removeEventListener('scroll', off, true)
+      window.removeEventListener('resize', off)
+    }
+  }, [pos])
+  function toggle() {
+    if (pos) return setPos(null)
+    const r = ref.current?.getBoundingClientRect()
+    if (r) setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 268)), top: r.bottom + 6 })
+  }
+  return (
+    <span className="sf__info-wrap">
+      <button ref={ref} type="button" className="sf__info" aria-label="More information" aria-expanded={pos !== null} onClick={toggle}>i</button>
+      {pos && createPortal(<span ref={popRef} className="sf__info-pop" role="tooltip" style={pos}>{text}</span>, document.body)}
+    </span>
+  )
 }
 
 export interface NumberFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'min' | 'max' | 'step'> {

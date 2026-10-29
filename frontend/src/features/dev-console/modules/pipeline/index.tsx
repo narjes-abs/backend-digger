@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { backendLive, backendOfflineFallback } from '../../../../api/backend-status'
 import { useBackendStatus } from '../../useBackendStatus'
 import type { PipelineSchema, Profile } from '../../../../api/dev-types'
@@ -66,7 +66,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
   const labelOf = useMemo(() => new Map(allSettings.map((s) => [s.key, s.label])), [allSettings])
   const stepOfKey = useMemo(() => new Map(schema.steps.flatMap((st) => st.settings.map((x) => [x.key, st.id] as [string, string]))), [schema])
   const changedSteps = useMemo(() => new Set([...changed].map((k) => stepOfKey.get(k) ?? '')), [changed, stepOfKey])
-  const reindexSteps = useMemo(() => new Set((selected.reindex_keys ?? []).map((k) => stepOfKey.get(k) ?? '')), [selected, stepOfKey])
   const diff = useMemo(
     () => (compareProfile ? diffValues(draft, applyDefaults(allSettings, compareProfile.values)) : []),
     [compareProfile, draft, allSettings],
@@ -134,16 +133,8 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
         </p>
       )
 
-  const reindexEl = selected.needs_reindex && (
-        <Callout role="alert">
-          <b>This profile needs a re-index.</b>{' '}
-          It differs from the data in the index: {(selected.reindex_keys ?? []).map((k) => labelOf.get(k) ?? k).join(', ')}. Search and answers keep using the existing chunks until the data is re-indexed.{' '}
-          <Link className="dc-btn dc-btn--sm" to="/dev/ingest">Re-index in Data sources</Link>
-        </Callout>
-      )
-
   const flowEl = (
-      <FlowStrip values={draft} changedSteps={changedSteps} reindexSteps={reindexSteps} />
+      <FlowStrip values={draft} changedSteps={changedSteps} />
   )
 
   const renameEl = renaming && (
@@ -200,9 +191,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
           return (
             <Tile key={step.id} data-assist-id={`pipeline-step-${step.id}`} title={step.label} titleId={`pipeline-step-${step.id}`} actions={
                 <span className="pipeline-step__tags">
-                  {readOnly && <span className="dc-tag" title="Read-only profile">read-only</span>}
                   {stepChanged > 0 && <span className="dc-tag dc-tag--warn">{stepChanged} changed</span>}
-                  <span className={`dc-tag${locked ? ' dc-tag--slice' : ''}`} title={locked ? `Available from slice ${step.slice}` : `Slice ${step.slice}`}>{step.slice}</span>
                 </span>
               }>
               <p className="pipeline-step__desc">{step.description}</p>
@@ -247,7 +236,6 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
         {renameEl}
         {statusEl}
         {diffEl}
-        {reindexEl}
         {flowEl}
         <TileGrid balanced>{schema.steps.map(renderStep)}</TileGrid>
       </div>

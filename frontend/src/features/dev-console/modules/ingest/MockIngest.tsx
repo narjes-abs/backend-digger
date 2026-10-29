@@ -127,7 +127,7 @@ export function MockIngest() {
                       return (
                         <tr key={s.id}>
                           <td><span className="ingest-name">{s.name}</span>{s.location && <span className="ingest-sub">{s.location}</span>}</td>
-                          <td>{KIND_LABEL[s.kind]}{s.slice && <> <span className="dc-tag dc-tag--slice">{s.slice}</span></>}</td>
+                          <td>{KIND_LABEL[s.kind]}</td>
                           <td><RawLogLink log={sourceLog(s.name)}>{s.documents}</RawLogLink></td>
                           <td><RawLogLink log={sourceLog(s.name)}>{s.chunks}</RawLogLink></td>
                           <td>{formatAgo(s.last_indexed, mockNow())}</td>

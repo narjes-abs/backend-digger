@@ -6,7 +6,7 @@ import type { SearchMode } from './profile-logic'
 type Values = Record<string, SettingValue>
 
 /** Summary first: the whole pipeline in one row, each step with its key value; click to jump to its card. */
-export function FlowStrip({ values, changedSteps, reindexSteps }: { values: Values; changedSteps: Set<string>; reindexSteps: Set<string> }) {
+export function FlowStrip({ values, changedSteps }: { values: Values; changedSteps: Set<string> }) {
   function jump(card: string) {
     const el = document.getElementById(`pipeline-step-${card}`)
     if (!el) return
@@ -20,7 +20,7 @@ export function FlowStrip({ values, changedSteps, reindexSteps }: { values: Valu
         {flowSteps(values).map((s) => {
           const body = (
             <>
-              <span className="pipeline-flow__label">{s.label}{changedSteps.has(s.id) && <i className="pipeline-flow__dot" title="Changed" />}{reindexSteps.has(s.id) && <i className="pipeline-flow__dot pipeline-flow__dot--warn" title="Needs re-index" />}</span>
+              <span className="pipeline-flow__label">{s.label}{changedSteps.has(s.id) && <i className="pipeline-flow__dot" title="Changed" />}</span>
               <span className="pipeline-flow__value" title={s.value}>{s.value}</span>
             </>
           )

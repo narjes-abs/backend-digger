@@ -49,12 +49,6 @@ export function SchemaForm({ settings, values, onChange, currentSlice, errors = 
                 {s.unit && <span className="sf__unit"> ({s.unit})</span>}
                 {s.required && <span className="sf__req" aria-hidden="true"> *</span>}
               </label>
-              {(s.reindex || locked) && (
-                <span className="sf__tags">
-                  {s.reindex && <span className="sf__pill" title="Changing this needs a re-index of the data">re-index</span>}
-                  {locked && <span className="sf__pill" title={`Available from slice ${s.slice}`}>{s.slice}</span>}
-                </span>
-              )}
               {longHelp && s.help && <InfoIcon text={s.help} />}
               {s.type === 'toggle' && (
                 <input {...common} className="sf__switch" type="checkbox" role="switch" checked={Boolean(v)} onChange={(e) => onChange(s.key, e.target.checked)} />
