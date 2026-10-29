@@ -270,7 +270,8 @@ describe('choosing RAGAs metrics', () => {
     c = toggleRagasMetric(toggleRagasMetric(c, 'answer_relevancy'), 'context_precision')
     expect(c.groups).toEqual(['retrieval']) // the last metric unticked removes the group
     expect(toggleRagasMetric({ groups: ['retrieval'], ragasMetrics: [] }, 'faithfulness').groups).toContain('ragas')
-    expect(toggleRagasGroup(two)).toEqual({ groups: ['retrieval'], ragasMetrics: [...RAGAS_METRICS] })
+    expect(toggleRagasGroup(two)).toEqual({ groups: ['retrieval'], ragasMetrics: [...RAGAS_ALL] })
+    expect(groupSummaryLabel('ragas', [...RAGAS_ALL])).toBe('ragas (6 of 6)')
     expect(toggleRagasGroup({ groups: ['retrieval'], ragasMetrics: [...RAGAS_METRICS] }).groups).toEqual(['retrieval', 'ragas'])
   })
   it('sends ragas_metrics only for a proper subset with the group ticked', () => {
@@ -328,10 +329,10 @@ describe('llmColors and cost models', () => {
     expect(parts.find((p) => p.title === 'Tool calls (search, lookups)')?.model).toBeUndefined()
     expect(costParts(10, ['ragas'], 1, 'simple_rag', {}).find((p) => p.title === 'Answer')?.model).toBe(NO_MODEL)
   })
-  it('keeps the two optional Generation metrics out of the default choice', () => {
+  it('ticking the group chooses every metric, the two optional ones included', () => {
     expect([...RAGAS_METRICS]).toEqual(['faithfulness', 'answer_relevancy', 'context_precision', 'context_recall'])
     expect([...RAGAS_ALL]).toEqual([...RAGAS_METRICS, ...RAGAS_OPTIONAL])
-    expect(toggleRagasGroup({ groups: ['retrieval'], ragasMetrics: [] }).ragasMetrics).toEqual([...RAGAS_METRICS])
+    expect(toggleRagasGroup({ groups: ['retrieval'], ragasMetrics: [] }).ragasMetrics).toEqual([...RAGAS_ALL])
   })
   it('ticks an optional metric: canonical order, body and label', () => {
     const all = { groups: ['ragas'], ragasMetrics: [...RAGAS_METRICS] }

@@ -13,16 +13,16 @@ export const RAGAS_ALL = [...RAGAS_METRICS, ...RAGAS_OPTIONAL] as const
 /** True when the choice is exactly the default four. */
 const isDefaultChoice = (chosen: readonly string[]): boolean => chosen.length === RAGAS_METRICS.length && RAGAS_METRICS.every((m) => chosen.includes(m))
 export interface RagasChoice { groups: string[]; ragasMetrics: string[] }
-/** Tick or untick the whole RAGAs group: ticking chooses all four metrics, unticking resets the choice to all four. */
+/** Tick or untick the whole RAGAs group: ticking chooses every metric, unticking resets the choice to every metric. */
 export function toggleRagasGroup(c: RagasChoice): RagasChoice {
   const on = c.groups.includes('ragas')
-  return { groups: on ? c.groups.filter((g) => g !== 'ragas') : [...c.groups, 'ragas'], ragasMetrics: [...RAGAS_METRICS] }
+  return { groups: on ? c.groups.filter((g) => g !== 'ragas') : [...c.groups, 'ragas'], ragasMetrics: [...RAGAS_ALL] }
 }
 /** Tick or untick one RAGAs metric (canonical order kept). Ticking one adds the group; unticking the last one removes it. */
 export function toggleRagasMetric(c: RagasChoice, name: string): RagasChoice {
   const has = c.ragasMetrics.includes(name)
   const chosen = RAGAS_ALL.filter((m) => (m === name ? !has : c.ragasMetrics.includes(m)))
-  if (chosen.length === 0) return { groups: c.groups.filter((g) => g !== 'ragas'), ragasMetrics: [...RAGAS_METRICS] }
+  if (chosen.length === 0) return { groups: c.groups.filter((g) => g !== 'ragas'), ragasMetrics: [...RAGAS_ALL] }
   return { groups: c.groups.includes('ragas') ? c.groups : [...c.groups, 'ragas'], ragasMetrics: chosen }
 }
 /** `ragas_metrics` of the new-run body: only when the group is ticked and the choice is not exactly the default four. */

@@ -3,6 +3,7 @@ import { initialLauncher, launcherReducer, runBody } from './run-launcher'
 import type { LauncherAction, LauncherState } from './run-launcher'
 import type { RegistryModel } from '../../../../api/dev-real'
 import type { Profile } from '../../../../api/dev-types'
+import { RAGAS_ALL } from './eval-logic'
 
 const run = (actions: LauncherAction[], s: LauncherState = initialLauncher()) => actions.reduce(launcherReducer, s)
 const models = ['a', 'b', 'jev', 'c'].map((id) => ({ id, label: id })) as RegistryModel[]
@@ -10,6 +11,9 @@ const pick = { model: 'a', backup: 'b', effort: '' }
 const profile = (id: string, values: Profile['values'], active = false): Profile => ({ id, name: id, values, updated_at: '', active })
 
 describe('launcher reducer', () => {
+  it('starts with every RAGAs metric ticked, the two optional ones included', () => {
+    expect(initialLauncher().ragasMetrics).toEqual([...RAGAS_ALL])
+  })
   it('the agent answerer switches the tools group on, the simple one off', () => {
     let s = run([{ type: 'answerer', answerer: 'agent', crag: false }])
     expect(s.groups).toEqual(['retrieval', 'ragas', 'tools'])

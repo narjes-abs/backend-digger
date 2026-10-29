@@ -1,4 +1,4 @@
-import { RAGAS_METRICS, ragasMetricsBody, toggleRagasGroup, toggleRagasMetric } from './eval-logic'
+import { RAGAS_ALL, ragasMetricsBody, toggleRagasGroup, toggleRagasMetric } from './eval-logic'
 import type { ModelPick, RegistryModel } from '../../../../api/dev-real'
 import type { Profile } from '../../../../api/dev-types'
 import type { Answerer, JudgeMode, NewRunBody } from './eval-types'
@@ -48,7 +48,7 @@ export type LauncherAction =
   | { type: 'failed'; message: string }
 
 export const initialLauncher = (profileId = ''): LauncherState => ({
-  modes: ['hybrid'], k: 8, groups: ['retrieval', 'ragas'], ragasMetrics: [...RAGAS_METRICS], answerer: 'simple_rag', crag: true, judgeMode: 'single',
+  modes: ['hybrid'], k: 8, groups: ['retrieval', 'ragas'], ragasMetrics: [...RAGAS_ALL], answerer: 'simple_rag', crag: true, judgeMode: 'single',
   profileId, profiles: [], models: [], picked: { answer: {}, judge: {} }, error: '', starting: false,
 })
 

@@ -80,7 +80,13 @@ describe('pickWinner', () => {
   const c = mk('c', false, { hit_at_k: 0.99, faithfulness: 0.99 }, 0.99) // fails the gate
   it('ignores runs that fail the gate', () => { expect(pickWinner(res([c, a, b]), 'top')).not.toBe('c') })
   it('has no winner when nobody passes', () => { expect(pickWinner(res([c]), 'balanced')).toBeNull() })
-  it('balanced picks the best weakest node', () => { expect(pickWinner(res([a, b]), 'balanced')).toBe('b') })
+  it('balanced picks the smallest spread, not the highest mean', () => {
+    const wide = mk('wide', true, { hit_at_k: 1, faithfulness: 0.7 }, 0.85)   // spread 30 pts, highest overall
+    const tight = mk('tight', true, { hit_at_k: 0.78, faithfulness: 0.8 }, 0.79) // spread 2 pts
+    expect(pickWinner(res([wide, tight]), 'balanced')).toBe('tight')
+    expect(pickWinner(res([wide, tight]), 'top')).toBe('wide')
+    expect(pickWinner(res([a, b]), 'balanced')).toBe('b')
+  })
   it('top scorer picks the most metric wins, ties to the higher overall', () => {
     const d = mk('d', true, { hit_at_k: 0.97, faithfulness: 0.85 }, 0.9)
     expect(pickWinner(res([a, b, d]), 'top')).toBe('d')

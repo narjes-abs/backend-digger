@@ -1,6 +1,6 @@
 import { formatRatio } from '../../../../api/format'
 import { formatScore } from '../../../../api/format'
-import { GROUPS, metricLabel, metricInfo, problemLevel } from './metric-catalog'
+import { GROUPS, metricLabel, problemLevel } from './metric-catalog'
 import type { CompareFlip, CompareManyResult, CompareMetric, ManyRun } from './eval-types'
 
 /**
@@ -106,9 +106,7 @@ export function rankRuns(runs: ManyRun[], axes: string[]): RankedRun[] {
 }
 
 export type WinMode = 'top' | 'balanced'
-const nodeOf = (m: string): string => metricInfo(m)?.group ?? 'other'
-const meanOf = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
-/** Per run: metrics it wins among the runs that pass the gate, and its weakest node (lowest node mean over the shared metrics). */
+/** Per run: metrics it wins among the runs that pass the gate, and its spread (highest minus lowest metric over the shared metrics). */
 function winStats(res: CompareManyResult, gated: ManyRun[]) {
   const wins = new Map<string, number>(gated.map((r) => [r.run_id, 0]))
   for (const m of res.shared_metrics) {
@@ -117,28 +115,30 @@ function winStats(res: CompareManyResult, gated: ManyRun[]) {
     const top = Math.max(...vals)
     gated.filter((r) => r.metrics[m] === top).forEach((r) => wins.set(r.run_id, (wins.get(r.run_id) ?? 0) + 1))
   }
-  const nodes = Array.from(new Set(res.shared_metrics.map(nodeOf)))
-  const weakest = (r: ManyRun) => Math.min(...nodes.map((k) => meanOf(res.shared_metrics.filter((m) => nodeOf(m) === k).map((m) => (r.metrics[m] as number) ?? 0))))
-  return { wins, weakest }
+  const spread = (r: ManyRun) => {
+    const vals = res.shared_metrics.map((m) => r.metrics[m]).filter(isReal)
+    return vals.length ? Math.max(...vals) - Math.min(...vals) : Infinity
+  }
+  return { wins, spread }
 }
-/** Winner under a win type, among runs that pass the gate (every metric above its minimum); null when none passes. "top": most metric wins; "balanced": best weakest node. Ties go to the higher overall. */
+/** Winner under a win type, among runs that pass the gate (every metric above its minimum); null when none passes. "top": most metric wins; "balanced": smallest spread between its metrics. Ties go to the higher overall. */
 export function pickWinner(res: CompareManyResult, mode: WinMode): string | null {
   const gated = res.runs.filter((r) => r.passes)
   if (!gated.length) return null
-  const { wins, weakest } = winStats(res, gated)
-  const score = (r: ManyRun) => (mode === 'top' ? wins.get(r.run_id) ?? 0 : weakest(r))
+  const { wins, spread } = winStats(res, gated)
+  const score = (r: ManyRun) => (mode === 'top' ? wins.get(r.run_id) ?? 0 : -spread(r))
   return gated.reduce((a, b) => (score(b) > score(a) || (score(b) === score(a) && (b.overall ?? 0) > (a.overall ?? 0)) ? b : a)).run_id
 }
 /** "highest overall, 87% over 6 metrics" or "weakest node 71%" for the winner of a win type. */
 export function winnerNote(res: CompareManyResult, mode: WinMode, id: string): string {
   const gated = res.runs.filter((r) => r.passes)
-  const { weakest } = winStats(res, gated)
+  const { spread } = winStats(res, gated)
   const r = gated.find((x) => x.run_id === id)
   if (!r) return ''
-  return mode === 'top' ? `highest overall, ${formatRatio(r.overall)} over ${res.shared_metrics.length} metric${res.shared_metrics.length === 1 ? '' : 's'}` : `weakest node ${formatRatio(weakest(r))}`
+  return mode === 'top' ? `highest overall, ${formatRatio(r.overall)} over ${res.shared_metrics.length} metric${res.shared_metrics.length === 1 ? '' : 's'}` : `smallest spread, ${Math.round(spread(r) * 100)} pts between its metrics`
 }
 
-/** Winner among the runs that pass over `axes`. "top" = best overall (tie-breaks in `rankRuns`); "balanced" = best weakest node. */
+/** Winner among the runs that pass over `axes`. "top" = best overall (tie-breaks in `rankRuns`); "balanced" = smallest spread. */
 export function winnerIn(runs: ManyRun[], axes: string[], mode: WinMode = 'top'): string | null {
   if (!axes.length) return null
   if (mode === 'top') return rankRuns(runs, axes).find((x) => x.passes)?.run.run_id ?? null
