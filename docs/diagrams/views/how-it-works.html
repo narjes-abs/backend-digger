@@ -762,25 +762,141 @@ function layoutView(v) {
 }
 
 /* edges */
-function ports(a, b, e) {
+function ports(a, b, e, obs, used) {
   const acx = a.x + a.w / 2, bcx = b.x + b.w / 2, acy = a.y + a.h / 2, bcy = b.y + b.h / 2;
   const dx = bcx - acx, dy = bcy - acy;
-  let p0, p3, c1, c2;
+  let p0, p3, c1, c2, d0, d3;
   if (e.loop) {
     const top = Math.min(a.y, b.y) - 64;
     p0 = [acx, a.y]; p3 = [bcx, b.y]; c1 = [acx, top - 20]; c2 = [bcx, top - 20];
   } else if (Math.abs(dx) < Math.max(a.w, b.w) * 0.5) {
     const k = Math.max(30, Math.abs(dy) * 0.35);
-    if (dy >= 0) { p0 = [acx, a.y + a.h]; p3 = [bcx, b.y]; c1 = [p0[0], p0[1] + k]; c2 = [p3[0], p3[1] - k]; }
-    else { p0 = [acx, a.y]; p3 = [bcx, b.y + b.h]; c1 = [p0[0], p0[1] - k]; c2 = [p3[0], p3[1] + k]; }
+    if (dy >= 0) { d0 = [0, 1]; d3 = [0, -1]; p0 = [acx, a.y + a.h]; p3 = [bcx, b.y]; c1 = [p0[0], p0[1] + k]; c2 = [p3[0], p3[1] - k]; }
+    else { d0 = [0, -1]; d3 = [0, 1]; p0 = [acx, a.y]; p3 = [bcx, b.y + b.h]; c1 = [p0[0], p0[1] - k]; c2 = [p3[0], p3[1] + k]; }
   } else if (dx > 0) {
-    p0 = [a.x + a.w, acy]; p3 = [b.x, bcy]; const k = Math.max(40, dx * 0.4); c1 = [p0[0] + k, p0[1]]; c2 = [p3[0] - k, p3[1]];
+    d0 = [1, 0]; d3 = [-1, 0]; p0 = [a.x + a.w, acy]; p3 = [b.x, bcy]; const k = Math.max(40, dx * 0.4); c1 = [p0[0] + k, p0[1]]; c2 = [p3[0] - k, p3[1]];
   } else {
-    p0 = [a.x, acy]; p3 = [b.x + b.w, bcy]; const k = Math.max(40, -dx * 0.4); c1 = [p0[0] - k, p0[1]]; c2 = [p3[0] + k, p3[1]];
+    d0 = [-1, 0]; d3 = [1, 0]; p0 = [a.x, acy]; p3 = [b.x + b.w, bcy]; const k = Math.max(40, -dx * 0.4); c1 = [p0[0] - k, p0[1]]; c2 = [p3[0] + k, p3[1]];
+  }
+  if (obs && d0) {                                 /* every line between boxes is an orthogonal route that keeps clear of all boxes and of lines already drawn */
+    const pts = routeAround(p0, d0, p3, d3, obs, used);
+    if (pts) return {...polyPath(pts, e), pts, routed: true};
   }
   const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
-  return {d: `M${f(p0)} C${f(c1)} ${f(c2)} ${f(p3)}`,
+  const smp = []; for (let t = 0; t <= 1.001; t += .05) { const u = 1 - t; smp.push([u*u*u*p0[0] + 3*u*u*t*c1[0] + 3*u*t*t*c2[0] + t*t*t*p3[0], u*u*u*p0[1] + 3*u*u*t*c1[1] + 3*u*t*t*c2[1] + t*t*t*p3[1]]); }
+  return {smp, d: `M${f(p0)} C${f(c1)} ${f(c2)} ${f(p3)}`,
           mid: [(p0[0] + 3 * c1[0] + 3 * c2[0] + p3[0]) / 8, (p0[1] + 3 * c1[1] + 3 * c2[1] + p3[1]) / 8]};
+}
+
+/* orthogonal route from p0 (leaving in direction d0) to p3 (arriving against d3) that keeps clear of every box in obs:
+   shortest path with a small penalty per bend, over the lines through the gaps between boxes and around them */
+function routeAround(p0, d0, p3, d3, obs, used) {
+  const M = 10, ST = 14, B = 40, XC = 70, OV = .7;
+  const us = []; (used || []).forEach(P => { for (let i = 0; i + 1 < P.length; i++) us.push([P[i], P[i + 1]]); });
+  /* extra cost of a straight step a to b: crossing lines already drawn, or running on top of one */
+  const extra = (a, b) => { let c = 0; const hz = a[1] === b[1], lo = Math.min(a[hz ? 0 : 1], b[hz ? 0 : 1]), hi = Math.max(a[hz ? 0 : 1], b[hz ? 0 : 1]);
+    for (const [q, r] of us) { const o = (u, v, w) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
+      if (o(a, b, q) * o(a, b, r) < 0 && o(q, r, a) * o(q, r, b) < 0) c += XC;
+      else if (hz ? (q[1] === r[1] && Math.abs(q[1] - a[1]) < 8 && Math.min(q[0], r[0]) < hi - 2 && Math.max(q[0], r[0]) > lo + 2) : (q[0] === r[0] && Math.abs(q[0] - a[0]) < 8 && Math.min(q[1], r[1]) < hi - 2 && Math.max(q[1], r[1]) > lo + 2)) c += OV * (hi - lo); }
+    return c; };
+  const box = obs.map(r => ({x0: r.x - M, y0: r.y - M, x1: r.x + r.w + M, y1: r.y + r.h + M}));
+  const s0 = [p0[0] + d0[0] * ST, p0[1] + d0[1] * ST], s3 = [p3[0] + d3[0] * ST, p3[1] + d3[1] * ST];
+  const lines = (lo, hi, own) => {
+    const raw = [...new Set(obs.flatMap(r => [r[lo], r[lo] + r[hi]]))].sort((p, q) => p - q), v = new Set(own);
+    for (let i = 0; i + 1 < raw.length; i++) if (raw[i + 1] - raw[i] > 2 * M + 6) v.add((raw[i] + raw[i + 1]) / 2);
+    box.forEach(b => { v.add(lo === 'x' ? b.x0 : b.y0); v.add(lo === 'x' ? b.x1 : b.y1); });
+    return [...v].sort((p, q) => p - q);
+  };
+  const xs = lines('x', 'w', [s0[0], s3[0]]), ys = lines('y', 'h', [s0[1], s3[1]]);
+  const free = (x0, y0, x1, y1) => !box.some(b => Math.max(x0, x1) > b.x0 && Math.min(x0, x1) < b.x1 && Math.max(y0, y1) > b.y0 && Math.min(y0, y1) < b.y1);
+  const key = (i, j, k) => (i * ys.length + j) * 2 + k;
+  const i0 = xs.indexOf(s0[0]), j0 = ys.indexOf(s0[1]), i3 = xs.indexOf(s3[0]), j3 = ys.indexOf(s3[1]);
+  const k0 = d0[0] ? 0 : 1, k3 = d3[0] ? 0 : 1;
+  const dist = new Map(), prev = new Map(), open = [[0, i0, j0, k0]];
+  dist.set(key(i0, j0, k0), 0);
+  while (open.length) {
+    open.sort((p, q) => q[0] - p[0]);
+    const [c, i, j, k] = open.pop();
+    if (c > dist.get(key(i, j, k))) continue;
+    if (i === i3 && j === j3) { const pts = [[xs[i], ys[j]]]; let cur = key(i, j, k);
+      while (prev.has(cur)) { cur = prev.get(cur); const kk = cur % 2, q = Math.floor(cur / 2); pts.push([xs[Math.floor(q / ys.length)], ys[q % ys.length]]); }
+      pts.reverse(); const all = [p0, ...pts, p3];
+      return all.filter((p, n) => n === 0 || n === all.length - 1 || (p[0] - all[n - 1][0]) * (all[n + 1][1] - p[1]) - (p[1] - all[n - 1][1]) * (all[n + 1][0] - p[0]) !== 0); }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= xs.length || nj >= ys.length) continue;
+      if (!free(xs[i], ys[j], xs[ni], ys[nj])) continue;
+      const nk = di ? 0 : 1, nc = c + Math.abs(xs[ni] - xs[i]) + Math.abs(ys[nj] - ys[j]) + extra([xs[i], ys[j]], [xs[ni], ys[nj]]) + (nk !== k ? B : 0) + (ni === i3 && nj === j3 && nk !== k3 ? B : 0), nkey = key(ni, nj, nk);
+      if (!dist.has(nkey) || nc < dist.get(nkey)) { dist.set(nkey, nc); prev.set(nkey, key(i, j, k)); open.push([nc, ni, nj, nk]); }
+    }
+  }
+  return null;
+}
+
+/* routed lines that share a corridor each get their own parallel lane (a fixed small step apart, in edge order);
+   the first and last leg of a line stay on its ports, so lines leaving one port still fan out from it */
+function spreadLanes(list, obs) {
+  const LANE = 12, TOL = 8, segs = [];
+  list.forEach((it, ei) => {
+    const P = it.pr.pts.filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .5); it.P = P; it.segs = [];
+    for (let i = 0; i + 1 < P.length; i++) {
+      const hz = Math.abs(P[i][1] - P[i + 1][1]) < .5, k = hz ? 0 : 1;
+      const sg = {it, i, hz, ei, c: hz ? P[i][1] : P[i][0], lo: Math.min(P[i][k], P[i + 1][k]), hi: Math.max(P[i][k], P[i + 1][k]), fixed: i === 0 || i === P.length - 2};
+      it.segs.push(sg); segs.push(sg);
+    }
+  });
+  const par = segs.map((_, i) => i), find = i => par[i] === i ? i : (par[i] = find(par[i]));
+  segs.forEach((a, i) => segs.forEach((b, j) => { if (j > i && a.hz === b.hz && a.it !== b.it && Math.abs(a.c - b.c) <= TOL && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) > 4) par[find(i)] = find(j); }));
+  const groups = new Map(); segs.forEach((s, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(s); });
+  groups.forEach(g => {
+    const mov = g.filter(s => !s.fixed), fix = g.filter(s => s.fixed); if (!mov.length || g.length < 2) return;
+    const hz = g[0].hz, a = Math.min(...g.map(s => s.lo)), b = Math.max(...g.map(s => s.hi)), base = g.reduce((t, s) => t + s.c, 0) / g.length;
+    let L = -Infinity, Hh = Infinity;
+    obs.forEach(o => { const o0 = hz ? o.x : o.y, o1 = hz ? o.x + o.w : o.y + o.h, c0 = hz ? o.y : o.x, c1 = hz ? o.y + o.h : o.x + o.w;
+      if (o0 < b - 1 && o1 > a + 1) { if (c1 <= base) L = Math.max(L, c1 + 6); else if (c0 >= base) Hh = Math.min(Hh, c0 - 6); } });
+    const dir = s => { const P = s.it.P, i = s.i, k = hz ? 1 : 0; return (i > 0 ? Math.sign(P[i - 1][k] - P[i][k]) : 0) + (i + 2 < P.length ? Math.sign(P[i + 2][k] - P[i + 1][k]) : 0); };
+    mov.sort((p, q) => dir(p) - dir(q) || p.ei - q.ei);
+    const n = mov.length, sp = Math.min(LANE, isFinite(L) && isFinite(Hh) ? Math.max(5, (Hh - L - 12) / Math.max(1, n + fix.length - 1)) : LANE);
+    let slots;
+    if (fix.length) { const f0 = fix[0].c; slots = mov.map((_, k) => f0 + (k % 2 ? -1 : 1) * sp * (Math.floor(k / 2) + 1)); slots.sort((p, q) => p - q); }
+    else { let st = base - (n - 1) * sp / 2; if (isFinite(L)) st = Math.max(st, L); if (isFinite(Hh)) st = Math.min(st, Hh - (n - 1) * sp); slots = mov.map((_, k) => st + k * sp); }
+    mov.forEach((s, k) => {
+      let c = slots[k]; const P = s.it.P, last = P.length - 2;
+      [[s.i === 1, P[0]], [s.i === last - 1, P[P.length - 1]]].forEach(([adj, pt]) => { if (adj) { const F = hz ? pt[1] : pt[0]; c = s.c > F ? Math.max(c, F + 8) : Math.min(c, F - 8); } });
+      if (isFinite(L)) c = Math.max(c, L); if (isFinite(Hh)) c = Math.min(c, Hh); s.c = c;
+    });
+  });
+  list.forEach(it => {
+    const P = it.P, S = it.segs, pts = [P[0]];
+    for (let k = 1; k < P.length - 1; k++) pts.push(S[k - 1].hz ? [S[k].c, S[k - 1].c] : [S[k - 1].c, S[k].c]);
+    pts.push(P[P.length - 1]);
+    const dx = pts[0][0] - P[0][0] + pts[pts.length - 1][0] - P[P.length - 1][0];
+    Object.assign(it.pr, polyPath(pts, it.e), {pts});
+  });
+}
+
+/* an edge label goes on a free spot of its own line: not on a box, another line or another label */
+function placeLabels(items, polys, obs) {
+  const placed = [], W = t => t.length * 6.1 + 20, H = 22, out = [];
+  items.forEach(it => {
+    const w = W(it.t), cands = [];
+    if (it.pr.pts) { const P = it.pr.pts; for (let i = 0; i + 1 < P.length; i++) { const len = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+      if (len >= 36) [.5, .35, .65, .22, .78].forEach(f => cands.push({p: [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f], short: P[i][1] === P[i + 1][1] && len < w})); } }
+    else (it.pr.smp || []).forEach((p, i, a) => { if (i > 3 && i < a.length - 3) cands.push({p}); });
+    cands.push({p: it.pr.mid, short: false});
+    let best = null;
+    cands.forEach(c => {
+      const [x, y] = c.p, r = {x: x - w / 2, y: y - H / 2, w, h: H}; let cost = Math.hypot(x - it.pr.mid[0], y - it.pr.mid[1]) * .08 + (c.short ? 25 : 0);
+      if (obs.some(o => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)) cost += 1000;
+      if (placed.some(o => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)) cost += 500;
+      polys.forEach((P, k) => { if (k === it.k || !P) return; let hit = 0;
+        for (let i = 0; i + 1 < P.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) / 5));
+          for (let q = 0; q <= n; q++) { const px = P[i][0] + (P[i + 1][0] - P[i][0]) * q / n, py = P[i][1] + (P[i + 1][1] - P[i][1]) * q / n; if (px > r.x - 2 && px < r.x + r.w + 2 && py > r.y - 2 && py < r.y + r.h + 2) hit++; } }
+        if (hit) cost += 60 + hit; });
+      if (!best || cost < best.cost) best = {cost, x, y, r};
+    });
+    placed.push(best.r); out.push({t: it.t, x: best.x, y: best.y});
+  });
+  return out;
 }
 
 function sidePt(r, spec) {
@@ -793,6 +909,10 @@ function ortho(a, b, e, lay) {
   if (v0 && v3) { const y = e.via != null ? lay.gy(e.via) + OFF : (p0[1] + p3[1]) / 2; pts = [p0, [p0[0], y], [p3[0], y], p3]; }
   else if (!v0 && !v3) { const x = e.via != null ? lay.gx(e.via) + OFF : (p0[0] + p3[0]) / 2; pts = [p0, [x, p0[1]], [x, p3[1]], p3]; }
   else pts = v0 ? [p0, [p0[0], p3[1]], p3] : [p0, [p3[0], p0[1]], p3];
+  return polyPath(pts, e);
+}
+/* straight legs with rounded corners; the label sits on the longest leg */
+function polyPath(pts, e) {
   pts = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > .5);
   pts = pts.filter((p, i) => i === 0 || i === pts.length - 1 || Math.abs((p[0] - pts[i - 1][0]) * (pts[i + 1][1] - p[1]) - (p[1] - pts[i - 1][1]) * (pts[i + 1][0] - p[0])) > .5);
   const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
@@ -805,6 +925,7 @@ function ortho(a, b, e, lay) {
   d += ' L' + f(pts[pts.length - 1]);
   let li = 0;
   for (let i = 1; i + 1 < pts.length; i++) if (Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) > Math.hypot(pts[li + 1][0] - pts[li][0], pts[li + 1][1] - pts[li][1])) li = i;
+  if (pts.length === 2) li = 0;
   const t = e.lf ?? .5, s0 = pts[li], s1 = pts[li + 1];
   return {d, mid: [s0[0] + (s1[0] - s0[0]) * t, s0[1] + (s1[1] - s0[1]) * t]};
 }
@@ -855,12 +976,19 @@ function buildLayer(vid) {
     const f = document.createElementNS(NS, 'path'); f.setAttribute('d', d); f.setAttribute('class', 'flow'); svg.appendChild(f);
   };
   const off = r => ({x: r.x + OFF, y: r.y + OFF, w: r.w, h: r.h});
+  const obstacles = Object.entries(lay.rects).filter(([id]) => !lay.groups.some(g => g.id === id)).map(([, r]) => off(r));
+  const used = [], drawn = [];
   viewEdges(v).forEach(e => {
     const a = rect(e.from), b = rect(e.to); if (!a || !b) return;
-    const pr = v.route === 'ortho' && e.out ? ortho(off(a), off(b), e, lay) : ports(off(a), off(b), e);
-    addPath(pr.d, e.dashed, e.both);
-    if (e.label) labels.push({t: e.label, x: pr.mid[0], y: pr.mid[1]});
+    const pr = v.route === 'ortho' && e.out ? ortho(off(a), off(b), e, lay) : ports(off(a), off(b), e, obstacles, used);
+    const P = pr.pts || pr.smp; if (P) used.push(P);
+    drawn.push({e, pr, k: drawn.length});
   });
+  if (!v.grid) {
+    spreadLanes(drawn.filter(x => x.pr.routed), obstacles);
+    placeLabels(drawn.filter(x => x.e.label).map(x => ({t: x.e.label, pr: x.pr, k: x.k})), drawn.map(x => x.pr.pts || x.pr.smp), obstacles).forEach(l => labels.push(l));
+  } else drawn.forEach(x => { if (x.e.label) labels.push({t: x.e.label, x: x.pr.mid[0], y: x.pr.mid[1]}); });
+  drawn.forEach(x => addPath(x.pr.d, x.e.dashed, x.e.both));
   /* phase header arrows */
   if (v.arrows !== false) for (let i = 0; i + 1 < lay.headers.length; i++) {
     const a = lay.headers[i], b = lay.headers[i + 1], y = a.y + OFF + HDR / 2;
