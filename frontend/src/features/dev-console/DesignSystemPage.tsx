@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -58,6 +58,13 @@ export function DesignSystemPage() {
         </Tile>
         <Tile title="TileGrid, Tile">
           <p className="dc-muted">Stacked below 880 px, 12 columns from 880 px, three balanced columns from 1100 px (<code>balanced</code>); <code>tileAt(start, span)</code> places a tile. This page uses it.</p>
+        </Tile>
+        <Tile title="AuthCard">
+          <p className="dc-muted">Centres Clerk's SignIn / SignUp (or a notice) on the app background; pass <code>authAppearance</code> to the Clerk component so its colours follow the tokens. Used by /sign-in, /sign-up and the no-access notice.</p>
+          <AuthCard inline><Callout tone="bad" role="alert">You do not have access to the developer console.</Callout></AuthCard>
+        </Tile>
+        <Tile title="AccessPending">
+          <AuthCard inline><AccessPending email="you@example.com" onCheck={() => undefined} /></AuthCard>
         </Tile>
         <Tile title="Callout">
           <div className="dc-stack">

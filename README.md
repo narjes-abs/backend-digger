@@ -96,7 +96,16 @@ python3 -m webbrowser "file://$PWD/docs/diagrams/views/how-it-works.html"
 
 - Files: `.txt`, `.md`, `.json`, `.tex`, `.pdf` (no scanned PDFs), 20 MB each. Questions up to 2000 characters.
 - Every model call and embedding is paid (OpenRouter); eval runs stop at $2.
-- No login; questions and chunk text are sent to OpenRouter.
+- Sign-in uses Clerk (email code, Google, Apple). New people request access and the owner approves them in the Clerk dashboard; set `publicMetadata.role` to `developer` for the console, otherwise they only chat.
+- Questions and chunk text are sent to OpenRouter.
+
+## Clerk keys (needed for sign-in)
+
+Both keys come from your own Clerk app (dashboard > API keys). Never commit them.
+
+1. Backend: add `CLERK_SECRET_KEY=sk_...` to `backend/.env`. Without it every protected route answers 401.
+2. Frontend: add `VITE_CLERK_PUBLISHABLE_KEY=pk_...` to `frontend/.env.local`.
+3. If the frontend runs on another origin, add it to `CORS_ORIGINS` in `backend/.env`.
 
 ## Troubleshooting
 

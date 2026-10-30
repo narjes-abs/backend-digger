@@ -1,4 +1,5 @@
 import type { ChatClient, ChatEvent, ChatRequest, FeedbackRequest, Scenario } from './types'
+import { authFetch } from './auth'
 import normal from '../../../mocks/conversations/normal.json'
 import many from '../../../mocks/conversations/many.json'
 import suggest from '../../../mocks/conversations/suggest.json'
@@ -71,7 +72,7 @@ export async function* readSse<T>(response: Response): AsyncIterable<T> {
 export function createHttpClient(baseUrl: string): ChatClient {
   return {
     async *send(request: ChatRequest, signal?: AbortSignal): AsyncIterable<ChatEvent> {
-      const response = await fetch(`${baseUrl}/chat`, {
+      const response = await authFetch(`${baseUrl}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify(request),
@@ -81,7 +82,7 @@ export function createHttpClient(baseUrl: string): ChatClient {
       yield* readSse<ChatEvent>(response)
     },
     async sendFeedback(request: FeedbackRequest) {
-      const response = await fetch(`${baseUrl}/feedback`, {
+      const response = await authFetch(`${baseUrl}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),

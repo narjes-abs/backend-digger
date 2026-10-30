@@ -39,3 +39,11 @@ def tmp_data_dir(tmp_path: Path) -> Path:
     d = tmp_path / "data"
     d.mkdir()
     return d
+
+
+@pytest.fixture(autouse=True)
+def _signed_in_developer(monkeypatch: pytest.MonkeyPatch):
+    """Existing API tests run as a signed-in developer (no Clerk, no network). test_auth.py restores the real check."""
+    from api import auth
+
+    monkeypatch.setattr(auth, "current_user", lambda request: auth.AuthUser("user_test", "developer"))

@@ -257,3 +257,8 @@
 /* Light glass: --edge is near-white there, so the empty meter segments use a stronger token to stay visible. */
 :root[data-theme='glass-light'] .gc-seg { background: var(--edge-strong); }
 :root[data-theme='glass-light'] .gc-seg-on { background: var(--gc-group); }
+
+/* Scraper placeholder: a normal card with nothing to open; hover or focus slides its text */
+.gc-leaf-soon { --gc-group: var(--text-faint); }
+.gc-leaf-desc { min-width: 0; font-size: 11px; color: var(--text-muted); }
+.gc-tag-soon { flex: none; color: var(--text-muted); border: 1px solid var(--edge-strong); }

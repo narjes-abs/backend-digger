@@ -29,7 +29,7 @@ export function groupInfo(group: string): GroupInfo {
 
 export interface Leaf {
   id: string
-  kind: 'group' | 'other'
+  kind: 'group' | 'other' | 'placeholder'
   group: string | null
   label: string
   count: number
@@ -38,6 +38,20 @@ export interface Leaf {
   hasConflict: boolean
   hasDeprecated: boolean
 }
+
+/** Static card for a feature that is not built yet: shown after the real leaves, never selectable. */
+export const SCRAPER_PLACEHOLDER: Leaf = {
+  id: 'leaf-scraper-placeholder',
+  kind: 'placeholder',
+  group: null,
+  label: 'Scraper',
+  count: 0,
+  results: [],
+  bestScore: 0,
+  hasConflict: false,
+  hasDeprecated: false,
+}
+export const SCRAPER_DESCRIPTION = 'Live scraping from different sources such as GitHub projects.'
 
 function makeLeaf(id: string, kind: Leaf['kind'], group: string | null, label: string, results: ResultData[]): Leaf {
   const sorted = [...results].sort((a, b) => b.score - a.score)

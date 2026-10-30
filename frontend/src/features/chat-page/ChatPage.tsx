@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { UserButton, useUser } from '@clerk/react'
+import { roleOf } from '../auth/auth-logic'
 import type { CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { canPickScenario, getScenario, SCENARIO_NAMES } from '../../api/client'
 import type { ScenarioName } from '../../api/client'
@@ -69,6 +71,8 @@ function formatExample(value: unknown): string {
 }
 
 export function ChatPage() {
+  const { user } = useUser()
+  const isDeveloper = roleOf(user?.publicMetadata) === 'developer'
   const {
     scenario, messages, results, brainState, progress, loading, followUps, draft, leaves, activeLeafId, selectedResultId, activeResult,
     send, rate, setDraft, selectLeaf, selectResult, clearSelection: clearSession, changeScenario: switchScenario,
@@ -199,7 +203,8 @@ export function ChatPage() {
               <button key={t.id} type="button" className="seg__btn" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>{t.label}</button>
             ))}
           </div>
-          <Link to="/dev" className="seg__btn topbar__dev">Developer console</Link>
+          {isDeveloper && <Link to="/dev" className="seg__btn topbar__dev">Developer console</Link>}
+          <UserButton />
         </div>
       </header>
 

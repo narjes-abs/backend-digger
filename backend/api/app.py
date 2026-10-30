@@ -7,11 +7,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from api.auth import AuthUser, require_developer, require_user
+from api.chat_privacy import redact_event
 from api.origin_guard import OriginGuardMiddleware
 from api.routers.analytics import router as analytics_router
 from api.routers.assistant import router as assistant_router
@@ -40,7 +42,8 @@ from core.storage import ChromaVectorStore, SQLiteKeywordStore, SQLiteRecordStor
 from core.storage.feedback_store import FeedbackStore
 from core.tools._common import set_default_stores
 
-CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]  # comma-separated; each thread branch sets its own frontend port
+CORS_ORIGINS = list(get_settings().allowed_origins)  # CORS_ORIGINS, comma-separated; each thread branch sets its own frontend port
+DEV = [Depends(require_developer)]  # developer-console routes: role "developer" only (403 otherwise, 401 when signed out)
 _UNSAFE_TYPES = {".html", ".htm", ".svg", ".xml"}  # never served as something a browser would run
 
 
@@ -114,7 +117,7 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    @app.get("/retrieval/config")
+    @app.get("/retrieval/config", dependencies=DEV)
     def retrieval_config(profile_id: str | None = None):
         try:
             s = resolve_settings(profile_id)  # the given profile, else the active one
@@ -122,24 +125,24 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail=f"profile not found: {profile_id}")
         return config_payload(s)
 
-    @app.post("/retrieval/search", response_model=SearchReport)
+    @app.post("/retrieval/search", response_model=SearchReport, dependencies=DEV)
     def retrieval_search(body: SearchRequest, request: Request):
         return search(body.query, body.modes, body.k, body.filters, stores=request.app.state.stores, profile_id=body.profile_id)
 
     @app.post("/chat")
-    def chat_stream(body: ChatRequest, request: Request):
+    def chat_stream(body: ChatRequest, request: Request, user: AuthUser = Depends(require_user)):
         """Server-Sent Events: one contract event as JSON per `data:` line, ending with `done`."""
         kwargs = dict(request.app.state.chat_kwargs)
-        events = bind_iter(_sse(body, kwargs), body.session_id, "Search", "user")  # log lines carry the run
+        events = bind_iter(_sse(body, kwargs, user.role), body.session_id, "Search", "user")  # log lines carry the run
         return StreamingResponse(
             events, media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"})
 
-    @app.get("/ingest/runs")
+    @app.get("/ingest/runs", dependencies=DEV)
     def ingest_runs(request: Request):
         return request.app.state.records.query("ingest_runs", order_by="started_at DESC")
 
-    @app.get("/ingest/feeds")
+    @app.get("/ingest/feeds", dependencies=DEV)
     def ingest_feeds(
         request: Request,
         limit: int = Query(20, ge=1, le=200),
@@ -148,27 +151,27 @@ def create_app() -> FastAPI:
     ):
         return list_feeds(request.app.state.records, limit, offset, files_limit)
 
-    @app.get("/ingest/failed")
+    @app.get("/ingest/failed", dependencies=DEV)
     def ingest_failed(request: Request):
         return list_failed(request.app.state.records)
 
-    @app.get("/ingest/failed/file")
+    @app.get("/ingest/failed/file", dependencies=DEV)
     def ingest_failed_file(path: str = Query(min_length=1, max_length=500)):
         return _serve_under(get_settings().failed_dir, path)
 
-    @app.get("/ingest/raw/file")
+    @app.get("/ingest/raw/file", dependencies=DEV)
     def ingest_raw_file(path: str = Query(min_length=1, max_length=500)):
         return _serve_under(get_settings().raw_dir, path)
 
-    @app.get("/eval/testset")
+    @app.get("/eval/testset", dependencies=DEV)
     def eval_testset():
         return [i.model_dump() for i in load_testset()]
 
-    @app.put("/eval/testset")
+    @app.put("/eval/testset", dependencies=DEV)
     def eval_testset_put(items: list[TestItem]):
         return [i.model_dump() for i in save_testset(items)]
 
-    @app.post("/eval/runs")
+    @app.post("/eval/runs", dependencies=DEV)
     def eval_run_start(body: RunRequest, request: Request):
         cfg = EvalConfig(**body.model_dump(exclude={"label", "max_cost_usd"}))
         try:
@@ -178,18 +181,18 @@ def create_app() -> FastAPI:
             raise HTTPException(409, str(exc)) from exc
         return {"run_id": run_id}
 
-    @app.get("/eval/runs")
+    @app.get("/eval/runs", dependencies=DEV)
     def eval_runs(request: Request):
         return request.app.state.eval_runs.list()
 
-    @app.get("/eval/runs/{run_id}")
+    @app.get("/eval/runs/{run_id}", dependencies=DEV)
     def eval_run(run_id: str, request: Request):
         run = request.app.state.eval_runs.get(run_id)
         if not run:
             raise HTTPException(404, "Run not found")
         return run
 
-    @app.delete("/eval/runs/{run_id}")
+    @app.delete("/eval/runs/{run_id}", dependencies=DEV)
     def eval_run_delete(run_id: str, request: Request):
         run = request.app.state.eval_runs.get(run_id)
         if run and run["status"] == "running":
@@ -198,13 +201,13 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "Run not found")
         return {"deleted": run_id}
 
-    @app.post("/eval/runs/{run_id}/cancel")
+    @app.post("/eval/runs/{run_id}/cancel", dependencies=DEV)
     def eval_run_cancel(run_id: str):
         if not cancel_run(run_id):
             raise HTTPException(404, "No active run with this id")
         return {"cancelling": run_id}
 
-    @app.get("/eval/compare")
+    @app.get("/eval/compare", dependencies=DEV)
     def eval_compare(request: Request, a: str = Query(min_length=1), b: str = Query(min_length=1)):
         store = request.app.state.eval_runs
         ra, rb = store.get(a), store.get(b)
@@ -212,7 +215,7 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "Run not found")
         return compare(ra, rb)
 
-    @app.post("/eval/compare-many")
+    @app.post("/eval/compare-many", dependencies=DEV)
     def eval_compare_many(body: CompareManyRequest, request: Request):
         try:
             runs = load_for_compare(body.run_ids, request.app.state.eval_runs.get)
@@ -220,24 +223,27 @@ def create_app() -> FastAPI:
             raise HTTPException(400, str(exc)) from exc
         return compare_many(runs)
 
-    app.include_router(vectors_router)
-    app.include_router(logs_router)
-    app.include_router(ingest_live_router)
-    app.include_router(mockgen_router)
-    app.include_router(profiles_router)
-    app.include_router(analytics_router)
-    app.include_router(assistant_router)
-    app.include_router(feedback_router)
+    app.include_router(vectors_router, dependencies=DEV)
+    app.include_router(logs_router, dependencies=DEV)
+    app.include_router(ingest_live_router, dependencies=DEV)
+    app.include_router(mockgen_router, dependencies=DEV)
+    app.include_router(profiles_router, dependencies=DEV)
+    app.include_router(analytics_router, dependencies=DEV)
+    app.include_router(assistant_router, dependencies=DEV)
+    app.include_router(feedback_router)  # POST /feedback: any signed-in user; GET /feedback: developer (set per route)
     return app
 
 
-def _sse(body: ChatRequest, kwargs: dict[str, Any]):
+def _sse(body: ChatRequest, kwargs: dict[str, Any], role: str = "user"):
     """Events of one answer as SSE lines; one `api.log` line per request (never the question text)."""
     t0, count, last = time.perf_counter(), 0, "none"
     try:
         for event in chat(body.session_id, body.message, body.focus_id, profile_id=body.profile_id, **kwargs):
             count += 1
             last = event.type if event.type != "error" else f"error:{event.data.code}"
+            event = redact_event(event, role)  # users see source types only; developers the full detail
+            if event is None:
+                continue
             yield f"data: {event.model_dump_json(exclude_none=True)}\n\n"
     finally:
         log_event(get_logger("api"), "INFO", "POST /chat", session=body.session_id, focus=bool(body.focus_id),

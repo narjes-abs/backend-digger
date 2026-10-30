@@ -12,6 +12,7 @@
     "dead-code": "node scripts/dead-code.mjs"
   },
   "dependencies": {
+    "@clerk/react": "^6.18.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.4"

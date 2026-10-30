@@ -1,5 +1,6 @@
 /** Real-API client for the features that already have a backend. Everything else stays on the mock DevClient. */
 import type { AnalyticsReportMap, AnalyticsTab } from './analytics-types'
+import { authFetch } from './auth'
 import type { LogArea, LogLevel, OverviewData } from './dev-types'
 
 export const DEV_API_URL: string = ((import.meta.env.VITE_DEV_API_URL as string | undefined) ?? 'http://localhost:8000').replace(/\/+$/, '')
@@ -74,7 +75,7 @@ export interface IngestFailed { errors: IngestError[]; flags: IngestFlag[] }
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${DEV_API_URL}${path}`, init)
+    res = await authFetch(`${DEV_API_URL}${path}`, init)
   } catch {
     throw new Error('The backend is not reachable.')
   }

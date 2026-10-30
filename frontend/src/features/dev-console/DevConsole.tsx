@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { UserButton } from '@clerk/react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { createDevClient } from '../../api/dev-client'
 import { backendLive } from '../../api/backend-status'
@@ -116,6 +117,7 @@ export default function DevConsole() {
             </div>
             <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmReset(true)}>Reset demo data</button>
             <Link to="/" className="dc-btn dc-btn--sm">Open chat</Link>
+            <UserButton />
           </div>
         </header>
         <div className="dc-body">

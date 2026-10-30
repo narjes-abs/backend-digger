@@ -10,6 +10,8 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | Component | Folder | Use for | Status |
 |---|---|---|---|
 | `TileGrid`, `Tile`, `tileAt(start, span, rows?)` | `layout/` | Puzzle grid: stacked < 880 px, 12 columns from 880 px, 3 balanced columns from 1100 px (`balanced`). `mode="spans"` + `tileAt(start, span)` for fixed placement | new (Pipeline, Ingest use it) |
+| `AuthCard`, `authAppearance` | `layout/` | Centres Clerk's `<SignIn/>` / `<SignUp/>` (or a short notice such as a `Callout`) on the app background; `authAppearance` maps Clerk's colours to tokens | new (/sign-in, /sign-up, no-access notice) |
+| `AccessPending` | `layout/` | Friendly "your request is in" card for an account the owner has not approved: icon, short message, three steps (requested / waiting for the owner / start), optional email, one `onCheck` ("Check again") button. Goes inside `AuthCard` | new (waiting page) |
 | `NumberField`, `CompactRow`, `AdvancedFold`, `InfoIcon` | `forms/` | Compact number fields with faint range, two-per-row layout, "Advanced (n)" fold, "i" help | extracted from `SchemaForm` |
 | `Segmented` | `forms/` | Pill choice of one option out of a few (range, mode): `label`, `options`, `value`, `onChange`; always exactly one pressed. Same `dc-seg` look as the Pipeline retrieval mode | new (Playground mode) |
 | `ds-dim` | root (`primitives.css`) | Class for a switched-off section: faded, not clickable. Always set `inert` on the same element so keyboard and screen readers skip it too | new (Playground mode) |

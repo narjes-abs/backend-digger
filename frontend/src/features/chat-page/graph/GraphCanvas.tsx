@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { ResultData } from '../../../api/types'
 import { computeLayout, curve, evidenceFor } from './layout'
 import type { Box } from './layout'
-import { groupInfo, meterSegments } from './leaves'
+import { groupInfo, meterSegments, SCRAPER_DESCRIPTION, SCRAPER_PLACEHOLDER } from './leaves'
 import type { Leaf } from './leaves'
 import './graph.css'
 
@@ -79,6 +79,22 @@ function leafAria(leaf: Leaf): string {
   if (leaf.hasConflict) parts.push('sources disagree')
   if (leaf.hasDeprecated) parts.push('includes deprecated')
   return parts.join(', ')
+}
+
+/** The "Scraper" placeholder: looks like a card, has no results to open; hover or focus slides the text. */
+function PlaceholderCard({ style }: { style?: React.CSSProperties }) {
+  return (
+    <button type="button" id={SCRAPER_PLACEHOLDER.id} className="gc-leaf gc-leaf-soon" aria-label={`Scraper, coming later. ${SCRAPER_DESCRIPTION}`} title={SCRAPER_DESCRIPTION} style={style}>
+      <span className="gc-leaf-icon" aria-hidden="true">&lt;/&gt;</span>
+      <span className="gc-leaf-body">
+        <span className="gc-leaf-top">
+          <Slide className="gc-leaf-label" text="Scraper" />
+          <span className="gc-tag gc-tag-soon">Coming later</span>
+        </span>
+        <Slide className="gc-leaf-desc" text={SCRAPER_DESCRIPTION} />
+      </span>
+    </button>
+  )
 }
 
 function LeafCard({ leaf, state, selected, style, onClick }: {
@@ -228,6 +244,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
 
   const selected = leaves.find((l) => l.id === selectedLeafId)
   const evidence = evidenceFor(selected, leaves)
+  const cards = leaves.length ? [...leaves, SCRAPER_PLACEHOLDER] : leaves
   const phone = size.w < DESKTOP_MIN || pageW < PHONE_PAGE_MAX
 
   const leafState = (l: Leaf): NodeState => {
@@ -250,7 +267,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
         <div className="gc-phone-row" role="group" aria-label="Result groups">
           <Brain state={brainState} size={leaves.length ? 56 : 96} pulse={!leaves.length && brainState !== 'nothing'} />
           {brainState === 'nothing' && <span className="gc-nothing-label">nothing found</span>}
-          {leaves.map((l) => (
+          {cards.map((l) => l.kind === 'placeholder' ? <PlaceholderCard key={l.id} /> : (
             <LeafCard key={l.id} leaf={l} state={leafState(l)} selected={selectedLeafId === l.id} onClick={() => toggle(l)} />
           ))}
         </div>
@@ -267,7 +284,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
     )
   }
 
-  const layout = computeLayout(size.w, size.h, leaves, selected, evidence)
+  const layout = computeLayout(size.w, size.h, cards, selected, evidence)
   const { brain } = layout
   const boxStyle = (b: Box): React.CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h, ['--gc-h' as string]: `${b.h}px` })
   const selLayout = layout.leaves.find((x) => x.leaf.id === selectedLeafId)
@@ -313,7 +330,9 @@ export function GraphCanvas(props: GraphCanvasProps) {
         {brainState === 'nothing' && <span className="gc-nothing-label">nothing found</span>}
       </div>
 
-      {layout.leaves.map(({ leaf, box }, i) => (
+      {layout.leaves.map(({ leaf, box }, i) => leaf.kind === 'placeholder' ? (
+        <PlaceholderCard key={leaf.id} style={{ ...boxStyle(box), animationDelay: `${BRAIN_MOVE + i * LINK_STEP + LINK_DRAW * 0.7}s` }} />
+      ) : (
         <LeafCard
           key={leaf.id}
           leaf={leaf}

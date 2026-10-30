@@ -70,6 +70,8 @@ class Settings:
     eval_max_cost_usd: float | None = 2.0  # cost cap of an eval run that does not set one (EVAL_MAX_COST_USD=none: no cap)
     eval_max_concurrent_runs: int = 2  # eval runs active at once (POST /eval/runs answers 409 beyond it)
     stale_days: int = 7  # a document or source not indexed for this long is stale
+    clerk_secret_key: str = ""  # CLERK_SECRET_KEY: verifies session tokens; empty = every protected route answers 401
+    allowed_origins: tuple[str, ...] = ("http://localhost:5173",)  # CORS_ORIGINS: frontend origins (also Clerk's authorized parties)
 
 
 def _optional_float(raw: str | None, default: float | None) -> float | None:
@@ -82,6 +84,8 @@ def _optional_float(raw: str | None, default: float | None) -> float | None:
 def get_settings() -> Settings:
     data_dir = Path(os.getenv("DATA_DIR", REPO_DIR / "data"))
     return Settings(
+        clerk_secret_key=os.getenv("CLERK_SECRET_KEY", "").strip(),
+        allowed_origins=tuple(o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()),
         openrouter_api_key=os.getenv("OPENROUTER_API_KEY", ""),
         openrouter_base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
         chat_model=os.getenv("CHAT_MODEL") or USE_BY_KEY["chat"].model,

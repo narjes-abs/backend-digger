@@ -1,5 +1,6 @@
 /** Real calls of the Data sources page (backend api/routers/ingest_live.py). */
 import { DEV_API_URL, devApiEnabled, request } from './dev-real'
+import { authFetch } from './auth'
 import type { Feed, IngestEvent } from './dev-types'
 import type { LiveDocument, LiveSource, MockResult, ReindexResult } from './ingest-types'
 
@@ -53,7 +54,7 @@ const CONNECTION_LOST = 'Connection lost while following the run. It may still b
 export async function* streamRunEvents(runId: string, signal?: AbortSignal): AsyncGenerator<IngestEvent> {
   let res: Response
   try {
-    res = await fetch(`${DEV_API_URL}/ingest/runs/${enc(runId)}/events`, { signal, headers: { Accept: 'text/event-stream' } })
+    res = await authFetch(`${DEV_API_URL}/ingest/runs/${enc(runId)}/events`, { signal, headers: { Accept: 'text/event-stream' } })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new Error('The backend is not reachable.')
@@ -105,7 +106,7 @@ export const openMockFolder = (folder: string) =>
 export async function getMockFile(folder: string, name: string): Promise<File> {
   let res: Response
   try {
-    res = await fetch(`${DEV_API_URL}/ingest/mock/file?folder=${enc(mockFolderName(folder))}&name=${enc(name)}`)
+    res = await authFetch(`${DEV_API_URL}/ingest/mock/file?folder=${enc(mockFolderName(folder))}&name=${enc(name)}`)
   } catch {
     throw new Error('The backend is not reachable.')
   }
