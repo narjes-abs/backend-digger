@@ -1,6 +1,7 @@
 # The frontend build needs only frontend/, mocks/ and docs/. Leading slash = repo root only.
 /backend/
 /data/
+/deploy-seed/
 /graphify-out/
 /brag-output*/
 /_bmad*/
