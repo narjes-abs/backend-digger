@@ -13,6 +13,10 @@ for line in open("backend/.env"):
         continue
     key, value = line.split("=", 1)
     value = value.strip().strip('"').strip("'")
+    if key == "CORS_ORIGINS":  # the local list stays local; the live list is CORS_ORIGINS_LIVE
+        continue
+    if key == "CORS_ORIGINS_LIVE":
+        key = "CORS_ORIGINS"
     if value:
         out.append(f"{key}: {json.dumps(value)}")
 open(sys.argv[1], "w").write("\n".join(out) + "\n")

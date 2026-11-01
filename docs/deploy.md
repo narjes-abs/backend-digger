@@ -73,6 +73,8 @@ gcloud run services update backend-digger-api \
   --update-env-vars "^@^CORS_ORIGINS=https://YOUR-FRONTEND.vercel.app"
 ```
 
+To keep it on every later redeploy, put the same address in `backend/.env` as `CORS_ORIGINS_LIVE=https://YOUR-FRONTEND.vercel.app`. `deploy-backend.sh` sends it to Cloud Run as `CORS_ORIGINS`. The plain `CORS_ORIGINS` line in `.env` stays for local use and is never deployed.
+
 ## Redeploy after a code change
 
 - Backend code changed: `bash scripts/deploy-backend.sh`
