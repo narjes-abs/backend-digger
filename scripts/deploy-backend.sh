@@ -22,4 +22,4 @@ for line in open("backend/.env"):
 open(sys.argv[1], "w").write("\n".join(out) + "\n")
 PY
 gcloud run deploy backend-digger-api --source . --allow-unauthenticated \
-  --env-vars-file "$tmp" --memory 2Gi --cpu 2 --timeout 600 --max-instances 1 --quiet "$@"
+  --env-vars-file "$tmp" --memory 4Gi --cpu 2 --timeout 600 --max-instances 1 --quiet "$@"
