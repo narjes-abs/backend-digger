@@ -33,7 +33,7 @@ from core.agent.answer import (
     scrub,
     wrap_text,
 )
-from core.agent.check import CheckResult, check_answer, signals_from_tools
+from core.agent.check import CheckResult, check_answer, model_knowledge_only, signals_from_tools
 from core.agent.runtime import AgentRuntime
 from core.config import Settings
 from core.contracts.chat_events import (
@@ -61,7 +61,9 @@ TOOL_LABELS = {
     "suggest_missing_api": "Checking what is missing",
 }
 TOOL_STEPS = {"search_knowledge_base": "search", "find_api": "lookup", "who_owns": "owner", "suggest_missing_api": "gaps"}
-RETRIEVAL_TOOLS = set(TOOL_LABELS)
+RETRIEVAL_TOOLS = set(TOOL_LABELS)  # tools whose results are hits (sources, result events); not list_sources / ask_llm
+TOOL_LABELS = {**TOOL_LABELS, "list_sources": "Listing the sources", "ask_llm": "Asking the language model"}
+TOOL_STEPS = {**TOOL_STEPS, "list_sources": "sources", "ask_llm": "model"}
 SCHEMA_TOOL = AgentAnswer.__name__  # the structured final answer arrives as a call of this "tool"
 RETRY_SECONDS = 10  # about what one retry takes (measured live: 10-23 s); no retry starts with less than this left
 MIN_RETRY_TIMEOUT_S = 4.0  # the retry's model call gets the rest of the time budget, but at least this
@@ -331,6 +333,13 @@ def check_and_retry(turn: Turn, draft: Draft, question: str, runtime: AgentRunti
         _set_check(out, "skipped", 1, ["no_structured_answer"] if enabled else [], t_check)
         return out
     signals = found.signals()
+    if enabled and model_knowledge_only(found.tools):  # ask_llm / list_sources only: nothing to be backed by hits
+        if _safe_finish(out, turn, answer, settings, lambda: build_answer(answer, found.pool(), settings,
+                                                                          retrieval_weak=False)):
+            _set_check(out, "skipped", 1, ["model_knowledge"], t_check)
+        else:
+            _set_check(out, "skipped", 1, ["build_failed"], t_check)
+        return out
     if not enabled:
         if _safe_finish(out, turn, answer, settings, lambda: build_answer(answer, found.pool(), settings,
                                                                           retrieval_weak=signals.strong_hits == 0)):

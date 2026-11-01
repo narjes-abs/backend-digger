@@ -22,6 +22,8 @@ Phase = Literal["retrieval", "generation"]
 GENERATION = ("unknown_api", "file_name", "items_on_unrelated", "no_choices")
 RETRIEVAL = ("weak_results",)
 RETRIEVAL_TOOLS = ("search_knowledge_base", "find_api", "who_owns", "suggest_missing_api")
+# answers of these tools are not hits: an answer built only from them is not checked against retrieval results
+MODEL_KNOWLEDGE_TOOLS = ("ask_llm", "list_sources")
 
 
 
@@ -57,6 +59,11 @@ def signals_from_tools(tool_results: list[tuple[str, dict[str, Any]]]) -> Retrie
         items = res.get("results") or res.get("near_apis") or [e for t in res.get("teams") or [] for e in t.get("evidence") or []]
         out.strong_hits += sum(1 for it in items if isinstance(it, dict) and not it.get("weak"))
     return out
+
+
+def model_knowledge_only(tools: list[str]) -> bool:
+    """True when this turn called tools and every one of them was `ask_llm` / `list_sources` (no document search)."""
+    return bool(tools) and all(t in MODEL_KNOWLEDGE_TOOLS for t in tools)
 
 
 def _texts(answer: AgentAnswer) -> list[str]:

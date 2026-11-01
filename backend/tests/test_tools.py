@@ -72,8 +72,9 @@ def stores(tmp_data_dir):
     kw.close()
 
 
-def test_registry_has_four_documented_tools():
-    assert [t.name for t in ALL_TOOLS] == ["search_knowledge_base", "find_api", "who_owns", "suggest_missing_api"]
+def test_registry_has_six_documented_tools():
+    assert [t.name for t in ALL_TOOLS] == ["search_knowledge_base", "find_api", "who_owns", "suggest_missing_api",
+                                           "list_sources", "ask_llm"]
     for t in ALL_TOOLS:
         assert len(t.description) > 150
     assert "query" in ALL_TOOLS[0].args and ALL_TOOLS[0].args["filters"]["description"]
