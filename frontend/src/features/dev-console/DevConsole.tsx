@@ -6,11 +6,9 @@ import { backendLive } from '../../api/backend-status'
 import { useBackendStatus } from './useBackendStatus'
 import { Assistant } from './assistant'
 import { PageContextProvider } from './assistant/page-context'
-import { ConfirmDialog } from '../../design-system'
 import { DevClientContext } from './context'
 import { Icon } from './icons'
 import { DesignSystemPage } from './DesignSystemPage'
-import SourcesMapPage from './sources-map/SourcesMapPage'
 import { RawLogViewer } from './RawLogViewer'
 import { legacyReportsTarget, legacyVectorsTarget } from './legacy-routes'
 import { DEV_MODULES } from './registry'
@@ -26,7 +24,7 @@ function ReportsRedirect() {
   return <Navigate to={legacyReportsTarget(search)} replace />
 }
 
-/** Old Vector map links keep their ?focus= on the Data sources Overview (the map is part of it). */
+/** Old Vector map and Sources map links keep their ?focus= on the Data sources Overview (the map is part of it). */
 function VectorsRedirect() {
   const { search } = useLocation()
   return <Navigate to={legacyVectorsTarget(search)} replace />
@@ -64,8 +62,6 @@ export default function DevConsole() {
   const client = useMemo(() => createDevClient(), [])
   const [theme, setTheme] = useState<ThemeId>(readTheme)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
-  const [resetKey, setResetKey] = useState(0)
   const location = useLocation()
   const keep = useKeepAlive(location, DEV_MODULES)
   const mainRef = useRef<HTMLElement>(null)
@@ -84,13 +80,6 @@ export default function DevConsole() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
-
-  function doReset() {
-    client.reset()
-    setConfirmReset(false)
-    keep.reset()
-    setResetKey((k) => k + 1) // remounts the modules so they reload fresh data
-  }
 
   return (
     <DevClientContext.Provider value={client}>
@@ -115,7 +104,6 @@ export default function DevConsole() {
                 <button key={t.id} type="button" className="dc-seg__btn" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>{t.label}</button>
               ))}
             </div>
-            {!import.meta.env.PROD && <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmReset(true)}>Reset demo data</button>}
             <Link to="/" className="dc-btn dc-btn--sm">Open chat</Link>
             <UserButton />
           </div>
@@ -126,23 +114,20 @@ export default function DevConsole() {
           </div>
           <button type="button" className="dc-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setMenuOpen(false)} />
           <main className="dc-main" ref={mainRef} onScroll={scroll.onScroll}>
-            <Routes key={resetKey}>
+            <Routes>
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="logs/raw/:area" element={<RawLogViewer />} />
               <Route path="reports/*" element={<ReportsRedirect />} />
               <Route path="vectors/*" element={<VectorsRedirect />} />
               <Route path="design-system" element={<DesignSystemPage />} />
-              <Route path="sources-map" element={<SourcesMapPage />} />
+              <Route path="sources-map/*" element={<VectorsRedirect />} />
               {/* the modules themselves are kept mounted below; here they only claim their paths so NotFound stays away */}
               {DEV_MODULES.map((m) => <Route key={m.id} path={`${m.route}/*`} element={null} />)}
               <Route path="*" element={<NotFound />} />
             </Routes>
-            <KeepAliveModules key={resetKey} modules={DEV_MODULES} locations={keep.locations} activeId={keep.activeId} />
+            <KeepAliveModules modules={DEV_MODULES} locations={keep.locations} activeId={keep.activeId} />
           </main>
         </div>
-        <ConfirmDialog open={confirmReset} title="Reset demo data?" confirmLabel="Reset" danger onConfirm={doReset} onCancel={() => setConfirmReset(false)}>
-          Profiles, the last ingest run and added sources go back to the mock files. Theme and chat settings are kept.
-        </ConfirmDialog>
         <Assistant />
       </div>
       </PageContextProvider>

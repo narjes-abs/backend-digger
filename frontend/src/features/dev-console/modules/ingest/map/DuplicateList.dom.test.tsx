@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DuplicateList } from './DuplicateList'
+import type { DupDoc } from './duplicate-rule'
+import type { DocRef } from './dup-list'
+
+const d = (id: string, of: string, share: number, dir = 'dir/'): DupDoc => ({ docId: id, docName: `${dir}${id}.md`, dupShare: share, of: `${dir}${of}.md`, ofId: of, chunks: 10 })
+const docs = [d('b', 'a', 1), d('a', 'b', 1), d('m', 'n', 0.9)]
+const lookup = (id: string): DocRef => ({ id, name: `dir/${id}.md`, chunks: id === 'n' ? 12 : 10 })
+
+afterEach(cleanup)
+
+describe('DuplicateList', () => {
+  it('shows short names with the percentage, full path on hover, 100% first', () => {
+    render(<DuplicateList dupDocs={docs} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
+    expect(screen.getByText('dir/a.md ≈ dir/b.md · 100%').getAttribute('title')).toBe('dir/a.md ≈ dir/b.md')
+    expect(screen.getByText('dir/m.md ≈ dir/n.md · 90%')).toBeTruthy()
+  })
+  it('every row has a checkbox, also partial rows and rows behind "Show more", and select all covers them', () => {
+    const many = Array.from({ length: 25 }, (_, i) => d(`p${String(i).padStart(2, '0')}`, `q${i}`, 0.9))
+    const onApply = vi.fn()
+    render(<DuplicateList dupDocs={many} lookup={(id) => ({ id, name: id, chunks: 10 })} onApply={onApply} onMerge={() => undefined} />)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(11) // 10 rows + select all
+    fireEvent.click(screen.getByText('Show 10 more'))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(21)
+    fireEvent.click(screen.getByLabelText('Select all'))
+    fireEvent.click(screen.getByText('Apply suggested (25)'))
+    expect(onApply.mock.calls[0][0]).toHaveLength(25)
+  })
+  it('Select all ticks every row (both rows of a pair), the button counts the actions that will run', () => {
+    render(<DuplicateList dupDocs={docs} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
+    fireEvent.click(screen.getByLabelText('Select all'))
+    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[]
+    expect(boxes).toHaveLength(4)
+    expect(boxes.every((b) => b.checked)).toBe(true)
+    expect(screen.getByText('Apply suggested (2)')).toBeTruthy() // 3 rows ticked, pair a|b runs once
+    fireEvent.click(screen.getByLabelText('Select all'))
+    expect((screen.getAllByRole('checkbox') as HTMLInputElement[]).some((b) => b.checked)).toBe(false)
+  })
+  it('Apply suggested passes every ticked row (the plan runs a pair once), and Merge is enabled when not busy', () => {
+    const onApply = vi.fn(), onMerge = vi.fn()
+    render(<DuplicateList dupDocs={docs} lookup={lookup} onApply={onApply} onMerge={onMerge} />)
+    const merge = screen.getByLabelText('Merge dir/m.md with dir/n.md') as HTMLButtonElement
+    expect(merge.disabled).toBe(false)
+    fireEvent.click(merge)
+    expect(onMerge).toHaveBeenCalledWith(docs[2])
+    fireEvent.click(screen.getByLabelText('Select all'))
+    fireEvent.click(screen.getByText('Apply suggested (2)')) // 3 rows ticked: pair a|b runs once, m|n once
+    expect(onApply.mock.calls[0][0].map((x: DupDoc) => x.docId).sort()).toEqual(['a', 'b', 'm'])
+  })
+  it('everything is disabled while busy, with the reason on hover', () => {
+    render(<DuplicateList dupDocs={docs} lookup={lookup} busy onApply={() => undefined} onMerge={() => undefined} />)
+    const merge = screen.getByLabelText('Merge dir/m.md with dir/n.md') as HTMLButtonElement
+    expect(merge.disabled).toBe(true)
+    expect(merge.title).toMatch(/in progress/)
+  })
+})

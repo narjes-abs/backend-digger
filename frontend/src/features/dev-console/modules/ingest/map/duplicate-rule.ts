@@ -8,6 +8,8 @@ export interface DupDoc {
   dupShare: number
   /** name of the other document it duplicates */
   of: string
+  /** id of that other document */
+  ofId: string
   /** number of chunks of this document on the map */
   chunks: number
 }
@@ -59,7 +61,7 @@ export function duplicateDocs(
     }
     if (!best || n === 0) continue
     const share = best.count / n
-    if (share >= minShare) out.push({ docId: idOf.get(doc)!, docName: doc, dupShare: share, of: best.of, chunks: n })
+    if (share >= minShare) out.push({ docId: idOf.get(doc)!, docName: doc, dupShare: share, of: best.of, ofId: idOf.get(best.of)!, chunks: n })
   }
   return out.sort((x, y) => y.dupShare - x.dupShare || x.docName.localeCompare(y.docName))
 }

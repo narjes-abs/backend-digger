@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, Switch, Checkbox, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -23,6 +23,8 @@ const demoSeries = (n: number) => DEMO_SERIES.map((s, i) => ({ ...s, total: i ? 
 export function DesignSystemPage() {
   const [num, setNum] = useState<number>(5)
   const [segMode, setSegMode] = useState<'profile' | 'custom'>('profile')
+  const [hideHealthy, setHideHealthy] = useState(false)
+  const [checkAll, setCheckAll] = useState(false)
   const [swatchOn, setSwatchOn] = useState<ReadonlySet<string>>(new Set(['a']))
   const [armed, setArmed] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -64,7 +66,7 @@ export function DesignSystemPage() {
           <AuthCard inline><Callout tone="bad" role="alert">You do not have access to the developer console.</Callout></AuthCard>
         </Tile>
         <Tile title="AccessPending">
-          <AuthCard inline><AccessPending email="you@example.com" onCheck={() => undefined} /></AuthCard>
+          <AuthCard inline><AccessPending email="you@example.com" onCheck={() => undefined} onBack={() => undefined} /></AuthCard>
         </Tile>
         <Tile title="Hero">
           <Hero tag="Demo" title="A headline that says the value" actions={<button type="button" className="dc-btn dc-btn--primary">Primary</button>} visual={<Callout tone="info" compact>Visual slot</Callout>}>One short paragraph under the headline.</Hero>
@@ -105,6 +107,19 @@ export function DesignSystemPage() {
           <div className="dc-stack">
             <SwatchList label="Demo sources" items={SWATCH_ITEMS} selected={swatchOn} onToggle={(id) => setSwatchOn((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })} />
             <SwatchList inline label="Demo sources (inline)" items={SWATCH_ITEMS} selected={swatchOn} onToggle={() => undefined} />
+          </div>
+        </Tile>
+        <Tile title="ScatterMap">
+          <p className="dc-muted">Canvas scatter with zoom tools, legend, labels and a filter panel (Type, Category, Status chips and a "hide healthy" switch).</p>
+        </Tile>
+        <Tile title="Switch">
+          <Switch label="hide healthy" checked={hideHealthy} onChange={setHideHealthy} />
+        </Tile>
+        <Tile title="Checkbox">
+          <div className="dc-row">
+            <Checkbox label="Select all" checked={checkAll} onChange={setCheckAll} />
+            <Checkbox label="Row 1" hideLabel checked={checkAll} onChange={setCheckAll} />
+            <Checkbox label="Some selected" indeterminate checked={false} onChange={() => undefined} />
           </div>
         </Tile>
         <Tile title="DetailPanel, NodeChip">

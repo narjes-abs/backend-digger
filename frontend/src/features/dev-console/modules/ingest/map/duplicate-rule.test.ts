@@ -11,7 +11,7 @@ describe('duplicateDocs', () => {
   it('offers a document when at least 80% of its chunks duplicate one other document', () => {
     const points = [...[1, 2, 3, 4, 5].map((i) => pt(`b${i}`, 'b.md')), ...[1, 2, 3, 4, 5, 6].map((i) => pt(`a${i}`, 'a.md'))]
     const dups = [1, 2, 3, 4].map((i) => ({ a: `b${i}`, b: `a${i}` })) // 4 of 5 chunks of b.md
-    expect(duplicateDocs(points, dups, docs)).toEqual([{ docId: 'd2', docName: 'b.md', dupShare: 0.8, of: 'a.md', chunks: 5 }])
+    expect(duplicateDocs(points, dups, docs)).toEqual([{ docId: 'd2', docName: 'b.md', dupShare: 0.8, of: 'a.md', ofId: 'd1', chunks: 5 }])
   })
   it('stays silent below the share', () => {
     const points = [pt('a1', 'a.md'), pt('a2', 'a.md'), pt('b1', 'b.md'), pt('b2', 'b.md')]
@@ -38,7 +38,7 @@ describe('duplicateDocs', () => {
 
 describe('uniqueChunks', () => {
   it('counts the chunks that would be lost', () => {
-    expect(uniqueChunks({ docId: 'a', docName: 'a', of: 'b', chunks: 10, dupShare: 0.8 })).toBe(2)
-    expect(uniqueChunks({ docId: 'a', docName: 'a', of: 'b', chunks: 4, dupShare: 1 })).toBe(0)
+    expect(uniqueChunks({ docId: 'a', docName: 'a', of: 'b', ofId: 'b', chunks: 10, dupShare: 0.8 })).toBe(2)
+    expect(uniqueChunks({ docId: 'a', docName: 'a', of: 'b', ofId: 'b', chunks: 4, dupShare: 1 })).toBe(0)
   })
 })

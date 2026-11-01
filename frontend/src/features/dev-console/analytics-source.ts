@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useBackendStatus } from './useBackendStatus'
 import { useOnActivate } from './keep-alive'
+import { useOnDataChanged } from './data-changed'
 
 export interface LiveResult<T> {
   /** false until the backend check and (when online) the request are done */
@@ -17,6 +18,7 @@ export function useLiveAnalytics<T>(load: () => Promise<T>, deps: unknown[]): Li
   const [res, setRes] = useState<{ key: string; data?: T; reason?: string }>()
   const key = `${status}|${JSON.stringify(deps)}`
   const [visit, setVisit] = useState(0)
+  useOnDataChanged(useCallback(() => setVisit((v) => v + 1), [])) // a remove, merge or run elsewhere changed the numbers: reload now, even while this tab is hidden
   useOnActivate(() => setVisit((v) => v + 1)) // coming back to a kept-alive tab shows fresh numbers (the old ones stay until they arrive)
   useEffect(() => {
     if (status === 'checking') return

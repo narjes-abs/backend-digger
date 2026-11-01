@@ -32,6 +32,7 @@ export default function App() {
         <Route path="/sign-up/*" element={<SignUpPage />} />
         <Route path="/waitlist/*" element={<Navigate to="/sign-up" replace />} />
         <Route path="/" element={<Home />} />
+        {/* demo only: synthetic data, no backend, so it is open in `npm run dev` and absent from the production build */}
         <Route
           path="/dev/*"
           element={

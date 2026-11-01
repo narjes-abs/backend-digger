@@ -103,6 +103,8 @@ export interface VectorPoint {
   id: string; x: number; y: number
   source: string | null; type: string | null; team: string | null; status: string | null; api_key: string | null
   indexed_at: string | null; snippet: string
+  /** position of the chunk in its file (from the chunk metadata); absent on older backends */
+  chunk_index?: number | null
 }
 export interface VectorMap { points: VectorPoint[]; duplicates: Array<{ a: string; b: string; cosine: number }>; explained: number
   /** nearest-neighbour links (about 3-5 per chunk, cosine 0..1); absent on older backends, treat as empty */

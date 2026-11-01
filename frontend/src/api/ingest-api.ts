@@ -43,6 +43,16 @@ export const reindex = (body: { doc_ids?: string[]; files?: string[]; force?: bo
   request<ReindexResult>('/ingest/reindex', { method: 'POST', headers: json, body: JSON.stringify(body) })
 export const removeDocument = (id: string) => request<{ deleted: string; chunks: number }>(`/ingest/documents/${enc(id)}`, { method: 'DELETE' })
 export const getFeeds = (limit: number, offset: number) => request<Feed[]>(`/ingest/feeds?limit=${limit}&offset=${offset}`)
+/** A chunk the safety scan flagged. It is held out of the index (no vector); the map draws a stand-in dot beside its neighbour. */
+export interface ChunkFlag { file: string; chunk_index: number | null; rule: string; location?: string | null; excerpt?: string; run_id?: string }
+/** Read-only: flags that still describe the files (latest chunking run per file). */
+export const getFlags = () => request<ChunkFlag[]>('/ingest/flags')
+const flagCall = (action: 'release' | 'delete', f: Pick<ChunkFlag, 'file' | 'chunk_index'>) =>
+  request<unknown>(`/ingest/flags/${action}`, { method: 'POST', headers: json, body: JSON.stringify({ file: f.file, chunk_index: f.chunk_index }) })
+/** Put one flagged chunk into the index anyway. The backend rebuilds it from the kept original; it refuses when the file changed since (re-index instead). */
+export const releaseFlag = (f: Pick<ChunkFlag, 'file' | 'chunk_index'>) => flagCall('release', f)
+/** Clear one flag; the chunk stays out of the index. */
+export const deleteFlag = (f: Pick<ChunkFlag, 'file' | 'chunk_index'>) => flagCall('delete', f)
 export const getRuns = () => request<Array<{ run_id: string; started_at: string; status: string; name?: string }>>('/ingest/runs')
 
 const CONNECTION_LOST = 'Connection lost while following the run. It may still be running on the backend. Reload the page to check.'
@@ -131,3 +141,18 @@ export function feedFileHref(kind: 'original' | 'failed', path: string): string 
   if (!devApiEnabled()) return null
   return kind === 'original' ? rawFileUrl(DEV_API_URL, path) : failedErrorUrl(DEV_API_URL, path)
 }
+
+/** What a merge would do (and what it did): chunks of the dropped document that are copies are deleted, its unique chunks move to the kept one. */
+export interface MergeCounts {
+  chunks_moved: number
+  chunks_dropped: number
+  document_removed: boolean
+  keep: { id: string; name: string; chunks_before: number; chunks_after: number }
+  drop: { id: string; name: string; chunks: number }
+}
+const mergeCall = (body: object) => request<MergeCounts & { dry_run: boolean }>('/ingest/documents/merge', { method: 'POST', headers: json, body: JSON.stringify(body) })
+/** Preview: nothing is written. */
+export const previewMerge = (keepId: string, dropId: string) => mergeCall({ keep_id: keepId, drop_id: dropId, dry_run: true })
+/** The real merge; `expected` must be the counts of the preview the owner confirmed (the backend refuses if the documents changed since). */
+export const mergeDocuments = (keepId: string, dropId: string, expected: Pick<MergeCounts, 'chunks_moved' | 'chunks_dropped'>) =>
+  mergeCall({ keep_id: keepId, drop_id: dropId, dry_run: false, expected: { chunks_moved: expected.chunks_moved, chunks_dropped: expected.chunks_dropped } })

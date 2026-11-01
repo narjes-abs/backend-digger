@@ -1,237 +1,164 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { VectorMap, VectorPoint } from '../../../../../api/dev-real'
+import type { VectorMap } from '../../../../../api/dev-real'
+import type { ChunkFlag } from '../../../../../api/ingest-api'
 import { formatDateTime } from '../../../../../api/dev-logic'
-import { formatRatio, formatScore } from '../../../../../api/format'
-import { Callout, DetailPanel, Legend, NodeChip, Segmented, toneVar, useElementWidth } from '../../../../../design-system'
-import type { KeyItem } from '../../../../../design-system'
+import { formatRatio } from '../../../../../api/format'
+import { Callout, DetailPanel, NO_FILTER, ScatterFilterPanel, ScatterMap } from '../../../../../design-system'
+import type { ScatterFilter, ScatterOptions } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
+import { DuplicateList } from './DuplicateList'
+import type { DocRef } from './dup-list'
 import { liveStatus } from './map-live'
 import { filterMap, filterStatus } from './map-filter'
 import type { TimeRange } from './map-filter'
-import { allLinks, degreeMap, isDuplicate, linkStyle, linksFor, nodeRadius, otherEnd, visibleLinks } from './map-links'
-import type { ConnectionsMode } from './map-links'
-import { STALE_DAYS } from '../ingest-logic'
-import { baseXY, duplicateIds, groupPoints, isStale, pointLabel } from './vectors-logic'
+import { FLAG_DOT, flagsByChunk, toScatter } from './to-scatter'
+import { FlaggedList } from './FlaggedList'
+import type { FlagAction } from './FlaggedList'
+import { flagKey, flaggedPanelOpen, ruleLabel } from './flagged-list'
+import { shortPath } from './dup-list'
 import './map-diagram.css'
 
-export type Lens = 'source' | 'health'
-const LENSES = [
-  { value: 'source', label: 'Document' },
-  { value: 'health', label: 'Health' },
-] as const
-const CONNECTIONS = [
-  { value: 'off', label: 'Off' },
-  { value: 'selected', label: 'Selected' },
-  { value: 'all', label: 'All' },
-] as const
-const PAD = 28
-const R = 5
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : 'unknown date')
+const OPTIONS: ScatterOptions = { scaleDots: true, colourByGroup: true, legend: true, zoomControls: true, labels: true }
+const NONE: ReadonlySet<string> = new Set()
+const NO_DOC = (): undefined => undefined
+const NO_FLAGS: ReadonlyArray<ChunkFlag> = []
 
 interface Props {
   map: VectorMap
   /** documents that are near-copies of another one (see duplicate-rule.ts); "Remove duplicate" is offered only for these */
   dupDocs?: DupDoc[]
   onRemoveDuplicate?: (d: DupDoc) => void
+  /** name and chunk count of a document, for the duplicate list */
+  docRef?: (id: string) => DocRef | undefined
+  /** run the suggested action of each ticked duplicate row (the list's "Apply suggested" and row remove links) */
+  onApply?: (rows: DupDoc[]) => Promise<void> | void
+  /** merge one partly overlapping pair */
+  onMerge?: (d: DupDoc) => void
   /** disables the remove buttons while something else runs */
   busy?: boolean
-  /** chunk id from `?focus=`: selects that dot */
+  /** chunk id from `?focus=`: selects that dot and zooms to it */
   focus?: string | null
   /** called when the user selects something, so the page can clear `?focus=` */
   onSelectUser?: () => void
   /** a run is going: the status line says "Ingesting" */
   running?: boolean
-  /** chunk ids added since the last map; they are ringed until the page clears them */
+  /** chunk ids added since the last map; they are ringed (pulsing) until the page clears them */
   freshIds?: ReadonlySet<string>
   /** chunks added since the run began */
   newCount?: number
-  /** the page-level time range (last indexed); chunks outside it, and their links, are left out */
+  /** the page-level time range (last indexed); chunks outside it are left out */
   range?: TimeRange
+  /** file names (sources) whose document failed: their chunks get the status "failed" */
+  failedSources?: ReadonlySet<string>
+  /** chunks the safety scan flagged (file, chunk_index, rule, excerpt): only those chunks get the status "flagged" */
+  flags?: ReadonlyArray<ChunkFlag>
+  /** release or delete flagged chunks (already confirmed in the list) */
+  onFlagAct?: (action: FlagAction, flags: ChunkFlag[]) => Promise<void> | void
 }
 
-/** The chunk map of the Data sources page: dots, two lenses (Document, Health), key, caption, suggestion and a detail panel. */
-export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, busy, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all' }: Props) {
-  const [lens, setLens] = useState<Lens>('source')
-  const [selected, setSelected] = useState<string | null>(null)
-  const [conn, setConn] = useState<ConnectionsMode>('off')
-  const [boxRef, width] = useElementWidth<HTMLDivElement>(640)
-  const height = width < 520 ? 320 : 440
-  const now = useMemo(() => Date.now(), [])
-  // the time filter removes chunks (and their links) before anything is drawn or counted
+/** The chunk map of the Data sources page: filter panel (type, folder, status), the canvas map, status line, duplicate documents and a detail panel. */
+export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct }: Props) {
+  const [filter, setFilter] = useState<ScatterFilter>(NO_FILTER)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [focusReq, setFocusReq] = useState<{ id: string; seq: number } | null>(null)
+  // the time filter removes chunks before anything is drawn or counted
   const map = useMemo(() => filterMap(fullMap, range, Date.now()), [fullMap, range])
-  const box = useMemo(() => ({ w: width, h: height, pad: PAD }), [width, height])
+  const model = useMemo(() => toScatter({ map, failedSources, flags }), [map, failedSources, flags])
+  const flagsOf = useMemo(() => flagsByChunk(map.points, flags), [map, flags])
+  const flagged = flags.length
+  const [selFlag, setSelFlag] = useState<ChunkFlag | null>(null)
+  const showFlagged = flagged > 0 && flaggedPanelOpen(filter.statuses)
+  useEffect(() => { if (selFlag && !flags.some((f) => flagKey(f) === flagKey(selFlag))) setSelFlag(null) }, [flags, selFlag]) // the flag is gone (re-indexed or removed)
+  const total = map.points.length
+  const sampled = model.shown < model.total
 
-  const byId = useMemo(() => new Map(map.points.map((p) => [p.id, p])), [map])
-  const dups = useMemo(() => duplicateIds(map), [map])
-  const { groups, toneOf: sourceTone } = useMemo(() => groupPoints(map.points, 'source'), [map])
-  const partners = useMemo(() => {
-    const m = new Map<string, Array<{ id: string; cosine: number }>>()
-    for (const d of map.duplicates) {
-      m.set(d.a, [...(m.get(d.a) ?? []), { id: d.b, cosine: d.cosine }])
-      m.set(d.b, [...(m.get(d.b) ?? []), { id: d.a, cosine: d.cosine }])
-    }
-    return m
-  }, [map])
-
-  useEffect(() => { if (selected && !byId.has(selected)) setSelected(null) }, [selected, byId]) // filtered out: deselect
-  const links = useMemo(() => allLinks(map), [map])
-  const degree = useMemo(() => degreeMap(links), [links])
+  const pointById = useMemo(() => new Map(map.points.map((p) => [p.id, p])), [map])
+  const shownIds = useMemo(() => new Set(model.points.map((p) => p.id)), [model])
+  const scatterById = useMemo(() => new Map(model.points.map((p) => [p.id, p])), [model])
+  useEffect(() => { if (selectedId && !pointById.has(selectedId)) setSelectedId(null) }, [selectedId, pointById]) // filtered out: deselect
 
   const cardRef = useRef<HTMLElement>(null)
   const scrolledFor = useRef<string | null>(null)
+  const seq = useRef(0)
   useEffect(() => {
-    if (!focus || !byId.has(focus)) return
-    if (scrolledFor.current === focus) return // a live refetch must not re-select or re-scroll
+    if (!focus || !shownIds.has(focus)) return
+    if (scrolledFor.current === focus) return // a live refetch must not re-select, re-zoom or re-scroll
     scrolledFor.current = focus
-    setSelected(focus)
+    setSelectedId(focus)
+    seq.current += 1
+    setFocusReq({ id: focus, seq: seq.current })
     cardRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
-  }, [focus, byId])
-  const total = map.points.length
+  }, [focus, shownIds])
 
-  const staleIds = useMemo(() => new Set(map.points.filter((p) => isStale(p.indexed_at, now)).map((p) => p.id)), [map, now])
-  const healthOf = (id: string): 'ok' | 'dup' | 'stale' => (dups.has(id) ? 'dup' : staleIds.has(id) ? 'stale' : 'ok')
-  const colour = (id: string): string => {
-    if (lens === 'health') { const h = healthOf(id); return h === 'ok' ? 'var(--ok)' : h === 'dup' ? 'var(--warn)' : 'var(--text-faint)' }
-    return toneVar(sourceTone.get(id) ?? 'muted')
+  const selectFlag = (f: ChunkFlag) => { onSelectUser?.(); setSelectedId(null); setSelFlag(f) }
+  const select = (id: string | null) => {
+    const flag = id?.startsWith(FLAG_DOT) ? flags.find((f) => FLAG_DOT + flagKey(f) === id) : undefined // a stand-in dot opens its flag
+    if (flag) { selectFlag(flag); return }
+    onSelectUser?.(); setSelFlag(null); setSelectedId(id)
   }
-
   const status = range === 'all' ? liveStatus(running, newCount, total) : `${running ? `${liveStatus(running, newCount, total)}. ` : ''}${filterStatus(total, fullMap.points.length, range)}`
-  const sel = selected ? byId.get(selected) : undefined
-  const connected = useMemo(() => linksFor(links, sel?.id ?? null).map((l) => ({ id: otherEnd(l, sel!.id), cosine: l.cosine })), [links, sel])
-  const focusSet = useMemo(() => new Set(sel ? [sel.id, ...(conn === 'off' ? partners.get(sel.id) ?? [] : connected).map((x) => x.id)] : []), [sel, partners, connected, conn])
-  const drawn = useMemo(() => {
-    if (conn !== 'off') return visibleLinks(links, conn, selected)
-    if (selected) return linksFor(map.duplicates, selected)
-    return lens === 'health' ? map.duplicates : []
-  }, [conn, links, selected, map, lens])
-  const radius = (id: string) => (conn === 'off' ? R : nodeRadius(R, degree.get(id) ?? 0))
-
-  // captions and suggestions
-  const pairs = map.duplicates.length
-  const pairSources = useMemo(() => {
-    const c = new Map<string, number>()
-    for (const d of map.duplicates) {
-      const k = [byId.get(d.a)?.source ?? '(none)', byId.get(d.b)?.source ?? '(none)'].sort().join(' and ')
-      c.set(k, (c.get(k) ?? 0) + 1)
-    }
-    return [...c.entries()].sort((a, b) => b[1] - a[1])[0]
-  }, [map, byId])
-  const caption: Record<Lens, string> = {
-    source: `${groups.length} document${groups.length === 1 ? '' : 's'}, one colour each; the biggest first.`,
-    health: `Green is fine, yellow is a near-duplicate, grey is stale (older than ${STALE_DAYS} days).`,
-  }
-  const suggestion: Record<Lens, string> = {
-    source: groups.length > 1 ? `${groups[0].label} holds ${groups[0].count} of ${total} chunks (${Math.round((groups[0].count / Math.max(1, total)) * 100)}%).` : 'Only one document so far.',
-    health: pairs ? `${pairs} near-duplicate pair${pairs === 1 ? '' : 's'}${pairSources ? `, mostly between ${pairSources[0]}` : ''}; ${staleIds.size} stale chunk${staleIds.size === 1 ? '' : 's'}.` : `No near-duplicates; ${staleIds.size} stale chunk${staleIds.size === 1 ? '' : 's'}.`,
-  }
-  const legend: KeyItem[] = lens === 'health'
-    ? [{ label: 'ok', tone: 'ok' }, { label: 'near-duplicate', tone: 'warn' }, { label: 'stale', swatch: 'faint' }]
-    : groups.map((g) => ({ label: g.label, tone: g.tone, count: g.count }))
-
-  const at = (p: VectorPoint) => baseXY(p.x, p.y, box)
-  const dim = (id: string) => (sel ? !focusSet.has(id) : false)
-  const select = (id: string | null) => { onSelectUser?.(); setSelected((cur) => (id === null || cur === id ? null : id)) }
-  const stale = sel ? staleIds.has(sel.id) : false
-  const neighbours = sel ? partners.get(sel.id) ?? [] : []
+  const sel = selectedId ? pointById.get(selectedId) : undefined
+  const selScatter = selectedId ? scatterById.get(selectedId) : undefined
+  const folder = selScatter ? model.groups.find((g) => g.id === selScatter.group)?.label ?? selScatter.group : ''
   const selDup = sel?.source ? dupDocs.find((d) => d.docName === sel.source) : undefined
   const removeButton = (d: DupDoc) => (
     <button type="button" className="dc-btn dc-btn--sm dc-btn--danger" disabled={busy || !onRemoveDuplicate} aria-label={`Remove duplicate ${d.docName}`} onClick={() => onRemoveDuplicate?.(d)}>Remove duplicate</button>
   )
+  const duplicates = model.points.filter((p) => p.status === 'duplicate').length
 
   return (
-    <div className="md-grid">
-      <section ref={cardRef} className="dc-card" aria-label="Data map" data-assist-id="ingest-map">
-        <div className="md-head">
-          <div className="md-controls">
-            <span className="md-ctl"><span className="md-ctl__name">Lens</span><Segmented label="Lens" data-assist-id="ingest-map-lens" options={[...LENSES]} value={lens} onChange={setLens} /></span>
-            <span className="md-ctl"><span className="md-ctl__name">Connections</span><Segmented label="Connections" data-assist-id="ingest-map-connections" options={[...CONNECTIONS]} value={conn} onChange={setConn} /></span>
-          </div>
-          {sel && <button type="button" className="dc-btn dc-btn--sm" onClick={() => select(null)}>Clear focus</button>}
-        </div>
-        <p className="md-caption">{caption[lens]}</p>
-        <p className={`md-live${running ? ' md-live--on' : ''}`} role="status" data-testid="map-live-status">{status}</p>
-        <div className="chart" ref={boxRef}>
-          <svg className="md-svg" width={width} height={height} role="group" aria-label={`Map of ${total} chunks, lens ${lens === 'source' ? 'Document' : 'Health'}`}>
-            <rect x="0" y="0" width={width} height={height} className="md-bg" />
-            {drawn.map((d) => {
-              const a = byId.get(d.a), b = byId.get(d.b)
-              if (!a || !b) return null
-              const focused = sel && (d.a === sel.id || d.b === sel.id)
-              const [x1, y1] = at(a), [x2, y2] = at(b)
-              const k = `${d.a}|${d.b}`
-              if (isDuplicate(d.cosine)) return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} className={focused ? 'md-link md-link--focus' : 'md-link'} />
-              const st = linkStyle(d.cosine, conn === 'all')
-              return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} className="md-conn" style={{ opacity: st.opacity, strokeWidth: st.width }} />
-            })}
-            {map.points.map((p) => {
-              const [x, y] = at(p)
-              return (
-                <g key={p.id}>
-                  {freshIds?.has(p.id) && <circle style={{ cx: x, cy: y }} cx={x} cy={y} r={radius(p.id) + 5} className="md-ring md-glide" />}
-                  {p.id === selected && <circle style={{ cx: x, cy: y }} cx={x} cy={y} r={radius(p.id) + 5} className="md-sel md-glide" />}
-                  <circle style={{ cx: x, cy: y, fill: colour(p.id), color: colour(p.id) }} cx={x} cy={y} r={p.id === selected ? radius(p.id) + 1.5 : radius(p.id)} tabIndex={0} role="button"
-                    aria-label={`${pointLabel(p)}, ${p.id}`}
-                    className={`md-node md-glide${dim(p.id) ? ' md-node--dim' : ''}`}
-                    onClick={() => select(p.id)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p.id) } }}>
-                    <title>{`${pointLabel(p)} · ${day(p.indexed_at)}`}</title>
-                  </circle>
-                </g>
-              )
-            })}
-          </svg>
-        </div>
-        <Legend items={legend} label="Key" />
-        <div className="md-suggest">
-          <Callout tone={lens === 'health' && pairs ? 'warn' : 'info'} compact role="status">{suggestion[lens]}</Callout>
-          {lens === 'health' && dupDocs.length > 0 && (
-            <ul className="md-removable" aria-label="Documents that duplicate another document">
-              {dupDocs.map((d) => (
-                <li key={d.docId}>
-                  <span><strong>{d.docName}</strong> is {formatRatio(d.dupShare)} near-identical to {d.of}.</span>
-                  {removeButton(d)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      <DetailPanel title={sel ? pointLabel(sel) : 'Chunk detail'} kind={sel ? <span className="dc-mono">{sel.id}</span> : undefined} onClose={sel ? () => select(null) : undefined} closeLabel="Clear focus" aria-label="Chunk detail"
-        footer={sel && (
-          <>
-            <div className="dc-faint">Connected chunks</div>
-            <div className="md-neigh">
-              {connected.length === 0 ? <span className="dc-muted">None</span> : connected.map((n) => {
-                const q = byId.get(n.id)
-                return <NodeChip key={n.id} warn={isDuplicate(n.cosine)} tone={sourceTone.get(n.id) ?? 'muted'} label={q ? pointLabel(q) : n.id} tag={`cos ${formatScore(n.cosine)}`} onClick={() => select(n.id)} />
-              })}
-            </div>
-          </>
-        )}>
-        {!sel ? <p className="dc-muted">Click a node to focus it. The rest dims and the chunks it connects to show here.</p> : (
-          <>
-            <div className="md-badges">
-              <span className="dc-tag">{sel.source ?? 'no document'}</span>
-              {neighbours.length > 0 && <span className="dc-tag dc-tag--warn">near-duplicate</span>}
-              {stale && <span className="dc-tag">stale</span>}
-              {neighbours.length === 0 && !stale && <span className="dc-tag dc-tag--ok">ok</span>}
-            </div>
-            <dl className="md-facts">
-              <dt>Indexed</dt><dd>{sel.indexed_at ? formatDateTime(sel.indexed_at) : 'unknown'}</dd>
-              {sel.type && <><dt>Type</dt><dd>{sel.type}</dd></>}
-              {sel.team && <><dt>Team</dt><dd>{sel.team}</dd></>}
-            </dl>
-            {sel.snippet && <p className="md-snippet">{sel.snippet}</p>}
-            {selDup && (
+    <section ref={cardRef} className="dc-card" aria-label="Data map" data-assist-id="ingest-map">
+      <p className="md-caption">One dot per chunk, coloured by folder. Hollow red = failed document, amber = flagged by the safety scan (held out of the index; the dot sits beside a neighbour chunk of the same file and the chunk is listed under the flagged chip), pink = near-duplicate of another document. Filter on the left, click a dot for details.</p>
+      <p className={`md-live${running ? ' md-live--on' : ''}`} role="status" data-testid="map-live-status">{status}</p>
+      {sampled && <Callout compact role="note">Showing {model.shown.toLocaleString('en')} of {model.total.toLocaleString('en')} chunks: every duplicate, flagged and failed chunk, plus a fair share of each document.</Callout>}
+      {flagged > 0 && <p className="md-caption" role="note">{flagged} flagged chunk{flagged === 1 ? ' is' : 's are'} held out of the index, see the flagged list.</p>}
+      <div className="ds-scatter-split md-split">
+        <ScatterFilterPanel points={model.points} groups={model.groups} types={model.types} statuses={model.statuses} filter={filter} onChange={setFilter} groupColour={(g) => g.colour ?? ''} />
+        <div className="md-main">
+          <ScatterMap points={model.points} groups={model.groups} types={model.types} statuses={model.statuses} options={OPTIONS} label="Chunk map"
+            filter={filter} onFilterChange={setFilter} selectedId={selFlag ? FLAG_DOT + flagKey(selFlag) : selectedId} onSelect={select} freshIds={freshIds} focus={focusReq} />
+          <DetailPanel title={selFlag ? `${shortPath(selFlag.file)} · chunk ${selFlag.chunk_index ?? '–'}` : sel ? sel.id : 'Chunk detail'} kind={selFlag ? 'flagged chunk' : sel ? 'chunk' : undefined} onClose={sel || selFlag ? () => select(null) : undefined} closeLabel="Clear focus" aria-label="Chunk detail">
+            {selFlag ? (
               <>
-                <p className="md-snippet">{selDup.docName} is {formatRatio(selDup.dupShare)} near-identical to {selDup.of}.</p>
-                {removeButton(selDup)}
+                <div className="md-badges"><span className="dc-tag" title={selFlag.file}>{selFlag.file}</span><span className="dc-tag dc-tag--warn">{ruleLabel(selFlag.rule)}</span></div>
+                <dl className="md-facts"><dt>Chunk</dt><dd>{selFlag.chunk_index ?? 'unknown'}</dd><dt>Rule</dt><dd>{ruleLabel(selFlag.rule)}</dd></dl>
+                {selFlag.excerpt && <p className="md-snippet" data-testid="flag-excerpt">{selFlag.excerpt}</p>}
+                <p className="md-snippet">Held out of the index by the safety scan. Its amber dot is a stand-in beside a neighbour chunk of the same file.</p>
+              </>
+            ) : !sel || !selScatter ? <p className="dc-muted">Click a dot to see its document, folder, type and status.</p> : (
+              <>
+                <div className="md-badges">
+                  <span className="dc-tag">{sel.source ?? 'no document'}</span>
+                  <span className={`dc-tag${selScatter.status === 'failed' ? ' dc-tag--bad' : selScatter.status ? ' dc-tag--warn' : ' dc-tag--ok'}`}>{selScatter.status ?? 'indexed'}</span>
+                </div>
+                <dl className="md-facts">
+                  <dt>Folder</dt><dd>{folder}</dd>
+                  <dt>Type</dt><dd>{selScatter.type ?? 'other'}</dd>
+                  <dt>Indexed</dt><dd>{sel.indexed_at ? formatDateTime(sel.indexed_at) : 'unknown'}</dd>
+                  {sel.team && <><dt>Team</dt><dd>{sel.team}</dd></>}
+                </dl>
+                {(flagsOf.get(sel.id) ?? []).map((f, i) => (
+                  <p key={i} className="md-snippet" data-testid="chunk-flag"><strong>Flagged: {f.rule}</strong>{f.excerpt ? ` · ${f.excerpt}` : ''}</p>
+                ))}
+                {sel.snippet && <p className="md-snippet">{sel.snippet}</p>}
+                {selDup && (
+                  <>
+                    <p className="md-snippet">{selDup.docName} is {formatRatio(selDup.dupShare)} near-identical to {selDup.of}.</p>
+                    {removeButton(selDup)}
+                  </>
+                )}
               </>
             )}
-          </>
-        )}
-      </DetailPanel>
-    </div>
+          </DetailPanel>
+        </div>
+      </div>
+      {showFlagged && <FlaggedList flags={flags} selectedKey={selFlag ? flagKey(selFlag) : null} onSelect={selectFlag} busy={busy} onAct={onFlagAct} />}
+      <div className="md-suggest">
+        <Callout tone={duplicates ? 'warn' : 'info'} compact role="status">
+          {duplicates ? `${duplicates} chunk${duplicates === 1 ? '' : 's'} near-duplicate a chunk of another document.` : 'No near-duplicates across documents.'}
+        </Callout>
+        {dupDocs.length > 0 && <DuplicateList dupDocs={dupDocs} lookup={docRef} busy={busy} onApply={(rows) => onApply?.(rows)} onMerge={(d) => onMerge?.(d)} />}
+      </div>
+    </section>
   )
 }

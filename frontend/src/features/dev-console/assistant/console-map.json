@@ -166,22 +166,12 @@
      "id": "overview",
      "label": "Overview",
      "query": "tab=overview",
-     "description": "Summary, the live 2D map of every chunk (similar chunks sit close; lenses for sources or health; it updates while an ingest runs), then run progress, then upload and the per-source table (Re-index all, per-source Re-index) side by side.",
+     "description": "Summary, the live 2D map of every chunk (similar chunks sit close; filter by type, folder and status; it updates while an ingest runs), then run progress, then upload and the per-source table (Re-index all, per-source Re-index) side by side.",
      "targets": [
       {
        "id": "ingest-map",
        "label": "Map",
-       "description": "The node-growth diagram of documents and their chunks."
-      },
-      {
-       "id": "ingest-map-lens",
-       "label": "Map lens",
-       "description": "Switch the diagram between the Document lens (one colour per file) and Health."
-      },
-      {
-       "id": "ingest-map-connections",
-       "label": "Map connections",
-       "description": "Draw nearest-neighbour links between chunks: Off, Selected (only the selected chunk) or All. Line strength follows the cosine; near-duplicates stay yellow dashed. Not saved."
+       "description": "The chunk map: one dot per chunk, coloured by folder, with filters on the left for file type, folder and status (failed, flagged, duplicate); zoom, pan, click a dot for details; new chunks pulse while an ingest runs."
       },
       {
        "id": "ingest-range",

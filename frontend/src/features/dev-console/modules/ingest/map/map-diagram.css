@@ -1,33 +1,17 @@
-.md-svg { display: block; width: 100%; touch-action: manipulation; }
-.md-bg { fill: var(--surface); stroke: var(--rule); }
-.md-node { cursor: pointer; filter: drop-shadow(0 0 4px currentColor); transition: opacity 0.2s, r 0.2s; }
-.md-node:focus-visible { outline: none; stroke: var(--text); stroke-width: 2; }
-.md-node--dim { opacity: 0.18; filter: none; }
-.md-ring { fill: none; stroke: var(--accent-strong); stroke-width: 1.5; pointer-events: none; }
-.md-sel { fill: none; stroke: var(--text); stroke-width: 2; pointer-events: none; }
-.md-link { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.6; pointer-events: none; }
-.md-link--focus { stroke-width: 1.8; stroke-dasharray: none; opacity: 0.95; }
-.md-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+/* Data sources chunk map: the map itself comes from the design system (ScatterMap); only the card layout lives here. */
 .md-caption { margin: 0 0 8px; color: var(--text-muted); font-size: 13px; }
-.md-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
-@media (min-width: 880px) { .md-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.md-live { margin: 0 0 8px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.md-live--on { color: var(--accent-strong); }
+.md-split { margin-top: 8px; }
+.md-main { display: grid; gap: 12px; min-width: 0; }
 .md-suggest { margin-top: 12px; }
 .md-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0 0 8px; font-size: 13px; }
 .md-facts dt { color: var(--text-faint); }
 .md-facts dd { margin: 0; min-width: 0; word-break: break-word; }
 .md-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .md-snippet { margin: 0 0 8px; font-size: 12px; color: var(--text-muted); max-height: 5.5em; overflow: hidden; }
-.md-neigh { display: flex; flex-wrap: wrap; gap: 6px; }
-.md-removable { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
-.md-removable li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.md-live { margin: 0 0 8px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.md-live--on { color: var(--accent-strong); }
-.md-glide { transition: cx 0.6s ease, cy 0.6s ease; }
-.md-node.md-glide { transition: cx 0.6s ease, cy 0.6s ease, opacity 0.2s, r 0.2s; }
-.md-ring { animation: md-pulse 1.4s ease-in-out infinite; }
-@keyframes md-pulse { 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .md-glide, .md-node.md-glide { transition: none; } .md-ring { animation: none; } }
-.md-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.md-ctl { display: inline-flex; align-items: center; gap: 6px; }
-.md-ctl__name { font-size: 12px; color: var(--text-faint); }
-.md-conn { stroke: var(--accent); stroke-linecap: round; pointer-events: none; }
+.md-dups { margin-top: 8px; display: grid; gap: 6px; font-size: 13px; }
+.md-dups__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.md-apply__list { margin: 4px 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; }
+.md-apply__bad { color: var(--bad-text); }
+.md-excerpt { display: inline-block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useAuth, useUser } from '@clerk/react'
+import { useAuth, useClerk, useUser } from '@clerk/react'
 import { Link, Navigate } from 'react-router-dom'
 import { AccessPending, AuthCard, Callout, actionLinkClass } from '../../design-system'
 import { roleOf } from './auth-logic'
@@ -9,6 +9,7 @@ import { roleOf } from './auth-logic'
 export function RequireAuth({ role, children }: { role?: 'developer'; children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth()
   const { user } = useUser()
+  const { signOut } = useClerk()
   const [checking, setChecking] = useState(false)
   if (!isLoaded) return null
   if (!isSignedIn) return <Navigate to="/" replace />
@@ -19,6 +20,7 @@ export function RequireAuth({ role, children }: { role?: 'developer'; children: 
         <AccessPending
           email={user?.primaryEmailAddress?.emailAddress}
           checking={checking}
+          onBack={() => { void signOut({ redirectUrl: '/sign-in' }) }}
           onCheck={() => { setChecking(true); void Promise.resolve(user?.reload()).finally(() => setChecking(false)) }}
         />
       </AuthCard>

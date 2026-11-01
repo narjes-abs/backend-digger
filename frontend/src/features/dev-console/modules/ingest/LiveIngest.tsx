@@ -11,20 +11,28 @@ import { IngestOrb, RunViewToggle } from './IngestOrb'
 import type { RunView } from './IngestOrb'
 import { RunPanel } from './RunPanel'
 import { MapDiagram } from './map/MapDiagram'
+import { MergeDialog } from './MergeDialog'
+import { ApplyDialog } from './ApplyDialog'
+import type { ApplyReady } from './ApplyDialog'
+import { buildApplyPlan } from './map/dup-list'
+import type { DocRef } from './map/dup-list'
 import { filterMap } from './map/map-filter'
+import { duplicateChunkIds } from './map/to-scatter'
 import { RANGE_OPTIONS, docsInRange, emptyText, parseRange, rangeLine, sourcesInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
 import { duplicateDocs, uniqueChunks } from './map/duplicate-rule'
 import type { DupDoc } from './map/duplicate-rule'
 import { INGEST_TABS, parseIngestTab } from './ingest-tabs'
 import type { IngestTabId } from './ingest-tabs'
-import { getDocuments, getFeeds, getRuns, getSources, reindex, removeDocument, uploadFiles } from '../../../../api/ingest-api'
+import type { ChunkFlag, MergeCounts } from '../../../../api/ingest-api'
+import { deleteFlag, getDocuments, getFeeds, getFlags, getRuns, getSources, previewMerge, releaseFlag, reindex, removeDocument, uploadFiles } from '../../../../api/ingest-api'
 import { useRunFollower } from './run-follower'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict, STALE_DAYS } from './ingest-logic'
 import type { DocFilter } from './ingest-logic'
 import type { LiveDocStatus, LiveDocument, LiveSource } from '../../../../api/ingest-types'
 import { ActionLink, Callout, ConfirmDialog, Fold, MetricRow, MetricTile, ScrollList, Segmented, TileGrid, tileAt } from '../../../../design-system'
 import { useModuleActive, useOnActivate } from '../../keep-alive'
+import { notifyDataChanged } from '../../data-changed'
 import './ingest.css'
 
 const TONE: Record<LiveDocStatus, string> = { indexed: 'dc-tag--ok', stale: 'dc-tag--warn', failed: 'dc-tag--bad', indexing: '' }
@@ -46,6 +54,8 @@ export function LiveIngest() {
   const [runView, setRunView] = useState<RunView>('animation')
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<Pending>()
+  const [apply, setApply] = useState<ApplyReady>()
+  const [merge, setMerge] = useState<{ a: LiveDocument; b: LiveDocument }>()
   const [force, setForce] = useState(true)
   const [slow, setSlow] = useState(false) // slow motion in the re-index confirm (only waiting time between steps); not saved
   const [filter, setFilter] = useState<DocFilter>('all')
@@ -75,6 +85,14 @@ export function LiveIngest() {
   const shown = useModuleActive()
   const needMap = tab === 'overview' && shown // the map is fetched only while the Overview is shown
   const [{ run, running, map: vmap, mapError, freshIds, newCount }, follower] = useRunFollower(needMap)
+  // chunks the safety scan flagged (read only), only while the map is shown, again after each run
+  const [flags, setFlags] = useState<ChunkFlag[]>([])
+  useEffect(() => {
+    if (!needMap) return
+    let cancelled = false
+    getFlags().then((f) => { if (!cancelled) setFlags(f) }, () => undefined)
+    return () => { cancelled = true }
+  }, [needMap, feedsKey])
   const goTab = (id: IngestTabId) => {
     const next = new URLSearchParams(params)
     next.set('tab', id)
@@ -109,6 +127,7 @@ export function LiveIngest() {
     if (current) {
       void refresh()
       setFeedsKey((k) => k + 1)
+      notifyDataChanged()
     }
   }, [follower, refresh])
 
@@ -148,6 +167,22 @@ export function LiveIngest() {
     }
   }
 
+  async function actOnFlags(action: 'release' | 'delete', rows: ChunkFlag[]) {
+    setBusy(true)
+    setError(undefined)
+    setNotice(undefined)
+    let done = 0
+    try {
+      for (const f of rows) { await (action === 'release' ? releaseFlag(f) : deleteFlag(f)); done += 1 }
+      setNotice(`${action === 'release' ? 'Released' : 'Deleted'} ${done} flagged chunk${done === 1 ? '' : 's'}.`)
+    } catch (e) {
+      setError(`${e instanceof Error ? e.message : 'The action failed.'}${done ? ` (${done} of ${rows.length} done before it stopped.)` : ''}`)
+    } finally {
+      setBusy(false)
+      void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged()
+    }
+  }
+
   async function confirm() {
     const p = pending
     setPending(undefined)
@@ -159,12 +194,31 @@ export function LiveIngest() {
       await removeDocument(p.doc.id)
       setNotice(`Removed ${p.doc.name}. The original file is kept.`)
       await refresh()
-      if (p.dup) follower.reloadMap()
+      follower.reloadMap()
+      setFeedsKey((k) => k + 1)
+      notifyDataChanged()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not remove the document.')
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Plan the ticked rows, fetch the dry run of every merge, then open the confirmation (the list shows "Checking merges…" meanwhile). */
+  async function askApply(rows: DupDoc[]) {
+    const plan = buildApplyPlan(rows, docRef)
+    const previews: Record<string, MergeCounts> = {}
+    const previewErrors: Record<string, string> = {}
+    await Promise.all(plan.actions.map(async (a) => {
+      if (a.kind !== 'merge') return
+      try { previews[a.drop.id] = await previewMerge(a.keep.id, a.drop.id) } catch (e) { previewErrors[a.drop.id] = e instanceof Error ? e.message : 'preview failed' }
+    }))
+    setApply({ plan, previews, previewErrors })
+  }
+
+  function askMerge(d: DupDoc) {
+    const a = all.find((x) => x.id === d.docId), b = all.find((x) => x.id === d.ofId)
+    if (a && b) setMerge({ a, b })
   }
 
   function askReindex(label: string, list: LiveDocument[], ids: string[] | undefined, defaultForce: boolean) {
@@ -183,8 +237,10 @@ export function LiveIngest() {
   const v = range !== 'all' && summary.documents === 0 ? { tone: 'warn' as const, text: 'Nothing in this range.' } : verdict(summary)
   const counts = statusCounts(scoped)
   const rows = filterDocs(scoped, filter, query)
+  const docRef = useCallback((id: string): DocRef | undefined => { const x = (docs ?? []).find((d) => d.id === id); return x && { id: x.id, name: x.name, chunks: x.chunks } }, [docs])
   const dupDocs = useMemo(() => (vmap && docs ? duplicateDocs(vmap.points, vmap.duplicates, docs) : []), [vmap, docs])
-  const nearDups = vmap ? filterMap(vmap, range, now).duplicates.length : undefined
+  const failedSources = useMemo(() => new Set((docs ?? []).filter((d) => d.status === 'failed').map((d) => d.name)), [docs])
+  const nearDups = vmap ? duplicateChunkIds(filterMap(vmap, range, now)).size : undefined
   function askRemoveDuplicate(d: DupDoc) {
     const doc = all.find((x) => x.id === d.docId)
     if (doc) setPending({ kind: 'remove', doc, dup: d })
@@ -243,7 +299,7 @@ export function LiveIngest() {
                 <MetricTile label="Sources" value={summary.sources} />
                 <MetricTile label={`Stale (over ${STALE_DAYS} days)`} value={summary.stale} />
                 <MetricTile label="Failing" value={summary.failing} data-assist-id="ingest-kpi-failing" />
-                <MetricTile label="Near-duplicates" value={nearDups ?? '-'} hint="cosine ≥ 0.97" tone={nearDups ? 'warn' : undefined} data-assist-id="ingest-kpi-near-duplicates" />
+                <MetricTile label="Near-duplicate chunks" value={nearDups ?? '-'} hint="same as the duplicate chip: cosine ≥ 0.97 to a chunk of another document" tone={nearDups ? 'warn' : undefined} data-assist-id="ingest-kpi-near-duplicates" />
               </MetricRow>
             </>
           )}
@@ -254,7 +310,7 @@ export function LiveIngest() {
         {mapError && !vmap ? (
           <p className="dc-card dc-error" role="alert">Could not load the map: {mapError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => follower.reloadMap()}>Retry</button></p>
         ) : !vmap ? <p className="dc-card dc-empty" role="status">Loading...</p> : vmap.points.length === 0 ? <p className="dc-card dc-empty">No chunks yet. Add data below.</p> : (
-          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} onRemoveDuplicate={askRemoveDuplicate} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} />
+          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} />
         )}
       </section>
 
@@ -355,6 +411,8 @@ export function LiveIngest() {
       </TileGrid>
       )}
       </div>
+      {merge && <MergeDialog a={merge.a} b={merge.b} onClose={() => setMerge(undefined)} onDone={(m) => { setMerge(undefined); setNotice(m); void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() }} />}
+      {apply && <ApplyDialog {...apply} onClose={() => setApply(undefined)} onBusy={setBusy} onFinished={() => { void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() }} />}
       <ConfirmDialog
         open={!!pending}
         title={pending?.kind === 'remove' ? (pending.dup ? 'Remove this duplicate?' : 'Remove this document?') : 'Re-index?'}

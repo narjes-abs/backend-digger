@@ -49,3 +49,5 @@
 .ingest-range__name { color: var(--text-muted); font-size: var(--fs-xs, 12px); }
 .ingest-rangeline { margin: 0 0 var(--space-2, 8px); font-size: 13px; }
 .ingest-lastrun { font-size: 12px; margin-right: auto; margin-left: 10px; }
+
+.ingest-merge { margin: var(--space-2) 0 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); }
