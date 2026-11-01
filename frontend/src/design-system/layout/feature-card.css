@@ -1,0 +1,6 @@
+/* FeatureCard: tokens only. --fc-tone is set inline from --chart-N or --accent. */
+.dc-card.ds-feature { position: relative; padding: var(--space-4); border-top: 3px solid var(--fc-tone, var(--accent)); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.ds-feature__head { display: flex; align-items: center; gap: var(--space-2); }
+.ds-feature__icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: var(--fc-tone, var(--accent)); background: var(--surface-raised); flex: none; }
+.ds-feature__title { margin: 0; font-size: var(--fs-lg); color: var(--text); }
+.ds-feature__text { font-size: var(--fs-md); line-height: 1.5; color: var(--text-muted); }

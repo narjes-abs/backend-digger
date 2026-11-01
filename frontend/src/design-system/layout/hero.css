@@ -1,0 +1,12 @@
+/* Hero: the host holds container-type, the hero is its child. Tokens only. */
+.ds-hero-host { container-type: inline-size; min-width: 0; }
+.ds-hero { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); align-items: center; padding: var(--space-5) 0; }
+.ds-hero__copy { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); min-width: 0; }
+.ds-hero__title { margin: 0; font-size: clamp(28px, 7cqi, 46px); line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
+.ds-hero__text { margin: 0; max-width: 56ch; font-size: var(--fs-lg); line-height: 1.5; color: var(--text-muted); }
+.ds-hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.ds-hero__visual { min-width: 0; }
+@container (min-width: 760px) {
+  .ds-hero--visual { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-6); }
+  .ds-hero__title { font-size: clamp(32px, 4.2cqi, 46px); }
+}

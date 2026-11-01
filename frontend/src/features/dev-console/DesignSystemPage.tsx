@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -65,6 +65,15 @@ export function DesignSystemPage() {
         </Tile>
         <Tile title="AccessPending">
           <AuthCard inline><AccessPending email="you@example.com" onCheck={() => undefined} /></AuthCard>
+        </Tile>
+        <Tile title="Hero">
+          <Hero tag="Demo" title="A headline that says the value" actions={<button type="button" className="dc-btn dc-btn--primary">Primary</button>} visual={<Callout tone="info" compact>Visual slot</Callout>}>One short paragraph under the headline.</Hero>
+        </Tile>
+        <Tile title="FeatureCard">
+          <div className="dc-row">
+            {([1, 2, 3] as const).map((n) => <FeatureCard key={n} tone={n} title={`Tone ${n}`}>Short text.</FeatureCard>)}
+            <FeatureCard title="Accent (no tone)">Short text.</FeatureCard>
+          </div>
         </Tile>
         <Tile title="Callout">
           <div className="dc-stack">
