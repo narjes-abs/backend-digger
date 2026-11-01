@@ -110,13 +110,13 @@ export function TestSetTab() {
                       </details>
                       {errs && <p className="eval-ts__err" role="alert">{errs.join(', ')}</p>}
                     </td>
-                    <td className="eval-ts__apis"><input className="dc-input eval-mono" aria-label={`Expected APIs of row ${i + 1}, comma separated`} placeholder="POST /v2/checkout, ..." value={r.apis} onChange={(e) => patch(i, { apis: e.target.value })} /></td>
+                    <td className="eval-ts__apis"><input className="dc-input eval-mono" aria-label={`Expected APIs of row ${i + 1}, comma separated`} placeholder="POST /v2/checkout/orders, ..." value={r.apis} onChange={(e) => patch(i, { apis: e.target.value })} /></td>
                     <td><input className="dc-input eval-mono" aria-label={`Expected sources of row ${i + 1}, comma separated`} placeholder="webhooks.md, ..." value={r.sources} onChange={(e) => patch(i, { sources: e.target.value })} /></td>
                     <td className="eval-ts__tools">
                       <details>
                         <summary aria-label={`Expected tools of row ${i + 1}: ${toolsSummary(toolsOf(r.tools))}`}>{toolsSummary(toolsOf(r.tools))}</summary>
                         <textarea className="dc-input eval-mono" aria-label={`Expected tools of row ${i + 1}, JSON`} spellCheck={false} rows={5}
-                          placeholder={'empty = not checked\n[] = no tool expected\n[{"name": "find_api", "args": {"method_or_path": "/v2/checkout"}}]'}
+                          placeholder={'empty = not checked\n[] = no tool expected\n[{"name": "find_api", "args": {"method_or_path": "/v2/checkout/orders"}}]'}
                           value={r.tools} onChange={(e) => patch(i, { tools: e.target.value })} />
                       </details>
                     </td>

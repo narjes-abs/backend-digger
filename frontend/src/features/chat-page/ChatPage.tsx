@@ -334,10 +334,10 @@ function AnswerView({ results, leafCount, brainState, loading, hasAnswer, sample
       <div className="card card--intro">
         <h2 className="card__title">Hi, I'm Backend Digger.</h2>
         <p className="intro__lead">
-          Search your APIs with me, or describe what you need and I'll find the endpoints behind it, with their
-          owners, their status, and any gaps.
+          Search your APIs with me, or describe what you need and I'll find the endpoints behind it, with the
+          sources they come from and any gaps.
         </p>
-        <p className="intro__lead">Try asking how to refund a payment, or what it would take to sell gift cards at checkout.</p>
+        <p className="intro__lead">Ask how to create a PayPal order, or which headers a PSD2 payment initiation needs.</p>
         <button type="button" className="chip" onClick={onSample}>Try: {sampleQuestion}</button>
       </div>
     )

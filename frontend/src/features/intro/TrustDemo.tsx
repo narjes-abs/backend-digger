@@ -13,7 +13,7 @@ const SCENES: readonly Scene[] = [
       title: 'The first search misses', text: 'Nothing close enough was found, so the system will not guess.',
       draw: (
         <>
-          <div className="intro-chips"><NodeChip tone="muted" label="reset pwd cust" tag="query" /></div>
+          <div className="intro-chips"><NodeChip tone="muted" label="paypal ordr create" tag="query" /></div>
           <div className="intro-chips intro-dropped"><NodeChip tone="muted" label="old-draft.md" tag="0.31" /><NodeChip tone="muted" label="misc.txt" tag="0.22" /></div>
         </>
       ),
@@ -23,8 +23,8 @@ const SCENES: readonly Scene[] = [
       title: 'It searches again, a different way', text: 'The question is rephrased and the search runs once more.',
       draw: (
         <>
-          <div className="intro-chips"><NodeChip tone={1} label="Reset a customer password" tag="rephrased" /></div>
-          <div className="intro-chips"><NodeChip tone="ok" label="handbook.pdf" tag="0.91" /><NodeChip tone="ok" label="api-notes.md" tag="0.84" /></div>
+          <div className="intro-chips"><NodeChip tone={1} label="Create an order in PayPal Checkout Orders v2" tag="rephrased" /></div>
+          <div className="intro-chips"><NodeChip tone="ok" label="paypal-orders-v2.json" tag="0.91" /><NodeChip tone="ok" label="xs2a-spi-guide.md" tag="0.84" /></div>
         </>
       ),
       status: <><StatusTag tone="ok">found</StatusTag> <span className="dc-muted">Checked against the sources.</span></>,
@@ -39,7 +39,7 @@ const SCENES: readonly Scene[] = [
     },
     pass: {
       title: 'It is held in quarantine', text: 'The risky file is kept out. Everything else is used as normal.',
-      draw: <div className="intro-chips"><NodeChip tone="ok" label="handbook.pdf" tag="indexed" /><NodeChip tone="warn" warn label="contract-notes.txt" tag="held" /></div>,
+      draw: <div className="intro-chips"><NodeChip tone="ok" label="paypal-orders-v2.json" tag="indexed" /><NodeChip tone="warn" warn label="contract-notes.txt" tag="held" /></div>,
       status: <><StatusTag tone="warn">quarantined</StatusTag> <span className="dc-muted">Never used in an answer.</span></>,
     },
   },

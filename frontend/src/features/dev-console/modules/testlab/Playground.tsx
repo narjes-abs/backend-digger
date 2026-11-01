@@ -18,7 +18,7 @@ import { AnswerBubble, ProgressLines } from '../../../chat-page/AnswerBubble'
 interface Side { profileId: string; state: 'running' | 'done' | 'failed'; trace?: PlaygroundTrace; failure?: string; offline?: boolean }
 interface ChatItem { id: number; question: string; a: Side; b?: Side }
 
-const SUGGESTIONS = ['How do I create an order?', 'Which header does a payment need?', 'Is there an API to refund to a saved card?']
+const SUGGESTIONS = ['How do I create an order in the PayPal Checkout Orders v2 API?', 'Which headers does a PSD2 payment initiation need?', 'What is the XS2A SPI Developer Guide for?']
 
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)

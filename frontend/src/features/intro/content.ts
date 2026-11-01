@@ -17,13 +17,13 @@ export const TILES = [
 export const CHAT = {
   tag: 'For users',
   title: 'Ask what you would ask a colleague.',
-  text: 'In plain words. From error codes to missing APIs.',
+  text: 'In plain words. From finding an endpoint to the headers it needs.',
   rows: [
-    { label: 'Error code', text: 'What does error E4012 mean?' },
-    { label: 'Find an API', text: 'Which API resets a customer password?' },
-    { label: 'New feature', text: 'Which APIs does a refund flow need, and what is missing?' },
-    { label: 'Owner', text: 'Who owns the payments API?' },
-    { label: 'Still valid?', text: 'Is POST /v1/orders deprecated? What replaces it?' },
+    { label: 'Find an API', text: 'How do I create an order in the PayPal Checkout Orders v2 API?' },
+    { label: 'Headers', text: 'How does a TPP initiate a SEPA credit transfer in the PSD2 API, and which headers are mandatory?' },
+    { label: 'Next step', text: 'Which endpoint authorizes the payment for a PayPal order?' },
+    { label: 'Guides', text: 'What is the XS2A SPI Developer Guide for?' },
+    { label: 'Consent', text: 'Which endpoint checks a confirmation of funds consent in the PSD2 API?' },
   ],
 } as const
 

@@ -15,7 +15,7 @@ import {
 } from './search-compare-logic'
 import type { FilterKey } from './search-compare-logic'
 
-const SUGGESTIONS = ['refund with a saved card', 'POST /v2/checkout', 'E-4012', 'idempotency key header', 'order status values']
+const SUGGESTIONS = ['create a PayPal order', 'POST /v2/checkout/orders', 'authorize order payment', 'X-Request-ID header', 'SEPA credit transfer']
 const SKIP = new Set(['id', 'source', 'location'])
 const cap = (key: string) => key[0].toUpperCase() + key.slice(1)
 

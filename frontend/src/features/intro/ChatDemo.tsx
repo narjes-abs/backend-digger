@@ -8,31 +8,31 @@ import { StageStrip } from './stages'
 import { PROGRESS_LINES } from '../chat-page/progress-logic'
 import { useStages, useTicker } from './use-stages'
 
-const QUESTION = 'Which API resets a customer password?'
+const QUESTION = 'How do I create an order in the PayPal Checkout Orders v2 API?'
 const STAGES = ['Ask', 'Search', 'Answer', 'Follow up'] as const
 /** The real loading lines, in the order the backend reports them, played inside the Search stage. */
 const SEARCH_STEPS = [PROGRESS_LINES.understand, PROGRESS_LINES.rephrase, PROGRESS_LINES.search, PROGRESS_LINES.compare, PROGRESS_LINES.check] as const
-const FOLLOW_UPS = ['Can an admin force a reset?', 'How long is the link valid?']
+const FOLLOW_UPS = ['How do I authorize the payment for an order?', 'Which header makes the request safe to retry?']
 
 const result = (id: string, group: string, method: string, path: string, title: string, score: number, snippet: string, source: string): ResultData => ({
   id, api_key: `${method} ${path}`, group, method, path, title, score, match_reason: 'Matches the question', status: 'active', platforms: ['web'],
   evidence: [{ kind: 'spec', source, location: path, snippet }],
 })
 
-/** Invented example data, never real. */
+/** Example data in the shape of the indexed PayPal spec. */
 const RESULTS: ResultData[] = [
-  result('r1', 'swagger_postman', 'POST', '/auth/password/reset', 'Request a password reset', 0.91, 'Sends a reset link that works for one hour.', 'auth.swagger.json'),
-  result('r2', 'git_scrape', 'POST', '/admin/users/{id}/reset', 'Force a reset (admin)', 0.78, 'Admin only. Logged.', 'accounts-service'),
-  result('r3', 'docs', 'GET', '/docs/account-recovery', 'Account recovery guide', 0.7, 'Steps for support staff.', 'handbook'),
+  result('r1', 'swagger_postman', 'POST', '/v2/checkout/orders', 'Create order', 0.94, 'Creates an order with an intent and its purchase units.', 'PayPal Checkout Orders v2'),
+  result('r2', 'swagger_postman', 'POST', '/v2/checkout/orders/{id}/authorize', 'Authorize payment for order', 0.82, 'Authorizes payment after the buyer approved the order.', 'PayPal Checkout Orders v2'),
+  result('r3', 'swagger_postman', 'POST', '/v2/checkout/orders/{id}/capture', 'Capture payment for order', 0.79, 'Captures payment after the buyer approved the order.', 'PayPal Checkout Orders v2'),
 ]
 
 const ANSWER: AnswerData = {
-  kind: 'how_to', headline: 'To reset a customer password, use:', confidence: 'strong', numbered: false,
+  kind: 'how_to', headline: 'To create an order, use:', confidence: 'strong', numbered: false,
   items: [
-    { label: 'Request a reset', api_key: 'POST /auth/password/reset', detail: 'emails a link valid for one hour', missing: false, result_id: 'r1' },
-    { label: 'Force a reset (admin)', api_key: 'POST /admin/users/{id}/reset', detail: 'for support staff, logged', missing: false, result_id: 'r2' },
+    { label: 'Create order', api_key: 'POST /v2/checkout/orders', detail: 'send the intent and the purchase units', missing: false, result_id: 'r1' },
+    { label: 'Authorize or capture', api_key: 'POST /v2/checkout/orders/{id}/authorize', detail: 'after the buyer approves the order', missing: false, result_id: 'r2' },
   ],
-  more_count: 0, warnings: [], not_covered: [], choices: [], sources: ['swagger_postman', 'git_scrape', 'docs'], feedback: false,
+  more_count: 0, warnings: [], not_covered: [], choices: [], sources: ['swagger_postman'], feedback: false,
 }
 
 /** The real chat page pieces (map, brain, answer bubble) playing a scripted question, one stage at a time. */

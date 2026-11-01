@@ -1,6 +1,6 @@
 {
   "name": "normal",
-  "question": "Which APIs does checkout with a saved card use?",
+  "question": "How do I create an order in the PayPal Checkout Orders v2 API?",
   "events": [
     {
       "v": 1,
@@ -42,32 +42,24 @@
       "type": "result",
       "data": {
         "id": "r1",
-        "api_key": "POST /checkout/sessions",
+        "api_key": "POST /v2/checkout/orders",
         "group": "swagger_postman",
         "method": "POST",
-        "path": "/checkout/sessions",
-        "title": "Create checkout session",
-        "score": 0.93,
-        "match_reason": "Matched on 'checkout' in path and summary, and 'saved card' in the request body.",
-        "team": "Payments",
+        "path": "/v2/checkout/orders",
+        "title": "Create order",
+        "score": 0.94,
+        "match_reason": "Matched on 'create an order' in the summary and 'Checkout Orders v2' in the spec title.",
         "status": "active",
         "platforms": [
           "web",
           "mobile"
         ],
-        "last_updated": "2026-09-30",
         "evidence": [
           {
             "kind": "spec",
-            "source": "openapi/shop-api.yaml",
-            "location": "paths./checkout/sessions.post",
-            "snippet": "Creates a checkout session for a cart. Accepts payment_method_id to pay with a saved card."
-          },
-          {
-            "kind": "chunk",
-            "source": "Shop API changelog",
-            "location": "page 4",
-            "snippet": "Checkout sessions now accept a saved payment method; 3-D Secure is triggered when the bank asks."
+            "source": "PayPal Checkout Orders v2",
+            "location": "paths./v2/checkout/orders.post",
+            "snippet": "Creates an order. Set intent to CAPTURE or AUTHORIZE and list the purchase units with their amounts."
           }
         ],
         "request": {
@@ -75,8 +67,8 @@
             {
               "name": "Authorization",
               "required": true,
-              "example": "Bearer YOUR_TOKEN",
-              "note": "Customer access token"
+              "example": "Bearer YOUR_ACCESS_TOKEN",
+              "note": "OAuth 2.0 access token"
             },
             {
               "name": "Content-Type",
@@ -84,65 +76,62 @@
               "example": "application/json"
             },
             {
-              "name": "Idempotency-Key",
-              "required": true,
-              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
-              "note": "Same key returns the same result for 24 hours"
+              "name": "PayPal-Request-Id",
+              "required": false,
+              "example": "7b92603e-77ed-4896-8e78-5dea2050476a",
+              "note": "Same id returns the same result when you retry"
             }
           ],
           "body": {
             "content_type": "application/json",
             "fields": [
               {
-                "name": "cart_id",
+                "name": "intent",
                 "type": "string",
                 "required": true,
-                "note": "Cart to pay for"
+                "note": "CAPTURE or AUTHORIZE"
               },
               {
-                "name": "payment_method_id",
-                "type": "string",
-                "required": false,
-                "note": "Saved card to use"
-              },
-              {
-                "name": "return_url",
-                "type": "string",
-                "required": false,
-                "note": "Where to go after 3-D Secure"
+                "name": "purchase_units",
+                "type": "array",
+                "required": true,
+                "note": "What is paid for, with the amount"
               }
             ],
             "example": {
-              "cart_id": "cart_1042",
-              "payment_method_id": "pm_88f1",
-              "return_url": "https://shop.example.com/checkout/done"
+              "intent": "CAPTURE",
+              "purchase_units": [
+                {
+                  "amount": {
+                    "currency_code": "EUR",
+                    "value": "49.90"
+                  }
+                }
+              ]
             }
           }
         },
         "responses": [
           {
             "status": 201,
-            "description": "Session created",
+            "description": "Order created",
             "example": {
-              "id": "cs_7710",
-              "status": "open",
-              "amount": 4990,
-              "currency": "EUR"
+              "id": "5O190127TN364715T",
+              "status": "CREATED"
             }
           },
           {
             "status": 400,
-            "description": "Cart is empty or the body is invalid",
+            "description": "The request is not well formed",
             "example": {
-              "error": "invalid_request",
-              "message": "cart_id is required"
+              "name": "INVALID_REQUEST"
             }
           },
           {
-            "status": 409,
-            "description": "Idempotency key reused with a different body",
+            "status": 422,
+            "description": "The request is well formed but cannot be processed",
             "example": {
-              "error": "idempotency_conflict"
+              "name": "UNPROCESSABLE_ENTITY"
             }
           }
         ]
@@ -155,26 +144,24 @@
       "type": "result",
       "data": {
         "id": "r2",
-        "api_key": "GET /customers/{id}/payment-methods",
+        "api_key": "POST /v2/checkout/orders/{id}/authorize",
         "group": "swagger_postman",
-        "method": "GET",
-        "path": "/customers/{id}/payment-methods",
-        "title": "List saved payment methods",
-        "score": 0.88,
-        "match_reason": "Matched on 'saved card' in summary: lists the cards a customer has stored.",
-        "team": "Payments",
+        "method": "POST",
+        "path": "/v2/checkout/orders/{id}/authorize",
+        "title": "Authorize payment for order",
+        "score": 0.82,
+        "match_reason": "Matched on 'order' in the path: the next step when the order was created with intent AUTHORIZE.",
         "status": "active",
         "platforms": [
           "web",
           "mobile"
         ],
-        "last_updated": "2026-08-12",
         "evidence": [
           {
             "kind": "spec",
-            "source": "openapi/shop-api.yaml",
-            "location": "paths./customers/{id}/payment-methods.get",
-            "snippet": "Returns the saved cards of a customer, with brand, last four digits and expiry."
+            "source": "PayPal Checkout Orders v2",
+            "location": "paths./v2/checkout/orders/{id}/authorize.post",
+            "snippet": "Authorizes payment for an order after the buyer has approved it."
           }
         ],
         "request": {
@@ -182,46 +169,36 @@
             {
               "name": "Authorization",
               "required": true,
-              "example": "Bearer YOUR_TOKEN",
-              "note": "Customer access token"
-            }
-          ],
-          "query": [
-            {
-              "name": "type",
-              "type": "string",
-              "required": false,
-              "note": "Filter, for example \"card\""
+              "example": "Bearer YOUR_ACCESS_TOKEN",
+              "note": "OAuth 2.0 access token"
             },
             {
-              "name": "limit",
-              "type": "integer",
+              "name": "Content-Type",
+              "required": true,
+              "example": "application/json"
+            },
+            {
+              "name": "PayPal-Request-Id",
               "required": false,
-              "note": "Default 10"
+              "example": "7b92603e-77ed-4896-8e78-5dea2050476a",
+              "note": "Same id returns the same result when you retry"
             }
           ]
         },
         "responses": [
           {
-            "status": 200,
-            "description": "Saved payment methods",
+            "status": 201,
+            "description": "Payment authorized",
             "example": {
-              "data": [
-                {
-                  "id": "pm_88f1",
-                  "brand": "visa",
-                  "last4": "4242",
-                  "exp_month": 9,
-                  "exp_year": 2029
-                }
-              ]
+              "id": "5O190127TN364715T",
+              "status": "COMPLETED"
             }
           },
           {
-            "status": 404,
-            "description": "Unknown customer",
+            "status": 422,
+            "description": "The order cannot be authorized yet",
             "example": {
-              "error": "not_found"
+              "name": "UNPROCESSABLE_ENTITY"
             }
           }
         ]
@@ -234,25 +211,24 @@
       "type": "result",
       "data": {
         "id": "r3",
-        "api_key": "POST /payments/charge",
-        "group": "git_scrape",
+        "api_key": "POST /v2/checkout/orders/{id}/capture",
+        "group": "swagger_postman",
         "method": "POST",
-        "path": "/payments/charge",
-        "title": "Charge a saved card",
-        "score": 0.84,
-        "match_reason": "Matched on 'charge' and 'payment_method_id' in the route handler.",
-        "team": "Payments",
+        "path": "/v2/checkout/orders/{id}/capture",
+        "title": "Capture payment for order",
+        "score": 0.79,
+        "match_reason": "Matched on 'order' in the path: the next step when the order was created with intent CAPTURE.",
         "status": "active",
         "platforms": [
-          "web"
+          "web",
+          "mobile"
         ],
-        "last_updated": "2026-09-18",
         "evidence": [
           {
-            "kind": "code",
-            "source": "services/payments/src/routes/charge.ts",
-            "location": "line 42",
-            "snippet": "router.post('/payments/charge', requireAuth, chargeSavedCard)"
+            "kind": "spec",
+            "source": "PayPal Checkout Orders v2",
+            "location": "paths./v2/checkout/orders/{id}/capture.post",
+            "snippet": "Captures payment for an order after the buyer has approved it."
           }
         ],
         "request": {
@@ -260,8 +236,8 @@
             {
               "name": "Authorization",
               "required": true,
-              "example": "Bearer YOUR_TOKEN",
-              "note": "Customer access token"
+              "example": "Bearer YOUR_ACCESS_TOKEN",
+              "note": "OAuth 2.0 access token"
             },
             {
               "name": "Content-Type",
@@ -269,97 +245,27 @@
               "example": "application/json"
             },
             {
-              "name": "Idempotency-Key",
-              "required": true,
-              "example": "3f8c2a1e-9b4d-4c1a-8e2f-5d7a6b9c0e11",
-              "note": "Same key returns the same result for 24 hours"
-            }
-          ],
-          "body": {
-            "content_type": "application/json",
-            "fields": [
-              {
-                "name": "session_id",
-                "type": "string",
-                "required": true
-              },
-              {
-                "name": "payment_method_id",
-                "type": "string",
-                "required": true,
-                "note": "Saved card"
-              }
-            ],
-            "example": {
-              "session_id": "cs_7710",
-              "payment_method_id": "pm_88f1"
-            }
-          }
-        }
-      }
-    },
-    {
-      "v": 1,
-      "session_id": "demo-session",
-      "seq": 7,
-      "type": "result",
-      "data": {
-        "id": "r4",
-        "api_key": "GET /orders/{id}",
-        "group": "docs",
-        "method": "GET",
-        "path": "/orders/{id}",
-        "title": "Get order status",
-        "score": 0.71,
-        "match_reason": "Matched on 'order confirmation' in the checkout guide.",
-        "team": "Orders",
-        "status": "active",
-        "platforms": [
-          "web",
-          "mobile"
-        ],
-        "last_updated": "2026-07-02",
-        "evidence": [
-          {
-            "kind": "chunk",
-            "source": "checkout-guide.pdf",
-            "location": "page 7",
-            "snippet": "After payment succeeds, poll GET /orders/{id} until the status is \"paid\" and show the confirmation page."
-          }
-        ],
-        "request": {
-          "headers": [
-            {
-              "name": "Authorization",
-              "required": true,
-              "example": "Bearer YOUR_TOKEN",
-              "note": "Customer access token"
-            }
-          ],
-          "query": [
-            {
-              "name": "expand",
-              "type": "string",
+              "name": "PayPal-Request-Id",
               "required": false,
-              "note": "For example \"items\""
+              "example": "7b92603e-77ed-4896-8e78-5dea2050476a",
+              "note": "Same id returns the same result when you retry"
             }
           ]
         },
         "responses": [
           {
-            "status": 200,
-            "description": "The order",
+            "status": 201,
+            "description": "Payment captured",
             "example": {
-              "id": "ord_3301",
-              "status": "paid",
-              "total": 4990
+              "id": "5O190127TN364715T",
+              "status": "COMPLETED"
             }
           },
           {
-            "status": 404,
-            "description": "Order not found",
+            "status": 422,
+            "description": "The order cannot be captured yet",
             "example": {
-              "error": "not_found"
+              "name": "UNPROCESSABLE_ENTITY"
             }
           }
         ]
@@ -368,7 +274,7 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 8,
+      "seq": 7,
       "type": "status",
       "data": {
         "stage": "writing",
@@ -379,58 +285,56 @@
     {
       "v": 1,
       "session_id": "demo-session",
-      "seq": 9,
+      "seq": 8,
       "type": "answer",
       "data": {
         "kind": "search",
-        "headline": "Checkout with a saved card uses three current APIs, and one older one is deprecated.",
+        "headline": "To create an order, call POST /v2/checkout/orders. Then authorize or capture it.",
         "confidence": "strong",
         "numbered": false,
         "items": [
           {
-            "label": "Create session",
-            "api_key": "POST /checkout/sessions",
-            "detail": "starts the checkout for the cart",
+            "label": "Create order",
+            "api_key": "POST /v2/checkout/orders",
+            "detail": "send the intent and the purchase units with the amount",
             "missing": false,
             "result_id": "r1",
             "status": "active"
           },
           {
-            "label": "List cards",
-            "api_key": "GET /customers/{id}/payment-methods",
-            "detail": "shows the stored cards",
+            "label": "Authorize",
+            "api_key": "POST /v2/checkout/orders/{id}/authorize",
+            "detail": "holds the payment when the intent is AUTHORIZE",
             "missing": false,
             "result_id": "r2",
             "status": "active"
           },
           {
-            "label": "Charge",
-            "api_key": "POST /payments/charge",
-            "detail": "charges the chosen card",
+            "label": "Capture",
+            "api_key": "POST /v2/checkout/orders/{id}/capture",
+            "detail": "takes the payment when the intent is CAPTURE",
             "missing": false,
             "result_id": "r3",
             "status": "active"
-          },
-          {
-            "label": "Legacy charge",
-            "api_key": "POST /v1/charges",
-            "detail": "old charge call",
-            "missing": false,
-            "status": "deprecated",
-            "replaced_by": "POST /payments/charge"
           }
         ],
         "more_count": 0,
-        "warnings": [
-          "POST /v1/charges is deprecated."
-        ],
+        "warnings": [],
         "not_covered": [],
         "choices": [],
         "sources": [
-          "swagger_postman",
-          "git_scrape"
+          "swagger_postman"
         ],
         "feedback": true
+      }
+    },
+    {
+      "v": 1,
+      "session_id": "demo-session",
+      "seq": 9,
+      "type": "token",
+      "data": {
+        "text": "To create an order, "
       }
     },
     {
@@ -439,7 +343,7 @@
       "seq": 10,
       "type": "token",
       "data": {
-        "text": "Checkout with a "
+        "text": "send POST "
       }
     },
     {
@@ -448,7 +352,7 @@
       "seq": 11,
       "type": "token",
       "data": {
-        "text": "saved card uses "
+        "text": "/v2/checkout/orders with an "
       }
     },
     {
@@ -457,7 +361,7 @@
       "seq": 12,
       "type": "token",
       "data": {
-        "text": "four APIs. It "
+        "text": "intent and your "
       }
     },
     {
@@ -466,7 +370,7 @@
       "seq": 13,
       "type": "token",
       "data": {
-        "text": "lists the stored "
+        "text": "purchase units. "
       }
     },
     {
@@ -475,7 +379,7 @@
       "seq": 14,
       "type": "token",
       "data": {
-        "text": "cards with GET "
+        "text": "The response holds "
       }
     },
     {
@@ -484,7 +388,7 @@
       "seq": 15,
       "type": "token",
       "data": {
-        "text": "/customers/{id}/payment-methods, creates a "
+        "text": "the order id. "
       }
     },
     {
@@ -493,7 +397,7 @@
       "seq": 16,
       "type": "token",
       "data": {
-        "text": "session with POST "
+        "text": "Once the buyer approves, "
       }
     },
     {
@@ -502,7 +406,7 @@
       "seq": 17,
       "type": "token",
       "data": {
-        "text": "/checkout/sessions, and charges "
+        "text": "call authorize "
       }
     },
     {
@@ -511,7 +415,7 @@
       "seq": 18,
       "type": "token",
       "data": {
-        "text": "the chosen card "
+        "text": "or capture "
       }
     },
     {
@@ -520,58 +424,13 @@
       "seq": 19,
       "type": "token",
       "data": {
-        "text": "through POST /payments/charge. "
+        "text": "on that order."
       }
     },
     {
       "v": 1,
       "session_id": "demo-session",
       "seq": 20,
-      "type": "token",
-      "data": {
-        "text": "The order status "
-      }
-    },
-    {
-      "v": 1,
-      "session_id": "demo-session",
-      "seq": 21,
-      "type": "token",
-      "data": {
-        "text": "is then read "
-      }
-    },
-    {
-      "v": 1,
-      "session_id": "demo-session",
-      "seq": 22,
-      "type": "token",
-      "data": {
-        "text": "with GET /orders/{id} "
-      }
-    },
-    {
-      "v": 1,
-      "session_id": "demo-session",
-      "seq": 23,
-      "type": "token",
-      "data": {
-        "text": "to show the "
-      }
-    },
-    {
-      "v": 1,
-      "session_id": "demo-session",
-      "seq": 24,
-      "type": "token",
-      "data": {
-        "text": "confirmation page."
-      }
-    },
-    {
-      "v": 1,
-      "session_id": "demo-session",
-      "seq": 25,
       "type": "done",
       "data": {
         "message_id": "m1",
@@ -580,22 +439,13 @@
           "output_tokens": 160
         },
         "follow_ups": [
-          "Which team owns POST /checkout/sessions?",
-          "Is anything in this flow deprecated?",
-          "What happens when 3-D Secure is required?"
+          "How do I authorize a payment for an order?",
+          "Which header makes the request safe to retry?"
         ],
         "coverage": [
           {
             "source": "Swagger / Postman",
-            "indexed_at": "indexed 2 days ago, 14 specs"
-          },
-          {
-            "source": "Git repositories",
-            "indexed_at": "scraped yesterday, 4 repos"
-          },
-          {
-            "source": "Uploaded docs",
-            "indexed_at": "updated 6 days ago, 23 files"
+            "indexed_at": "PayPal REST, PSD2 XS2A, Revolut and more"
           }
         ]
       }
