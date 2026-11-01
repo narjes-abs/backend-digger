@@ -131,6 +131,8 @@ There is no extra column: the location is derived from run id + name, and shown 
 **Category.** Every feed and every file in a feed carries `category`. Only `"file"` exists now (txt/md, json, tex,
 pdf); URL, git, swagger and postman categories can be added later without changing the API shape.
 
+**`GET /ingest/flags`** (developer, read-only): the chunks the safety scan flagged and held out of the index, as `[{file, chunk_index, location, rule, excerpt, run_id}]`, only from each file's latest chunking run (a later re-ingest replaces older flags; an `unchanged` skip does not). Built by `current_flags` in `core/ingest/feeds.py`.
+
 **`GET /ingest/feeds?limit=20&offset=0&files_limit=50`**: one feed per ingest run, newest first (`limit` 1-200,
 `offset` >= 0, `files_limit` 1-1000 files per feed; `files_count` is always the full number so the UI can offer "load
 more" by asking again with a larger `files_limit`). Files are sorted failed, flagged, indexed, then by name.
