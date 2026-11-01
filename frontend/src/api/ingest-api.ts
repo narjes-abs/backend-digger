@@ -156,3 +156,20 @@ export const previewMerge = (keepId: string, dropId: string) => mergeCall({ keep
 /** The real merge; `expected` must be the counts of the preview the owner confirmed (the backend refuses if the documents changed since). */
 export const mergeDocuments = (keepId: string, dropId: string, expected: Pick<MergeCounts, 'chunks_moved' | 'chunks_dropped'>) =>
   mergeCall({ keep_id: keepId, drop_id: dropId, dry_run: false, expected: { chunks_moved: expected.chunks_moved, chunks_dropped: expected.chunks_dropped } })
+
+/** What removing or merging chunk pairs does (and did). `chunks_removed` counts the chunks deleted; a merge also folds their text into the kept chunk. */
+export interface ChunkDedupeCounts {
+  dry_run: boolean
+  action: 'remove' | 'merge'
+  chunks_removed: number
+  chunks_merged: number
+  skipped: number
+  documents_changed: number
+}
+export interface ChunkPairRef { keep_id: string; drop_id: string }
+const dedupeCall = (body: object) => request<ChunkDedupeCounts>('/ingest/chunks/dedupe', { method: 'POST', headers: json, body: JSON.stringify(body) })
+/** Preview: nothing is written. */
+export const previewChunkDedupe = (action: 'remove' | 'merge', pairs: ChunkPairRef[]) => dedupeCall({ action, pairs, dry_run: true })
+/** The real run; `expectedRemoved` must be `chunks_removed` of the preview the owner confirmed (the backend refuses if the chunks changed since). */
+export const runChunkDedupe = (action: 'remove' | 'merge', pairs: ChunkPairRef[], expectedRemoved: number) =>
+  dedupeCall({ action, pairs, dry_run: false, expected_removed: expectedRemoved })

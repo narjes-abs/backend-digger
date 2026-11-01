@@ -23,6 +23,7 @@ from core.ingest.catalog import (
 )
 from core.ingest.live import Job, LiveRuns, replay_events
 from core.ingest.loaders import LOADERS
+from core.ingest.dedupe import DedupeError, dedupe_chunks
 from core.ingest.flags import FlagError, delete_flag, release_flag
 from core.ingest.loaders._common import make_doc_id
 from core.ingest.merge import MergeError, merge_documents, plan_merge
@@ -49,6 +50,18 @@ class ReindexRequest(BaseModel):
 class MergeCounts(BaseModel):
     chunks_moved: int = Field(ge=0)
     chunks_dropped: int = Field(ge=0)
+
+
+class ChunkPair(BaseModel):
+    keep_id: str = Field(min_length=1, max_length=300)  # chunk ids, as GET /vectors/map lists them
+    drop_id: str = Field(min_length=1, max_length=300)
+
+
+class ChunkDedupeRequest(BaseModel):
+    action: str  # "remove" (delete the drop chunk) or "merge" (keep both texts in the keep chunk)
+    pairs: list[ChunkPair] = Field(min_length=1, max_length=5000)
+    dry_run: bool = True
+    expected_removed: int | None = Field(default=None, ge=0)  # a real run echoes chunks_removed of its preview
 
 
 class FlagRef(BaseModel):
@@ -250,6 +263,45 @@ def merge(body: MergeRequest, request: Request):
         return {"dry_run": False, **result}
     finally:
         for lock in locks:
+            lock.release()
+
+
+@router.post("/chunks/dedupe")
+def dedupe(body: ChunkDedupeRequest, request: Request):
+    """Remove or merge near-identical chunk pairs. Preview first; a real run must echo the preview's count."""
+    if not body.dry_run and body.expected_removed is None:
+        raise HTTPException(422, "Preview first: send `expected_removed` with the chunks_removed it returned.")
+    state = request.app.state
+    pairs = [(p.keep_id, p.drop_id) for p in body.pairs]
+    doc_ids = sorted({i.rsplit(":", 1)[0] for p in pairs for i in p})
+    if not all(valid_doc_id(d) for d in doc_ids):
+        raise HTTPException(404, "Chunk not found")
+    active = _live(request).active_files()
+    for doc_id in doc_ids:
+        doc = state.records.get("documents", doc_id)
+        if doc is not None and doc["source"] in active:
+            raise HTTPException(409, f"{doc['source']} is being indexed right now; try again when the run has finished.")
+    locks = [_doc_lock(d) for d in doc_ids]
+    taken = []
+    try:
+        for lock in locks:
+            if not lock.acquire(blocking=False):
+                raise HTTPException(409, "A document is being written right now; try again in a moment.")
+            taken.append(lock)
+        try:
+            plan = dedupe_chunks(body.action, pairs, state.records, state.stores.vector, state.stores.keyword, dry_run=True)
+        except DedupeError as e:
+            raise HTTPException(422, str(e)) from e
+        if body.dry_run:
+            return plan
+        if body.expected_removed != plan["chunks_removed"]:
+            raise HTTPException(409, "The chunks changed since the preview. Preview again.")
+        try:
+            return dedupe_chunks(body.action, pairs, state.records, state.stores.vector, state.stores.keyword, dry_run=False)
+        finally:
+            get_projector(state.stores.vector).invalidate()
+    finally:
+        for lock in taken:
             lock.release()
 
 

@@ -21,6 +21,15 @@ class FakeVector:
         return {"ids": [i for i, _ in rows], "documents": [r[0] for _, r in rows], "metadatas": [r[1] for _, r in rows],
                 "embeddings": [r[2] for _, r in rows]}
 
+    def chunks_by_ids(self, ids):
+        rows = [(i, self.rows[i]) for i in ids if i in self.rows]
+        return {"ids": [i for i, _ in rows], "documents": [r[0] for _, r in rows], "metadatas": [r[1] for _, r in rows],
+                "embeddings": [r[2] for _, r in rows]}
+
+    def delete(self, ids):
+        for i in ids:
+            self.rows.pop(i, None)
+
     def upsert_with_vectors(self, docs, ids, vectors):
         for d, i, v in zip(docs, ids, vectors):
             self.rows[i] = (d.page_content, dict(d.metadata), v)

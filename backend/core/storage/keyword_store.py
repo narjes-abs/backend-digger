@@ -134,6 +134,24 @@ class SQLiteKeywordStore:
                 conn.rollback()
                 raise
 
+    def delete_ids(self, ids: Sequence[str]) -> int:
+        """Delete the rows with these chunk ids; returns how many were removed."""
+        ids = list(dict.fromkeys(ids))
+        removed = 0
+        with self._lock:
+            conn = self._conn()
+            try:
+                for start in range(0, len(ids), 500):
+                    part = ids[start : start + 500]
+                    rows = conn.execute(f"SELECT id, fts_rowid FROM chunk_rows WHERE id IN ({','.join('?' * len(part))})", part).fetchall()
+                    self._remove(conn, rows)
+                    removed += len(rows)
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return removed
+
     def delete_where(self, *, doc_id: str, except_ids: Sequence[str] = ()) -> int:
         """Delete the rows of one document, leaving the ids in `except_ids`; returns how many were removed."""
         if not doc_id:

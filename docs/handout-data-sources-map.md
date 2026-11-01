@@ -120,3 +120,10 @@ The owner said "yes" to the plan and went to sleep; the defaults were used for t
 - Question 3 (a): the duplicate list already holds duplicates only, and flagged chunks have their own list with its own Select all, so each Select all ticks only its own kind.
 - Checks: frontend type check clean, 738 frontend tests pass, 991 backend tests pass, including an upload then release then delete run through the real routes. On-screen click check is still the owner's step (sign in, open `/dev/ingest`).
 - Release writes to the index: try it locally before the live site.
+
+## Built 2026-11-02 (duplicates list)
+
+- One "Duplicates" list for documents and chunk pairs, with an All / Documents / Chunks filter, Select all and Apply suggested. Chunk pairs of a document already listed as a whole-document duplicate are left out of the list.
+- Two actions for every row, whatever its kind: an exact copy (100%) is removed and one copy stays; a close copy (below 100%) is merged. For chunks the copy indexed first stays and a merge puts both texts into it (mean of the two vectors, no embedding call).
+- Backend: `POST /ingest/chunks/dedupe` (`core/ingest/dedupe.py`): preview first, then a run that must echo the preview's count. It refuses while a run is active and clears the saved map.
+- Checks: 746 frontend tests and 998 backend tests pass, including an upload then preview then remove run through the real route. The live click-through is the owner's step.

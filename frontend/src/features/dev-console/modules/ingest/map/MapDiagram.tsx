@@ -7,6 +7,8 @@ import { Callout, DetailPanel, NO_FILTER, ScatterFilterPanel, ScatterMap } from 
 import type { ScatterFilter, ScatterOptions } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
 import { DuplicateList } from './DuplicateList'
+import { chunkDups } from './chunk-dups'
+import type { ChunkDup } from './chunk-dups'
 import type { DocRef } from './dup-list'
 import { liveStatus } from './map-live'
 import { filterMap, filterStatus } from './map-filter'
@@ -31,7 +33,7 @@ interface Props {
   /** name and chunk count of a document, for the duplicate list */
   docRef?: (id: string) => DocRef | undefined
   /** run the suggested action of each ticked duplicate row (the list's "Apply suggested" and row remove links) */
-  onApply?: (rows: DupDoc[]) => Promise<void> | void
+  onApply?: (docs: DupDoc[], chunks: ChunkDup[]) => Promise<void> | void
   /** merge one partly overlapping pair */
   onMerge?: (d: DupDoc) => void
   /** disables the remove buttons while something else runs */
@@ -64,6 +66,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
   // the time filter removes chunks before anything is drawn or counted
   const map = useMemo(() => filterMap(fullMap, range, Date.now()), [fullMap, range])
   const model = useMemo(() => toScatter({ map, failedSources, flags }), [map, failedSources, flags])
+  const chunkRows = useMemo(() => chunkDups(map, dupDocs), [map, dupDocs])
   const flagsOf = useMemo(() => flagsByChunk(map.points, flags), [map, flags])
   const flagged = flags.length
   const [selFlag, setSelFlag] = useState<ChunkFlag | null>(null)
@@ -157,7 +160,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
         <Callout tone={duplicates ? 'warn' : 'info'} compact role="status">
           {duplicates ? `${duplicates} chunk${duplicates === 1 ? '' : 's'} near-duplicate a chunk of another document.` : 'No near-duplicates across documents.'}
         </Callout>
-        {dupDocs.length > 0 && <DuplicateList dupDocs={dupDocs} lookup={docRef} busy={busy} onApply={(rows) => onApply?.(rows)} onMerge={(d) => onMerge?.(d)} />}
+        {(dupDocs.length > 0 || chunkRows.length > 0) && <DuplicateList dupDocs={dupDocs} chunkDups={chunkRows} lookup={docRef} busy={busy} onApply={(docs, chunks) => onApply?.(docs, chunks)} onMerge={(d) => onMerge?.(d)} />}
       </div>
     </section>
   )

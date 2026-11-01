@@ -137,6 +137,11 @@ class ChromaVectorStore:
         order = sorted(range(len(res["ids"])), key=lambda i: (res["metadatas"][i] or {}).get("chunk_index", 0))
         return {k: [res[k][i] for i in order] for k in ("ids", "documents", "metadatas", "embeddings")}
 
+    def chunks_by_ids(self, ids: Sequence[str]) -> dict[str, Any]:
+        """The chunks with these ids as {"ids", "documents", "metadatas", "embeddings"} (unknown ids are left out)."""
+        res = self._chroma._collection.get(ids=list(ids), include=["documents", "metadatas", "embeddings"])
+        return {k: list(res[k]) for k in ("ids", "documents", "metadatas", "embeddings")}
+
     def embed_query(self, text: str) -> list[float]:
         """Embed one query text with the store's embedding function (one embedding call)."""
         return list(self._chroma._embedding_function.embed_query(text))  # type: ignore[union-attr]

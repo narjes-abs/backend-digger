@@ -13,7 +13,7 @@ import { RunPanel } from './RunPanel'
 import { MapDiagram } from './map/MapDiagram'
 import { MergeDialog } from './MergeDialog'
 import { ApplyDialog } from './ApplyDialog'
-import type { ApplyReady } from './ApplyDialog'
+import type { ApplyReady, ChunkOp } from './ApplyDialog'
 import { buildApplyPlan } from './map/dup-list'
 import type { DocRef } from './map/dup-list'
 import { filterMap } from './map/map-filter'
@@ -21,11 +21,13 @@ import { duplicateChunkIds } from './map/to-scatter'
 import { RANGE_OPTIONS, docsInRange, emptyText, parseRange, rangeLine, sourcesInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
 import { duplicateDocs, uniqueChunks } from './map/duplicate-rule'
+import { CHUNK_BATCH, chunkPlan } from './map/chunk-dups'
+import type { ChunkDup } from './map/chunk-dups'
 import type { DupDoc } from './map/duplicate-rule'
 import { INGEST_TABS, parseIngestTab } from './ingest-tabs'
 import type { IngestTabId } from './ingest-tabs'
 import type { ChunkFlag, MergeCounts } from '../../../../api/ingest-api'
-import { deleteFlag, getDocuments, getFeeds, getFlags, getRuns, getSources, previewMerge, releaseFlag, reindex, removeDocument, uploadFiles } from '../../../../api/ingest-api'
+import { deleteFlag, getDocuments, getFeeds, getFlags, getRuns, getSources, previewChunkDedupe, previewMerge, releaseFlag, reindex, removeDocument, uploadFiles } from '../../../../api/ingest-api'
 import { useRunFollower } from './run-follower'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict, STALE_DAYS } from './ingest-logic'
 import type { DocFilter } from './ingest-logic'
@@ -204,16 +206,26 @@ export function LiveIngest() {
     }
   }
 
-  /** Plan the ticked rows, fetch the dry run of every merge, then open the confirmation (the list shows "Checking merges…" meanwhile). */
-  async function askApply(rows: DupDoc[]) {
+  /** Plan the ticked rows, fetch the dry run of every merge and chunk batch, then open the confirmation (the list shows "Checking…" meanwhile). */
+  async function askApply(rows: DupDoc[], chunks: ChunkDup[]) {
     const plan = buildApplyPlan(rows, docRef)
     const previews: Record<string, MergeCounts> = {}
     const previewErrors: Record<string, string> = {}
-    await Promise.all(plan.actions.map(async (a) => {
-      if (a.kind !== 'merge') return
-      try { previews[a.drop.id] = await previewMerge(a.keep.id, a.drop.id) } catch (e) { previewErrors[a.drop.id] = e instanceof Error ? e.message : 'preview failed' }
-    }))
-    setApply({ plan, previews, previewErrors })
+    const cp = chunkPlan(chunks)
+    const chunkOps: ChunkOp[] = []
+    await Promise.all([
+      ...plan.actions.map(async (a) => {
+        if (a.kind !== 'merge') return
+        try { previews[a.drop.id] = await previewMerge(a.keep.id, a.drop.id) } catch (e) { previewErrors[a.drop.id] = e instanceof Error ? e.message : 'preview failed' }
+      }),
+      ...(['remove', 'merge'] as const).flatMap((action) => {
+        const list = action === 'remove' ? cp.remove : cp.merge
+        return Array.from({ length: Math.ceil(list.length / CHUNK_BATCH) }, (_, i) => list.slice(i * CHUNK_BATCH, (i + 1) * CHUNK_BATCH).map((c) => ({ keep_id: c.keepId, drop_id: c.dropId }))).map(async (pairs) => {
+          try { chunkOps.push({ action, pairs, expected: (await previewChunkDedupe(action, pairs)).chunks_removed }) } catch (e) { chunkOps.push({ action, pairs, expected: 0, error: e instanceof Error ? e.message : 'preview failed' }) }
+        })
+      }),
+    ])
+    setApply({ plan, previews, previewErrors, chunkOps })
   }
 
   function askMerge(d: DupDoc) {

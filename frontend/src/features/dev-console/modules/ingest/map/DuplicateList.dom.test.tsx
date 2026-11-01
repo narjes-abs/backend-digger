@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DuplicateList } from './DuplicateList'
 import type { DupDoc } from './duplicate-rule'
 import type { DocRef } from './dup-list'
+import type { ChunkDup } from './chunk-dups'
 
 const d = (id: string, of: string, share: number, dir = 'dir/'): DupDoc => ({ docId: id, docName: `${dir}${id}.md`, dupShare: share, of: `${dir}${of}.md`, ofId: of, chunks: 10 })
 const docs = [d('b', 'a', 1), d('a', 'b', 1), d('m', 'n', 0.9)]
@@ -54,5 +55,23 @@ describe('DuplicateList', () => {
     const merge = screen.getByLabelText('Merge dir/m.md with dir/n.md') as HTMLButtonElement
     expect(merge.disabled).toBe(true)
     expect(merge.title).toMatch(/in progress/)
+  })
+  it('lists chunk pairs beside documents, exact first, and applies both kinds from one button', () => {
+    const c = (id: string, cosine: number): ChunkDup => ({ key: `k${id}|d${id}`, keepId: `k${id}`, dropId: `d${id}`, keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine })
+    const onApply = vi.fn()
+    render(<DuplicateList dupDocs={[d('m', 'n', 0.9)]} chunkDups={[c('1', 1), c('2', 0.98)]} lookup={lookup} onApply={onApply} onMerge={() => undefined} />)
+    expect(screen.getByText('Duplicates (3)')).toBeTruthy()
+    expect(screen.getAllByText(/a\/x.json #1 ≈ b\/x.json #2/)).toHaveLength(2)
+    fireEvent.click(screen.getByLabelText('Select all'))
+    fireEvent.click(screen.getByText('Apply suggested (3)'))
+    expect(onApply.mock.calls[0][0]).toHaveLength(1)
+    expect(onApply.mock.calls[0][1]).toHaveLength(2)
+  })
+  it('the Chunks filter hides the documents', () => {
+    const c: ChunkDup = { key: 'k|d', keepId: 'k', dropId: 'd', keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine: 1 }
+    render(<DuplicateList dupDocs={docs} chunkDups={[c]} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
+    fireEvent.click(screen.getByText(/^Chunks \(1\)/))
+    expect(screen.queryByText('dir/m.md ≈ dir/n.md · 90%')).toBeNull()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
   })
 })

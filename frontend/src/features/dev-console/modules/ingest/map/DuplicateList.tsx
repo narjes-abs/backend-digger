@@ -1,61 +1,101 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActionLink, Checkbox, ScrollList } from '../../../../../design-system'
+import { ActionLink, Checkbox, ScrollList, Segmented } from '../../../../../design-system'
 import type { ListColumn } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
+import { chunkLabel, chunkPercent, chunkPlan, chunkPlanSize, isExactChunk } from './chunk-dups'
+import type { ChunkDup } from './chunk-dups'
 import { buildApplyPlan, dupPercent, isFullDup, pairLabels, sortDupDocs } from './dup-list'
 import type { DocRef } from './dup-list'
 
+const NO_CHUNKS: ChunkDup[] = []
+
+type Show = 'all' | 'documents' | 'chunks'
+/** A list row: a whole document or a pair of chunks, with one selection key. */
+type Row = { kind: 'doc'; key: string; doc: DupDoc } | { kind: 'chunk'; key: string; chunk: ChunkDup }
+
+const percentOf = (r: Row): number => (r.kind === 'doc' ? dupPercent(r.doc) : chunkPercent(r.chunk))
+const sharpness = (r: Row): number => (r.kind === 'doc' ? r.doc.dupShare : r.chunk.cosine)
+
 interface Props {
   dupDocs: DupDoc[]
+  /** near-identical chunk pairs of documents that are not whole-document duplicates (see chunk-dups.ts) */
+  chunkDups?: ChunkDup[]
   /** name and chunk count of a document (decides which side a merge keeps) */
   lookup: (id: string) => DocRef | undefined
   /** disables every action while something else runs; the reason shows on hover */
   busy?: boolean
-  /** run each ticked row's suggested action (remove a 100% copy, merge a partial overlap) after one confirmation; resolves when the confirmation is ready */
-  onApply: (rows: DupDoc[]) => Promise<void> | void
-  /** merge this row's pair, the owner chooses which document stays */
+  /** run each ticked row's suggested action (remove an exact copy, merge a close one) after one confirmation; resolves when the confirmation is ready */
+  onApply: (docs: DupDoc[], chunks: ChunkDup[]) => Promise<void> | void
+  /** merge this document pair, the owner chooses which document stays */
   onMerge: (d: DupDoc) => void
 }
 
-/** Documents that duplicate another document, every row with a checkbox: 100% copies first (suggested: remove), partial overlaps after (suggested: merge). */
-export function DuplicateList({ dupDocs, lookup, busy, onApply, onMerge }: Props) {
-  const sorted = useMemo(() => sortDupDocs(dupDocs), [dupDocs])
+/** Everything that duplicates something else, documents and chunks in one list, every row with a checkbox: exact copies first (suggested: remove one), close copies after (suggested: merge). */
+export function DuplicateList({ dupDocs, chunkDups = NO_CHUNKS, lookup, busy, onApply, onMerge }: Props) {
+  const [show, setShow] = useState<Show>('all')
+  const rows = useMemo<Row[]>(() => [
+    ...(show === 'chunks' ? [] : sortDupDocs(dupDocs).map((doc): Row => ({ kind: 'doc', key: `d:${doc.docId}`, doc }))),
+    ...(show === 'documents' ? [] : chunkDups.map((chunk): Row => ({ kind: 'chunk', key: `c:${chunk.key}`, chunk }))),
+  ].sort((a, b) => percentOf(b) - percentOf(a) || sharpness(b) - sharpness(a)), [dupDocs, chunkDups, show])
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [preparing, setPreparing] = useState(false)
-  useEffect(() => { setSelected((s) => new Set([...s].filter((id) => sorted.some((d) => d.docId === id)))) }, [sorted]) // a removed document leaves the selection
-  const allPicked = sorted.length > 0 && sorted.every((d) => selected.has(d.docId))
-  const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
-  const chosen = sorted.filter((d) => selected.has(d.docId))
-  const actionCount = useMemo(() => buildApplyPlan(chosen, lookup).actions.length, [chosen, lookup]) // both rows of a pair are ticked by Select all but run once
+  useEffect(() => { // a removed row leaves the selection; the same set is kept when nothing left, so this never re-renders in a loop
+    setSelected((s) => { const kept = [...s].filter((k) => rows.some((r) => r.key === k)); return kept.length === s.size ? s : new Set(kept) })
+  }, [rows])
+  const allPicked = rows.length > 0 && rows.every((r) => selected.has(r.key))
+  const toggle = (key: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(key); else n.delete(key); return n })
+  const chosen = rows.filter((r) => selected.has(r.key))
+  const chosenDocs = useMemo(() => chosen.flatMap((r) => (r.kind === 'doc' ? [r.doc] : [])), [chosen])
+  const chosenChunks = useMemo(() => chosen.flatMap((r) => (r.kind === 'chunk' ? [r.chunk] : [])), [chosen])
+  const actionCount = useMemo( // both rows of a document pair are ticked by Select all but run once; a chunk taken by an earlier pair is left out
+    () => buildApplyPlan(chosenDocs, lookup).actions.length + chunkPlanSize(chunkPlan(chosenChunks)),
+    [chosenDocs, chosenChunks, lookup])
   const why = busy ? 'A run or another change is in progress.' : undefined
+  const counts = { documents: dupDocs.length, chunks: chunkDups.length }
 
-  async function apply() {
+  async function apply(docs: DupDoc[], chunks: ChunkDup[]) {
     setPreparing(true)
-    try { await onApply(chosen) } finally { setPreparing(false) }
+    try { await onApply(docs, chunks) } finally { setPreparing(false) }
   }
 
-  const columns: ListColumn<DupDoc>[] = [
+  const columns: ListColumn<Row>[] = [
     {
       key: 'pick', width: 130,
-      header: <Checkbox label="Select all" checked={allPicked} indeterminate={selected.size > 0 && !allPicked} disabled={busy || preparing} onChange={(on) => setSelected(on ? new Set(sorted.map((d) => d.docId)) : new Set())} />,
-      cell: (d) => <Checkbox label={`Select ${d.docName}`} hideLabel checked={selected.has(d.docId)} disabled={busy || preparing} onChange={(on) => toggle(d.docId, on)} />,
+      header: <Checkbox label="Select all" checked={allPicked} indeterminate={selected.size > 0 && !allPicked} disabled={busy || preparing} onChange={(on) => setSelected(on ? new Set(rows.map((r) => r.key)) : new Set())} />,
+      cell: (r) => <Checkbox label={`Select ${r.kind === 'doc' ? r.doc.docName : chunkLabel(r.chunk)}`} hideLabel checked={selected.has(r.key)} disabled={busy || preparing} onChange={(on) => toggle(r.key, on)} />,
     },
     {
-      key: 'pair', header: 'Documents',
-      cell: (d) => { const [l, r] = pairLabels(d.docName, d.of); return <span title={`${d.docName} ≈ ${d.of}`}>{l} ≈ {r} · {dupPercent(d)}%</span> },
+      key: 'pair', header: 'Duplicates',
+      cell: (r) => {
+        if (r.kind === 'chunk') return <span title={`${r.chunk.keepName} #${r.chunk.keepIndex ?? '?'} ≈ ${r.chunk.dropName} #${r.chunk.dropIndex ?? '?'}`}><span className="dc-tag">chunk</span> {chunkLabel(r.chunk)} · {chunkPercent(r.chunk)}%</span>
+        const [l, rt] = pairLabels(r.doc.docName, r.doc.of)
+        return <span title={`${r.doc.docName} ≈ ${r.doc.of}`}><span className="dc-tag">document</span> {l} ≈ {rt} · {dupPercent(r.doc)}%</span>
+      },
     },
   ]
 
   return (
     <div className="md-dups">
       <div className="md-dups__bar">
-        <strong>Duplicate documents ({sorted.length})</strong>
-        <button type="button" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || preparing || actionCount === 0} title={why ?? (chosen.length > actionCount ? `${chosen.length} rows ticked; both rows of a pair run once.` : undefined)} onClick={() => void apply()}>{preparing ? 'Checking merges…' : `Apply suggested (${actionCount})`}</button>
+        <strong>Duplicates ({counts.documents + counts.chunks})</strong>
+        {counts.documents > 0 && counts.chunks > 0 && (
+          <Segmented label="Show" value={show} onChange={setShow}
+            options={[{ value: 'all', label: 'All' }, { value: 'documents', label: `Documents (${counts.documents})` }, { value: 'chunks', label: `Chunks (${counts.chunks})` }]} />
+        )}
+        <button type="button" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || preparing || actionCount === 0} title={why ?? (chosen.length > actionCount ? `${chosen.length} rows ticked; some run together or are covered by another row.` : undefined)} onClick={() => void apply(chosenDocs, chosenChunks)}>{preparing ? 'Checking…' : `Apply suggested (${actionCount})`}</button>
       </div>
-      <ScrollList label="Documents that duplicate another document" rows={sorted} rowKey={(d) => d.docId} columns={columns} height={220} page={10} resetKey={sorted.length}
-        actions={(d) => (isFullDup(d)
-          ? <ActionLink tone="bad" disabled={busy || preparing} title={why} aria-label={`Remove duplicate ${d.docName}`} onClick={() => void onApply([d])}>Remove duplicate</ActionLink>
-          : <ActionLink disabled={busy || preparing} title={why} aria-label={`Merge ${d.docName} with ${d.of}`} onClick={() => onMerge(d)}>Merge</ActionLink>)} />
+      <ScrollList label="Documents and chunks that duplicate another" rows={rows} rowKey={(r) => r.key} columns={columns} height={220} page={10} resetKey={`${show}:${rows.length}`}
+        actions={(r) => {
+          if (r.kind === 'chunk') {
+            return isExactChunk(r.chunk)
+              ? <ActionLink tone="bad" disabled={busy || preparing} title={why} aria-label={`Remove duplicate chunk ${chunkLabel(r.chunk)}`} onClick={() => void apply([], [r.chunk])}>Remove duplicate</ActionLink>
+              : <ActionLink disabled={busy || preparing} title={why} aria-label={`Merge chunk ${chunkLabel(r.chunk)}`} onClick={() => void apply([], [r.chunk])}>Merge</ActionLink>
+          }
+          const d = r.doc
+          return isFullDup(d)
+            ? <ActionLink tone="bad" disabled={busy || preparing} title={why} aria-label={`Remove duplicate ${d.docName}`} onClick={() => void apply([d], [])}>Remove duplicate</ActionLink>
+            : <ActionLink disabled={busy || preparing} title={why} aria-label={`Merge ${d.docName} with ${d.of}`} onClick={() => onMerge(d)}>Merge</ActionLink>
+        }} />
     </div>
   )
 }
