@@ -179,7 +179,7 @@ def test_projection_is_built_outside_the_lock(monkeypatch):
     emb = DeterministicFakeEmbedding(size=8)
 
     class Store:
-        def snapshot(self, with_vectors=True):
+        def snapshot(self, with_vectors=True, with_documents=True):
             out = {"ids": ["a", "b"], "documents": ["x", "y"], "metadatas": [{"indexed_at": "1"}, {"indexed_at": "1"}]}
             if with_vectors:
                 out["embeddings"] = [emb.embed_query("x"), emb.embed_query("y")]
@@ -204,7 +204,7 @@ def test_invalidate_forces_a_rebuild_even_when_count_and_time_are_unchanged():
     emb = DeterministicFakeEmbedding(size=8)
 
     class Store:
-        def snapshot(self, with_vectors=True):
+        def snapshot(self, with_vectors=True, with_documents=True):
             out = {"ids": ["a", "b"], "documents": ["x", "y"], "metadatas": [{"indexed_at": "1"}, {"indexed_at": "1"}]}
             if with_vectors:
                 out["embeddings"] = [emb.embed_query("x"), emb.embed_query("y")]
@@ -215,3 +215,28 @@ def test_invalidate_forces_a_rebuild_even_when_count_and_time_are_unchanged():
     assert p.get() is first  # cached while (count, newest indexed_at) is unchanged
     p.invalidate()
     assert p.get() is not first
+
+
+def test_built_map_is_saved_and_a_new_projector_reads_it_instead_of_rebuilding(tmp_path):
+    import core.retrieval.projection as proj
+
+    emb = DeterministicFakeEmbedding(size=8)
+    calls = []
+
+    class Store:
+        persist_dir = tmp_path / "chroma"
+
+        def snapshot(self, with_vectors=True, with_documents=True):
+            calls.append(with_vectors)
+            out = {"ids": ["a", "b"], "documents": ["x", "y"], "metadatas": [{"indexed_at": "1"}, {"indexed_at": "1"}]}
+            if with_vectors:
+                out["embeddings"] = [emb.embed_query("x"), emb.embed_query("y")]
+            return out
+
+    first = proj.VectorProjector(Store()).get()
+    assert (tmp_path / "chroma-map.json").is_file() and calls == [False, True]
+    again = proj.VectorProjector(Store())  # a restart: no memory, same data
+    assert again.get().public() == first.public()
+    assert calls == [False, True, False]  # the second one only did the cheap freshness read
+    again.invalidate()
+    assert not (tmp_path / "chroma-map.json").exists()  # a remove or merge drops the saved map too

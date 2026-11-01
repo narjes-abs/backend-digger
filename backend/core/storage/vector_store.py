@@ -8,6 +8,7 @@ reads are not locked (the parallel-write test passes with this scheme).
 """
 
 import threading
+import numpy as np
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ class ChromaVectorStore:
 
             persist_dir = get_settings().db_dir / "chroma"
         Path(persist_dir).mkdir(parents=True, exist_ok=True)
+        self.persist_dir = Path(persist_dir)
         self._lock = threading.Lock()
         self._chroma = Chroma(
             collection_name=collection_name,
@@ -98,10 +100,36 @@ class ChromaVectorStore:
     def count(self) -> int:
         return self._chroma._collection.count()
 
-    def snapshot(self, with_vectors: bool = True) -> dict[str, Any]:
-        """All chunks as {"ids", "documents", "metadatas"[, "embeddings"]}; `with_vectors=False` is the cheap read."""
-        include = ["documents", "metadatas"] + (["embeddings"] if with_vectors else [])
-        return self._chroma._collection.get(include=include)
+    def snapshot(self, with_vectors: bool = True, with_documents: bool = True, page: int = 2000) -> dict[str, Any]:
+        """All chunks as {"ids", "metadatas"[, "documents"][, "embeddings"]}; `with_vectors=False` is the cheap read.
+
+        Vectors are read page by page into one float32 matrix: asking Chroma for all of them at once builds a float64
+        copy several times its size, which does not fit a small container for tens of thousands of chunks.
+        """
+        include = ["metadatas"] + (["documents"] if with_documents else [])
+        if not with_vectors:
+            return self._chroma._collection.get(include=include)
+        total = self._chroma._collection.count()
+        out: dict[str, Any] = {"ids": [], "metadatas": [], "embeddings": np.zeros((0, 0), dtype=np.float32)}
+        if with_documents:
+            out["documents"] = []
+        rows = 0
+        for offset in range(0, total, page):
+            res = self._chroma._collection.get(include=include + ["embeddings"], limit=page, offset=offset)
+            vecs = np.asarray(res["embeddings"], dtype=np.float32)
+            if not len(res["ids"]):
+                break
+            if rows == 0:
+                out["embeddings"] = np.zeros((total, vecs.shape[1]), dtype=np.float32)
+            take = min(len(res["ids"]), total - rows)  # a write between pages can add rows; the matrix keeps the count it was sized for
+            out["embeddings"][rows : rows + take] = vecs[:take]
+            out["ids"] += list(res["ids"])[:take]
+            out["metadatas"] += list(res["metadatas"])[:take]
+            if with_documents:
+                out["documents"] += list(res["documents"])[:take]
+            rows += take
+        out["embeddings"] = out["embeddings"][:rows]
+        return out
 
     def chunks_of(self, doc_id: str) -> dict[str, Any]:
         """The chunks of one document as {"ids", "documents", "metadatas", "embeddings"}, ordered by chunk index."""

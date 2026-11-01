@@ -3,9 +3,12 @@ on the same axes, near-duplicate pairs (cosine >= DUP_THRESHOLD) and nearest-nei
 
 Distances on the map are only a rough picture: two axes keep `explained` of the variance, the rest is dropped."""
 
+import json
+import os
 import threading
 import weakref
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -18,10 +21,12 @@ NEIGHBOUR_K = 4
 NEIGHBOUR_FLOOR = 0.55  # measured on the real stores: top-4 cosines have median ~0.6; 0.55 gives 4.5-5 links per node
 SNIPPET_CHARS = 160
 META_FIELDS = ("source", "type", "team", "status", "api_key", "indexed_at")
-_BLOCK = 1024
+_BLOCK = 512  # rows per similarity block: a block is _BLOCK x n floats, which is what bounds the memory of the scans
 
 
 def _unit(m: np.ndarray) -> np.ndarray:
+    """Unit rows in float32 (embeddings are float32 already; float64 copies of tens of thousands of 1536-d rows would not fit a small container)."""
+    m = np.asarray(m, dtype=np.float32)
     norms = np.linalg.norm(m, axis=-1, keepdims=True)
     return m / np.where(norms == 0, 1.0, norms)
 
@@ -35,7 +40,7 @@ def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD, max_p
     n = len(vectors)
     if n < 2:
         return []
-    u = _unit(np.asarray(vectors, dtype=np.float64))
+    u = _unit(vectors)
     found: list[tuple[int, int, float]] = []
     for start in range(0, n, _BLOCK):
         sims = u[start : start + _BLOCK] @ u.T
@@ -63,7 +68,7 @@ def neighbour_pairs(vectors: np.ndarray, k: int = NEIGHBOUR_K, floor: float = NE
     k = min(k, n - 1)
     if n < 2 or k < 1:
         return []
-    u = _unit(np.asarray(vectors, dtype=np.float64))
+    u = _unit(vectors)
     found: dict[tuple[int, int], float] = {}
     for start in range(0, n, _BLOCK):
         sims = u[start : start + _BLOCK] @ u.T
@@ -84,19 +89,25 @@ def neighbour_pairs(vectors: np.ndarray, k: int = NEIGHBOUR_K, floor: float = NE
 def fit_pca(vectors: np.ndarray) -> dict[str, Any]:
     """PCA on unit vectors. Returns mean, 2 components (2 x d), scale (max |coordinate|, so the map fits -1..1),
     the 2D coordinates and the share of variance the two axes explain (0-1)."""
-    u = _unit(np.asarray(vectors, dtype=np.float64))
+    u = _unit(vectors)
     n, d = u.shape
-    mean = u.mean(axis=0)
-    centred = u - mean
+    mean = u.mean(axis=0, dtype=np.float64)
+    centred = u - mean.astype(np.float32)
     comps = np.zeros((2, d))
     explained = 0.0
     if n >= 2:
-        _, s, vt = np.linalg.svd(centred, full_matrices=False)
-        k = min(2, len(s))
-        comps[:k] = vt[:k]
-        total = float((s**2).sum())
-        explained = float((s[:k] ** 2).sum() / total) if total > 0 else 0.0
-    xy = centred @ comps.T
+        # eigenvectors of the d x d covariance (same axes as the SVD of the centred matrix, without its n x d factor)
+        cov = np.zeros((d, d))
+        for start in range(0, n, 4096):
+            block = centred[start : start + 4096].astype(np.float64)
+            cov += block.T @ block
+        vals, vecs = np.linalg.eigh(cov)
+        order = np.argsort(vals)[::-1]
+        k = min(2, d)
+        comps[:k] = vecs[:, order[:k]].T
+        total = float(np.clip(vals, 0, None).sum())
+        explained = float(np.clip(vals[order[:k]], 0, None).sum() / total) if total > 0 else 0.0
+    xy = centred @ comps.T.astype(np.float32)
     scale = float(np.abs(xy).max()) or 1.0
     return {"mean": mean, "comps": comps, "scale": scale, "xy": xy / scale, "explained": explained}
 
@@ -120,6 +131,19 @@ class Projection:
     def public(self) -> dict[str, Any]:
         return {"points": self.points, "duplicates": self.duplicates, "neighbours": self.neighbours,
                 "explained": round(self.explained, 4)}
+
+
+    def to_json(self, key: tuple[int, str]) -> str:
+        return json.dumps({"key": [key[0], key[1]], "ids": self.ids, "points": self.points, "duplicates": self.duplicates,
+                           "neighbours": self.neighbours, "explained": self.explained, "mean": self.mean.tolist(),
+                           "comps": self.comps.tolist(), "scale": self.scale}, separators=(",", ":"))
+
+    @staticmethod
+    def from_json(text: str) -> tuple["Projection", tuple[int, str]]:
+        d = json.loads(text)
+        proj = Projection(d["ids"], d["points"], d["duplicates"], d["neighbours"], float(d["explained"]),
+                          np.asarray(d["mean"], dtype=np.float64), np.asarray(d["comps"], dtype=np.float64), float(d["scale"]))
+        return proj, (int(d["key"][0]), str(d["key"][1]))
 
 
 def _snippet(text: str) -> str:
@@ -155,11 +179,38 @@ class VectorProjector:
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)  # guards the cache fields only
     _build_lock: threading.Lock = field(default_factory=threading.Lock, init=False)  # one rebuild at a time
 
+    @property
+    def _cache_file(self) -> Path | None:
+        """The built map next to the store's folder (data/db/chroma-map.json), so a restart or a new instance reads it instead of rebuilding."""
+        d = getattr(self.store, "persist_dir", None)
+        return Path(d).parent / f"{Path(d).name}-map.json" if d else None
+
+    def _load_cached(self, key: tuple[int, str]) -> Projection | None:
+        path = self._cache_file
+        try:
+            if path is None or not path.is_file():
+                return None
+            proj, saved = Projection.from_json(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None  # unreadable or half-written: rebuild
+        return proj if saved == key else None
+
+    def _save_cached(self, proj: Projection, key: tuple[int, str]) -> None:
+        path = self._cache_file
+        if path is None:
+            return
+        tmp = path.with_suffix(".tmp")
+        try:
+            tmp.write_text(proj.to_json(key), encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            tmp.unlink(missing_ok=True)  # a failed save only costs a rebuild next time
+
     def get(self) -> Projection:
         """The projection for the store as it is now. The cheap freshness check and the cache swap hold the lock; the
         snapshot, SVD and duplicate scan do not, so callers are not blocked by them. While one caller rebuilds, others
         get the previous projection (or wait for the first one)."""
-        light = self.store.snapshot(with_vectors=False)
+        light = self.store.snapshot(with_vectors=False, with_documents=False)
         key = (len(light["ids"]), max((str((m or {}).get("indexed_at", "")) for m in light["metadatas"]), default=""))
         with self._lock:
             if self._projection is not None and key == self._key:
@@ -171,12 +222,19 @@ class VectorProjector:
             with self._lock:  # a caller that waited may find the work done
                 if self._projection is not None and key == self._key:
                     return self._projection
+            cached = self._load_cached(key)
+            if cached is not None:
+                with self._lock:
+                    self._projection, self._key = cached, key
+                return cached
             full = self.store.snapshot(with_vectors=True)
-            vectors = np.asarray(full["embeddings"], dtype=np.float64) if len(full["ids"]) else np.zeros((0, 0))
+            vectors = np.asarray(full.pop("embeddings"), dtype=np.float32) if len(full["ids"]) else np.zeros((0, 0), dtype=np.float32)
             built = build_projection(full["ids"], vectors, full["documents"], full["metadatas"])
+            del vectors
             built_key = (len(full["ids"]), max((str((m or {}).get("indexed_at", "")) for m in full["metadatas"]), default=""))
             with self._lock:
                 self._projection, self._key = built, built_key
+            self._save_cached(built, built_key)
             return built
         finally:
             self._build_lock.release()
@@ -186,6 +244,9 @@ class VectorProjector:
         metadata without changing (count, newest indexed_at)."""
         with self._lock:
             self._key = None
+        path = self._cache_file
+        if path is not None:
+            path.unlink(missing_ok=True)
 
     def project_query(self, text: str) -> tuple[float, float]:
         """Place a query text on the map axes (one embedding call). Needs at least one chunk."""
