@@ -8,3 +8,5 @@
 .ds-swatchlist__swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 .ds-swatchlist__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ds-swatchlist__meta { flex: none; color: var(--text-muted); font-weight: 300; font-variant-numeric: tabular-nums; }
+.ds-swatchlist__swatch--ring { border: 2px solid; background: transparent; border-radius: 50%; }
+.ds-swatchlist--inline .ds-swatchlist__item { max-width: 100%; }

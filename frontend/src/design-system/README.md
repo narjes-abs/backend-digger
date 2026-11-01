@@ -11,7 +11,7 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 |---|---|---|---|
 | `TileGrid`, `Tile`, `tileAt(start, span, rows?)` | `layout/` | Puzzle grid: stacked < 880 px, 12 columns from 880 px, 3 balanced columns from 1100 px (`balanced`). `mode="spans"` + `tileAt(start, span)` for fixed placement | new (Pipeline, Ingest use it) |
 | `AuthCard`, `authAppearance` | `layout/` | Centres Clerk's `<SignIn/>` / `<SignUp/>` (or a short notice such as a `Callout`) on the app background; `authAppearance` maps Clerk's colours to tokens | new (/sign-in, /sign-up, no-access notice) |
-| `AccessPending` | `layout/` | Friendly "your request is in" card for an account the owner has not approved: icon, short message, three steps (requested / waiting for the owner / start), optional email, one `onCheck` ("Check again") button. Goes inside `AuthCard` | new (waiting page) |
+| `AccessPending` | `layout/` | Friendly "your request is in" card for an account the owner has not approved: icon, short message, three steps (requested / waiting for the owner / start), optional email, an `onCheck` ("Check again") button and an optional `onBack` ("Back to sign in") button. Goes inside `AuthCard` | new (waiting page) |
 | `Hero` | `layout/` | Page opener: small `tag`, `title` (h1), paragraph (`children`), `actions` slot, optional `visual` slot (beside from 760 px of its own width, stacked below) | new (intro page) |
 | `FeatureCard` | `layout/` | One short feature: `title`, text, optional `tone` 1..6 (`--chart-N`, none = accent) for the top bar and icon, optional `icon` slot | new (intro page) |
 | `NumberField`, `CompactRow`, `AdvancedFold`, `InfoIcon` | `forms/` | Compact number fields with faint range, two-per-row layout, "Advanced (n)" fold, "i" help | extracted from `SchemaForm` |
@@ -21,7 +21,10 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | `MetricTile`, `MetricRow` | `data/` | One summary number (label, value, hint, status tone, `children` under the value, `footer` under the hint) in an auto-fitting row | new (Data sources, Overview, Logs) |
 | `SlideText` | `data/` | One line with ellipsis that slides sideways to show the full text while its `.ds-slide-host` row is hovered or focused (used by the chart legend) | new (Evaluation Compare) |
 | `Fold` | `data/` | Collapsed details: muted title, `strong` inside a card, `boxed` for a stand-alone raised box (passes `data-*` and `onToggle`) | new (Overview, Data sources) |
-| `SwatchList` | `data/` | Selectable rows (swatch, name, one tag, one number) whose swatches are the colour key of a chart; multi-select, hover callback, `inline` chips | new (Sources map) |
+| `SwatchList` | `data/` | Selectable rows (swatch, name, one tag, one number) whose swatches are the colour key of a chart; multi-select, hover callback, `inline` chips; item `color` overrides the tone, `swatch` = dot / ring / none | new (Sources map) |
+| `ScatterMap`, `ScatterFilterPanel`, `NO_FILTER`, `toggleFacet` | `data/` | Canvas scatter for thousands of points (`points` with `group`, optional `type` and `status`; `groups` with `colour`, `statuses`, `options`): zoom (wheel, + / - / Reset, double click, zoom box), pan, hover tip, selection (`selectedId` / `onSelect`), colour-by-group legend, group names at cluster centres, dots that scale with zoom; not-healthy statuses are drawn in their own colour (`hollow` = ring); a status may carry `count` to show a number in its chip other than its dots. One `ScatterFilter` (groups, types, statuses, hide healthy) is the single source of truth: pass `filter` + `onFilterChange` to share it with `ScatterFilterPanel` (Type, Category, Status chips as `SwatchList` "name (count)" + hide-healthy `Switch`). Optional `freshIds` rings newly added chunks with a slow pulse (1.4 s, accent ring, still ring with reduced motion; no animation work when empty), optional `focus` `{ id, seq }` centres and zooms on a chunk. Pure maths in `scatter-logic.ts` (`freshPulse`, `centeredView`) | used by Data sources (the chunk map in `MapDiagram`, real chunks, fresh-dot animation) and the synthetic demo `/dev/map-demo` |
+| `Switch` | `forms/` | Small labelled on/off switch (checkbox with `role="switch"`): `label`, `checked`, `onChange(checked)` | new (map filter panel "hide healthy") |
+| `Checkbox` | `forms/` | Labelled checkbox for row selection and select-all: `label` (accessible name, `hideLabel` for table rows), `checked`, `indeterminate`, `onChange(checked)` | new (Data sources duplicate list) |
 | `DetailPanel` | `data/` | Card for one selected item: `title`, small `kind` line, optional `onClose` button, body `children` (bars, text), `footer` slot for chips | new (Sources map) |
 | `NodeChip` | `data/` | Small pill button: colour dot (`tone` 1..6 / ok / warn / bad / muted), `label`, optional `tag` text, `warn` border, optional `onClick` (inert without) | new (Sources map) |
 | `StatusTag` | `data/` | One word of status as a tag (ok / warn / bad / neutral) | new (Sources map) |
@@ -32,7 +35,7 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 | `DeleteConfirm` | `actions/` | Trash icon, arm, Confirm, error line (controlled) | new (Evaluation still uses `RunDeleteControl`) |
 | `ActionLink`, `RowActions`, `actionLinkClass` | `actions/` | Coloured text row actions (`actionLinkClass()` styles a real `<a>` / router `Link` the same) (tone accent / bad / ok / warn, no border), the cell that wraps them; also with `DeleteLink` for deletes. Used through `ScrollList actions` or on their own | new (Ingest rows) |
 | `DeleteLink` | `actions/` | Red text "Delete" that asks in `ConfirmDialog` (owns its dialog state) | new (Evaluation Compare) |
-| `ConfirmDialog` | `actions/` | Modal confirm | moved |
+| `ConfirmDialog` | `actions/` | Modal confirm (`danger` red button, `confirmDisabled` while something loads) | moved |
 | `LineChart`, `BarChart`, `StackedBar`, `Ring`, `Sparkline`, `StageStrip`, `ChartTip`, `Legend` | `charts/` | Charts and hover card; `StageStrip` wraps long stage labels onto two lines (full label in the hover card); `Legend` takes a colour tone, count, or a `faint` / `ring` swatch | moved |
 | `ChartLegend` | `charts/` | Legend that is also the show/hide control: checkbox + colour + name per row, "n of N shown", All / None, scrolls in its own box (any number of series) | new (Evaluation) |
 | `Radar`, `zoomRange`, `MIN_RADAR_AXES` | `charts/` | Radar: axis per metric (needs 3; fewer metrics use `MultiLineChart` or a table), polygon per series, winner glow, dashed yellow minimum, best ring, zoomed rings | new (Evaluation Compare: Winner per phase) |
@@ -49,7 +52,7 @@ No page-local copies of tiles, grids, fields, folds, legends, callouts or delete
 
 ## Tokens (`tokens.css`)
 Surface `--ground --surface --surface-glass --surface-raised --scrim`; edge `--edge --edge-strong --line --glass-edge`; text `--text --text-muted --text-faint`;
-accent `--accent --accent-strong --on-accent`; status `--ok --warn --bad` and text variants `--ok-text --warn-text --bad-text`; charts `--chart-1..6`;
+accent `--accent --accent-strong --on-accent`; status `--ok --warn --bad` and text variants `--ok-text --warn-text --bad-text`; chunk status (map dots) `--status-failed --status-flagged --status-duplicate`; charts `--chart-1..6`;
 shape `--radius-panel --radius-card`; scales (new) `--space-1..6`, `--fs-xs..xl`, `--tile-pad`.
 
 ## Known gaps (not done yet)

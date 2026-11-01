@@ -56,7 +56,7 @@ export function ScrollList<T>(props: ScrollListProps | ScrollListTableProps<T>) 
 
 function Box({ label, moreCount = 0, onMore, busy, height = 420, resetKey, children }: ScrollListProps) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { ref.current?.scrollTo({ top: 0 }) }, [resetKey])
+  useEffect(() => { ref.current?.scrollTo?.({ top: 0 }) }, [resetKey])
   return (
     <div className="dc-scrollbox" ref={ref} style={{ height }} aria-busy={!!busy} tabIndex={0} role="region" aria-label={label}>
       {children}

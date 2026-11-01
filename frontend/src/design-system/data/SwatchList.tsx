@@ -8,6 +8,10 @@ export interface SwatchItem {
   label: string
   /** colour of the swatch (chart token number, status name or 'muted') */
   tone: Tone
+  /** any CSS colour (e.g. `seriesColor(i)` or a token); overrides `tone` */
+  color?: string
+  /** `dot` (default), hollow `ring`, or `none` for a plain chip */
+  swatch?: 'dot' | 'ring' | 'none'
   /** one short status, e.g. a StatusTag */
   tag?: ReactNode
   /** one short number, e.g. "42 chunks" */
@@ -34,7 +38,7 @@ export function SwatchList({ label, items, selected, onToggle, onHover, inline =
         <li key={it.id}>
           <button type="button" className="ds-swatchlist__item" aria-pressed={selected.has(it.id)} onClick={() => onToggle(it.id)}
             onPointerEnter={() => onHover?.(it.id)} onFocus={() => onHover?.(it.id)} onBlur={() => onHover?.(null)}>
-            <span className="ds-swatchlist__swatch" style={{ background: toneVar(it.tone) }} aria-hidden="true" />
+            {it.swatch !== 'none' && <SwatchDot colour={it.color ?? toneVar(it.tone)} ring={it.swatch === 'ring'} />}
             <span className="ds-swatchlist__label">{it.label}</span>
             {it.tag}
             {it.meta !== undefined && <span className="ds-swatchlist__meta">{it.meta}</span>}
@@ -43,4 +47,8 @@ export function SwatchList({ label, items, selected, onToggle, onHover, inline =
       ))}
     </ul>
   )
+}
+
+function SwatchDot({ colour, ring }: { colour: string; ring: boolean }) {
+  return <span className={`ds-swatchlist__swatch${ring ? ' ds-swatchlist__swatch--ring' : ''}`} style={ring ? { borderColor: colour } : { background: colour }} aria-hidden="true" />
 }

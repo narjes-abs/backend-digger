@@ -40,6 +40,9 @@
   --chart-4: #fbbf5a;
   --chart-5: #7dd3c0;
   --chart-6: #fb7185;
+  --status-failed: #ff3b3b;
+  --status-flagged: #ffb800;
+  --status-duplicate: #ff4fd8;
   --run-s: 72%;
   --run-l: 68%;
   --chart-grid: rgba(255, 255, 255, 0.1);
@@ -98,6 +101,9 @@
   --chart-4: #b7791f;
   --chart-5: #0f9b8e;
   --chart-6: #d23a58;
+  --status-failed: #ff3b3b;
+  --status-flagged: #ffb800;
+  --status-duplicate: #ff4fd8;
   --run-s: 62%;
   --run-l: 42%;
   --chart-grid: rgba(40, 50, 110, 0.1);

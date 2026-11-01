@@ -8,12 +8,14 @@ export interface AccessPendingProps {
   /** "Check again" button; omit to hide it */
   onCheck?: () => void
   checking?: boolean
+  /** "Back to sign in" button (e.g. sign out and open the sign-in page); omit to hide it */
+  onBack?: () => void
   /** extra line under the steps */
   children?: ReactNode
 }
 
 /** Friendly "your account is waiting for approval" card: icon, short message, what happens next, one action. Put it inside `AuthCard`. */
-export function AccessPending({ email, onCheck, checking = false, children }: AccessPendingProps) {
+export function AccessPending({ email, onCheck, checking = false, onBack, children }: AccessPendingProps) {
   return (
     <section className="ds-pending" aria-labelledby="ds-pending-title">
       <span className="ds-pending__icon" aria-hidden="true">
@@ -30,9 +32,10 @@ export function AccessPending({ email, onCheck, checking = false, children }: Ac
       </ol>
       {email && <p className="ds-pending__who">Request sent for <strong>{email}</strong></p>}
       {children}
-      {onCheck && (
+      {(onCheck || onBack) && (
         <div className="ds-pending__actions">
-          <button type="button" className="dc-btn dc-btn--primary" disabled={checking} onClick={onCheck}>{checking ? 'Checking…' : 'Check again'}</button>
+          {onCheck && <button type="button" className="dc-btn dc-btn--primary" disabled={checking} onClick={onCheck}>{checking ? 'Checking…' : 'Check again'}</button>}
+          {onBack && <button type="button" className="dc-btn" onClick={onBack}>Back to sign in</button>}
         </div>
       )}
     </section>

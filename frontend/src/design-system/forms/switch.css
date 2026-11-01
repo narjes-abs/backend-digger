@@ -1,0 +1,5 @@
+/* Switch: on/off with a label. Tokens only. */
+.ds-switch { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); color: var(--text-muted); cursor: pointer; }
+.ds-switch__input { width: 30px; height: 18px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.ds-switch__input:disabled { cursor: not-allowed; }
+.ds-switch__input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
