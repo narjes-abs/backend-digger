@@ -28,6 +28,7 @@ from core.agent.answer import (
     build_answer,
     fold_replacements,
     group_label,
+    norm_key,
     match_results,
     scrub,
     wrap_text,
@@ -65,6 +66,7 @@ SCHEMA_TOOL = AgentAnswer.__name__  # the structured final answer arrives as a c
 RETRY_SECONDS = 10  # about what one retry takes (measured live: 10-23 s); no retry starts with less than this left
 MIN_RETRY_TIMEOUT_S = 4.0  # the retry's model call gets the rest of the time budget, but at least this
 UNSURE = "I couldn't confirm an answer from your sources."
+PARTIAL = "Only part of this could be confirmed in your sources."
 
 
 class RetryTimeout(Exception):
@@ -428,6 +430,12 @@ def _set_check(out: Outcome, status: str, attempts: int, reasons: list[str], t_c
               reasons=",".join(reasons) or "-", ms=ms)
 
 
+def _names_any(text: str, keys: list[str]) -> bool:
+    """True when `text` mentions the path of one of the api keys (`POST /v2/gift-cards` -> `/v2/gift-cards`)."""
+    low = text.lower()
+    return any(path in low for path in (norm_key(k).partition(" ")[2] or norm_key(k) for k in keys) if path.startswith("/"))
+
+
 def _on_fail(answer: AgentAnswer, result: CheckResult, results: list[ResultData], settings: Settings,
              weak: bool) -> AnswerData:
     """The answer still fails: `partial` keeps only the items that match a result (and missing-API items), drops
@@ -452,11 +460,14 @@ def _on_fail(answer: AgentAnswer, result: CheckResult, results: list[ResultData]
         else:
             dropped.append(it.api_key or it.label)
     not_covered = [clean(n) for n in answer.not_covered]
+    headline = clean(answer.headline)
     if dropped:
         not_covered.append("Not found in the results: " + ", ".join(dropped) + ".")
+        if _names_any(headline, dropped):  # the headline must not recommend what the list below says was not found
+            headline = PARTIAL
     if "weak_results" in result.reasons:
         not_covered.append("The search found only weak matches for this question.")
-    fixed = answer.model_copy(update={"headline": clean(answer.headline) or UNSURE, "items": keep,
+    fixed = answer.model_copy(update={"headline": headline or UNSURE, "items": keep,
                                       "warnings": [clean(w) for w in answer.warnings],
                                       "not_covered": [n for n in not_covered if n],
                                       "choices": [clean(c) for c in answer.choices]})

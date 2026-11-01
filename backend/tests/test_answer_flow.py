@@ -463,3 +463,17 @@ def test_partial_keeps_items_that_name_no_api_when_retrieval_was_strong():
         _events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
         assert [i.label for i in out.final.items] == expected
         assert ("Not found in the results: POST /v2/gift-cards." in out.final.not_covered) == strong
+
+
+def test_partial_headline_does_not_name_an_endpoint_the_list_says_was_not_found():
+    from core.agent.answer import AgentAnswer
+    from core.agent.runtime import AgentRuntime
+    from core.agent.turn import PARTIAL, Draft, Emitter, Found, Turn, check_and_retry
+
+    cards = _result("GET /v2/payments/cards", 0.9, "c")
+    ans = AgentAnswer(kind="question", headline="Use POST /v2/gift-cards to sell a card.", items=[
+        {"label": "Cards", "api_key": "GET /v2/payments/cards"}, {"label": "Gift", "api_key": "POST /v2/gift-cards"}])
+    turn = Turn(Emitter("s-head"), found=Found(results=[cards]))
+    _events, out = drain(check_and_retry(turn, Draft(ans), "q", AgentRuntime(agent=None), settings(answer_max_attempts=1)))
+    assert out.final.headline == PARTIAL
+    assert "Not found in the results: POST /v2/gift-cards." in out.final.not_covered
