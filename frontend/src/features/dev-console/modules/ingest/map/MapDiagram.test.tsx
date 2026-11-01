@@ -31,9 +31,9 @@ describe('MapDiagram (mocked payload)', () => {
     const h = renderToStaticMarkup(<MapDiagram map={mapOf(points, [{ a: 'c1', b: 'c3', cosine: 0.99 }])} dupDocs={dupDocs} onRemoveDuplicate={() => undefined} busy />)
     expect(h).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Remove duplicate readme.md"/)
   })
-  it('selects the focused chunk (detail panel is shown after the effect, so the static markup starts with the empty hint)', () => {
+  it('shows no detail panel until a chunk is selected (the focus is applied after the effect)', () => {
     const h = renderToStaticMarkup(<MapDiagram map={mapOf(points)} focus="c2" />)
-    expect(h).toContain('Click a dot to see')
+    expect(h).not.toContain('Chunk detail')
   })
   it('says how many chunks are shown when it samples', () => {
     const many = Array.from({ length: MAX_POINTS + 10 }, (_, i) => pt(i, `f/d${i % 40}.json`))

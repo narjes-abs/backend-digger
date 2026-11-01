@@ -117,7 +117,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
         <div className="md-main">
           <ScatterMap points={model.points} groups={model.groups} types={model.types} statuses={model.statuses} options={OPTIONS} label="Chunk map"
             filter={filter} onFilterChange={setFilter} selectedId={selFlag ? FLAG_DOT + flagKey(selFlag) : selectedId} onSelect={select} freshIds={freshIds} focus={focusReq} />
-          <DetailPanel title={selFlag ? `${shortPath(selFlag.file)} · chunk ${selFlag.chunk_index ?? '–'}` : sel ? sel.id : 'Chunk detail'} kind={selFlag ? 'flagged chunk' : sel ? 'chunk' : undefined} onClose={sel || selFlag ? () => select(null) : undefined} closeLabel="Clear focus" aria-label="Chunk detail">
+          {(sel || selFlag) && <DetailPanel title={selFlag ? `${shortPath(selFlag.file)} · chunk ${selFlag.chunk_index ?? '–'}` : sel ? sel.id : 'Chunk detail'} kind={selFlag ? 'flagged chunk' : sel ? 'chunk' : undefined} onClose={sel || selFlag ? () => select(null) : undefined} closeLabel="Clear focus" aria-label="Chunk detail">
             {selFlag ? (
               <>
                 <div className="md-badges"><span className="dc-tag" title={selFlag.file}>{selFlag.file}</span><span className="dc-tag dc-tag--warn">{ruleLabel(selFlag.rule)}</span></div>
@@ -149,7 +149,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
                 )}
               </>
             )}
-          </DetailPanel>
+          </DetailPanel>}
         </div>
       </div>
       {showFlagged && <FlaggedList flags={flags} selectedKey={selFlag ? flagKey(selFlag) : null} onSelect={selectFlag} busy={busy} onAct={onFlagAct} />}
