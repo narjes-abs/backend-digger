@@ -115,7 +115,7 @@ export default function DevConsole() {
                 <button key={t.id} type="button" className="dc-seg__btn" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>{t.label}</button>
               ))}
             </div>
-            <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmReset(true)}>Reset demo data</button>
+            {!import.meta.env.PROD && <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmReset(true)}>Reset demo data</button>}
             <Link to="/" className="dc-btn dc-btn--sm">Open chat</Link>
             <UserButton />
           </div>
