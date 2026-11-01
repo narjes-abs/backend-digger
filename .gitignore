@@ -43,3 +43,7 @@ brag-output-*/
 .vercel/
 .vercel
 .env*
+
+# data baked into the backend image (scripts/make-deploy-seed.sh); only the folder itself is tracked
+deploy-seed/*
+!deploy-seed/.gitkeep

@@ -2,6 +2,8 @@
 !Dockerfile
 !backend/
 !backend/**
+!deploy-seed/
+!deploy-seed/**
 backend/.venv/
 **/__pycache__/
 backend/tests/
