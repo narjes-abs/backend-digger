@@ -19,6 +19,7 @@ type Queued = IngestInput & { file: File }
 
 export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props) {
   const real = !!onStartFiles
+  const showMock = real && !import.meta.env.PROD // Feed mock spends model money and its files are lost on a restart: local only
   const [queue, setQueue] = useState<Queued[]>([])
   const [over, setOver] = useState(false)
   const [slow, setSlow] = useState(false) // slow motion: only waiting time between steps; kept in this component only
@@ -102,7 +103,7 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
         <div className="dc-row">
           <button type="button" className="dc-btn dc-btn--primary" disabled={busy || queue.length === 0 || (real && unsupported.length > 0)} onClick={() => { if (onStartFiles) onStartFiles(queue.map((q) => q.file), slow); else onStart(queue); setQueue([]) }}>Start ingest</button>
           {!real && <button type="button" className="dc-btn" disabled={busy} onClick={onDemo}>Run demo files</button>}
-          {real && <>
+          {showMock && <>
             <button type="button" className="dc-btn ingest-feed" disabled={busy || feeding} onClick={() => void feedMockData()}>{feeding ? 'Generating mock data…' : 'Feed mock'}</button>
             <label className="ingest-filter">Buggy chance
               <input className="dc-input ingest-pct" type="number" inputMode="numeric" min={0} max={100} step={1} value={buggy} disabled={feeding} aria-label="Buggy chance in percent" onChange={(e) => setBuggy(e.target.value)} onBlur={() => setBuggy(String(clampPercent(buggy)))} />%
@@ -113,8 +114,8 @@ export function AddData({ busy, onStart, onDemo, onAddUrl, onStartFiles }: Props
           <label className="ingest-filter"><input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion (so you can watch the run)</label>
           <p className="ingest-msg dc-muted">Only adds waiting time between steps, no extra cost.</p>
         </div>}
-        {real && mockMsg && <Callout compact tone={mockMsg.tone} role={mockMsg.tone === 'bad' ? 'alert' : 'status'}>{mockMsg.text}</Callout>}
-        {real && feeding && <p className="ingest-msg dc-muted" role="status">Generating mock data…</p>}
+        {showMock && mockMsg && <Callout compact tone={mockMsg.tone} role={mockMsg.tone === 'bad' ? 'alert' : 'status'}>{mockMsg.text}</Callout>}
+        {showMock && feeding && <p className="ingest-msg dc-muted" role="status">Generating mock data…</p>}
       </div>
       {!real && <form className="ingest-form" onSubmit={submitUrl} noValidate>
         <label className="dc-field">Kind
