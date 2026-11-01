@@ -137,6 +137,7 @@ def build_projection(ids: list[str], vectors: np.ndarray, documents: list[str], 
         points.append({
             "id": id_, "x": round(float(fit["xy"][i, 0]), 5), "y": round(float(fit["xy"][i, 1]), 5),
             **{f: (str(meta[f]) if meta.get(f) not in (None, "") else None) for f in META_FIELDS},
+            "chunk_index": meta["chunk_index"] if isinstance(meta.get("chunk_index"), int) and not isinstance(meta.get("chunk_index"), bool) else None,
             "snippet": _snippet(documents[i]),
         })
     dups = [{"a": ids[i], "b": ids[j], "cosine": round(c, 4)} for i, j, c in duplicate_pairs(vectors)]
@@ -179,6 +180,12 @@ class VectorProjector:
             return built
         finally:
             self._build_lock.release()
+
+    def invalidate(self) -> None:
+        """Forget the cached map: the next `get` rebuilds it. Called after a remove or merge, which can change chunk ids or
+        metadata without changing (count, newest indexed_at)."""
+        with self._lock:
+            self._key = None
 
     def project_query(self, text: str) -> tuple[float, float]:
         """Place a query text on the map axes (one embedding call). Needs at least one chunk."""

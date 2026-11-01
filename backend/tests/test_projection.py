@@ -92,6 +92,12 @@ def test_points_have_fields_and_short_snippet():
     assert proj.points[1]["source"] is None
 
 
+def test_points_carry_chunk_index_when_it_is_a_number():
+    proj = build_projection(["a", "b", "c", "d"], np.eye(4), ["t"] * 4,
+                            [{"chunk_index": 7}, {"chunk_index": 0}, {"chunk_index": "x"}, {}])
+    assert [p["chunk_index"] for p in proj.points] == [7, 0, None, None]
+
+
 def test_projector_caches_until_the_index_changes(tmp_data_dir):
     store = ChromaVectorStore(DeterministicFakeEmbedding(size=16), tmp_data_dir / "c", "tmp_vecs")
     docs = [Document(page_content=f"chunk {i}", metadata={"source": "a", "indexed_at": "2026-01-01"}) for i in range(4)]
@@ -190,3 +196,22 @@ def test_projection_is_built_outside_the_lock(monkeypatch):
     monkeypatch.setattr(proj, "build_projection", spy)
     assert p.get().ids == ["a", "b"] and held == [False]
     assert p.get() is p.get() and held == [False]  # cached
+
+
+def test_invalidate_forces_a_rebuild_even_when_count_and_time_are_unchanged():
+    from core.retrieval import projection as proj
+
+    emb = DeterministicFakeEmbedding(size=8)
+
+    class Store:
+        def snapshot(self, with_vectors=True):
+            out = {"ids": ["a", "b"], "documents": ["x", "y"], "metadatas": [{"indexed_at": "1"}, {"indexed_at": "1"}]}
+            if with_vectors:
+                out["embeddings"] = [emb.embed_query("x"), emb.embed_query("y")]
+            return out
+
+    p = proj.VectorProjector(Store())
+    first = p.get()
+    assert p.get() is first  # cached while (count, newest indexed_at) is unchanged
+    p.invalidate()
+    assert p.get() is not first

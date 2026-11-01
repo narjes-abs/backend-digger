@@ -11,6 +11,7 @@ from core.ingest.errors import path_safe
 from core.ingest.quarantine import name_variants
 from core.ingest.raw_store import DEFAULT_CATEGORY, existing_raw, raw_relative
 from core.logs.reader import find_entries
+from core.privacy import scrub
 from core.storage import SQLiteRecordStore
 
 _ORDER = {"failed": 0, "flagged": 1, "indexed": 2}
@@ -91,3 +92,28 @@ def list_feeds(records: SQLiteRecordStore, limit: int = 20, offset: int = 0, fil
             "files": files[:files_limit],
         })
     return feeds
+
+
+def current_flags(records: SQLiteRecordStore) -> list[dict[str, Any]]:
+    """Safety-scan flags that still describe the indexed chunks: one row per (file, chunk, rule).
+
+    A flagged chunk is held out of the index (see quarantine), so flags are per chunk, not per file. Flags of an older run
+    are stale once a later run chunked the same file again (a skipped "unchanged" run does not count): only the flags of
+    each file's latest chunking run are returned, in file and chunk order. The excerpt is scrubbed of home-folder paths.
+    """
+    started = {r["run_id"]: r["started_at"] for r in records.query("ingest_runs")}
+    latest: dict[str, str] = {}
+    for st in records.query("ingest_stages", {"stage": "chunking"}):
+        run_id, name = st["run_id"], st["file"]
+        if st.get("message") == "unchanged" or run_id not in started:
+            continue
+        if name not in latest or started[run_id] > started[latest[name]]:
+            latest[name] = run_id
+    rows = [
+        {"file": f["file"], "chunk_index": f["chunk_index"], "location": f["location"], "rule": f["rule"],
+         "excerpt": scrub(f["excerpt"] or ""), "run_id": f["run_id"]}
+        for f in records.query("ingest_flags")
+        if latest.get(f["file"]) == f["run_id"]
+    ]
+    rows.sort(key=lambda r: (r["file"], -1 if r["chunk_index"] is None else r["chunk_index"], r["rule"]))
+    return rows

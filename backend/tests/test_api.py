@@ -205,6 +205,13 @@ def test_feeds_shape_newest_first_and_category(feeds_client):
     assert by["my doc.md"]["failed_dir"] == "failed/r2/my_doc.md"
 
 
+def test_flags_endpoint_lists_flagged_chunks(feeds_client):
+    r = feeds_client.get("/ingest/flags")
+    assert r.status_code == 200
+    assert r.json() == [{"file": "my doc.md", "chunk_index": 0, "location": "x", "rule": "instruction_override",
+                         "excerpt": "e", "run_id": "r2"}]
+
+
 def test_feeds_log_line_lookup(feeds_client):
     by = {x["name"]: x for x in feeds_client.get("/ingest/feeds").json()[0]["files"]}
     assert by["a.md"]["log_line"] == 3  # not the "stage done" line, not run r1's line

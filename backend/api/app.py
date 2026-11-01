@@ -31,7 +31,7 @@ from core.eval.run_store import EvalRunStore
 from core.eval.runner import EvalConfig, RunLimitError, cancel_run, start_run
 from core.eval.testset import TestItem, load_testset, save_testset
 from core.ingest.failed import list_failed
-from core.ingest.feeds import list_feeds
+from core.ingest.feeds import current_flags, list_feeds
 from core.ingest.reindex import fail_stale_runs
 from core.logs import get_logger, log_event
 from core.logs.run_context import bind_iter
@@ -150,6 +150,11 @@ def create_app() -> FastAPI:
         files_limit: int = Query(50, ge=1, le=1000),
     ):
         return list_feeds(request.app.state.records, limit, offset, files_limit)
+
+    @app.get("/ingest/flags", dependencies=DEV)
+    def ingest_flags(request: Request):
+        """Read-only: the chunks the safety scan flagged and held out of the index (file, chunk_index, rule, excerpt)."""
+        return current_flags(request.app.state.records)
 
     @app.get("/ingest/failed", dependencies=DEV)
     def ingest_failed(request: Request):

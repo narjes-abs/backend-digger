@@ -23,6 +23,11 @@ from core.ingest.catalog import (
 )
 from core.ingest.live import Job, LiveRuns, replay_events
 from core.ingest.loaders import LOADERS
+from core.ingest.flags import FlagError, delete_flag, release_flag
+from core.ingest.loaders._common import make_doc_id
+from core.ingest.merge import MergeError, merge_documents, plan_merge
+from core.ingest.pipeline import _doc_lock
+from core.retrieval.projection import get_projector
 from core.ingest.reindex import ReindexRejected, discard_jobs, plan_reindex, staging_dir
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
@@ -39,6 +44,23 @@ class ReindexRequest(BaseModel):
     files: list[str] | None = Field(default=None, max_length=5000)  # document names, as shown in the tables
     force: bool = False
     slow: bool = False  # slow motion: wait between steps so the run can be watched
+
+
+class MergeCounts(BaseModel):
+    chunks_moved: int = Field(ge=0)
+    chunks_dropped: int = Field(ge=0)
+
+
+class FlagRef(BaseModel):
+    file: str = Field(min_length=1, max_length=500)  # document name, as listed by GET /ingest/flags
+    chunk_index: int = Field(ge=0)
+
+
+class MergeRequest(BaseModel):
+    keep_id: str
+    drop_id: str
+    dry_run: bool = True  # preview: counts only, nothing is written
+    expected: MergeCounts | None = None  # a real merge must echo the counts of the preview it was confirmed on
 
 
 def _live(request: Request) -> LiveRuns:
@@ -187,6 +209,77 @@ def delete_document(doc_id: str, request: Request):
     if doc is not None and doc["source"] in _live(request).active_files():
         raise HTTPException(409, f"{doc['source']} is being indexed right now; remove it when the run has finished.")
     result = remove_document(doc_id, state.records, state.stores.vector, state.stores.keyword)
+    get_projector(state.stores.vector).invalidate()  # the map must not show the removed chunks
     if result is None:
         raise HTTPException(404, "Document not found")
     return result
+
+
+@router.post("/documents/merge")
+def merge(body: MergeRequest, request: Request):
+    """Keep one document, drop the other: its duplicate chunks go, its unique chunks move to the kept document."""
+    if not (valid_doc_id(body.keep_id) and valid_doc_id(body.drop_id)):
+        raise HTTPException(404, "Document not found")
+    if not body.dry_run and body.expected is None:
+        raise HTTPException(422, "Preview first: send `expected` with the chunks_moved and chunks_dropped it returned.")
+    state = request.app.state
+    for doc_id in (body.keep_id, body.drop_id):
+        doc = state.records.get("documents", doc_id)
+        if doc is not None and doc["source"] in _live(request).active_files():
+            raise HTTPException(409, f"{doc['source']} is being indexed right now; merge when the run has finished.")
+    locks = [_doc_lock(i) for i in sorted({body.keep_id, body.drop_id})]
+    for lock in locks:
+        if not lock.acquire(blocking=False):
+            raise HTTPException(409, "A document is being written right now; try again in a moment.")
+    try:
+        try:
+            plan, keep_chunks, drop_chunks = plan_merge(body.keep_id, body.drop_id, state.records, state.stores.vector)
+        except MergeError as e:
+            raise HTTPException(404 if e.code == "not_found" else 422, str(e)) from e
+        counts = plan.counts()
+        if body.dry_run:
+            return {"dry_run": True, **counts}
+        if (body.expected.chunks_moved, body.expected.chunks_dropped) != (counts["chunks_moved"], counts["chunks_dropped"]):
+            raise HTTPException(409, "The documents changed since the preview. Preview again.")
+        try:
+            result = merge_documents(plan, keep_chunks, drop_chunks, state.records, state.stores.vector, state.stores.keyword)
+            get_projector(state.stores.vector).invalidate()
+        except Exception as e:
+            get_projector(state.stores.vector).invalidate()
+            raise HTTPException(500, f"The merge stopped half way; {plan.drop_name} is still there and running the merge again finishes it.") from e
+        return {"dry_run": False, **result}
+    finally:
+        for lock in locks:
+            lock.release()
+
+
+def _flag_action(body: FlagRef, request: Request, act):
+    state = request.app.state
+    if body.file in _live(request).active_files():
+        raise HTTPException(409, f"{body.file} is being indexed right now; try again when the run has finished.")
+    lock = _doc_lock(make_doc_id(body.file))
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "A document is being written right now; try again in a moment.")
+    try:
+        result = act(state)
+        get_projector(state.stores.vector).invalidate()
+        return result
+    except FlagError as e:
+        raise HTTPException(404 if e.code == "not_found" else 409 if e.code == "stale" else 422, str(e)) from e
+    finally:
+        lock.release()
+
+
+@router.post("/flags/release")
+def release_flagged(body: FlagRef, request: Request):
+    """Put one flagged chunk into the index anyway (the owner judged it safe)."""
+    def act(state):
+        embeddings = getattr(state, "ingest_embeddings", None) or state.stores.vector._chroma.embeddings
+        return release_flag(body.file, body.chunk_index, state.records, state.stores.vector, state.stores.keyword, embeddings)
+    return _flag_action(body, request, act)
+
+
+@router.post("/flags/delete")
+def delete_flagged(body: FlagRef, request: Request):
+    """Drop one flagged chunk: its flag is cleared, it stays out of the index."""
+    return _flag_action(body, request, lambda state: delete_flag(body.file, body.chunk_index, state.records))
