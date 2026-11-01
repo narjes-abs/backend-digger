@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!backend/
+!backend/**
+backend/.venv/
+**/__pycache__/
+backend/tests/
+**/.env*

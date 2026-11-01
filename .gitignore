@@ -34,3 +34,12 @@ graphify-out/.graphify_root
 
 # demo-data backups
 data/.backup-*/
+
+# brag video output
+brag-output/
+brag-output-*/
+
+# Vercel link folder
+.vercel/
+.vercel
+.env*

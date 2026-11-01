@@ -1,8 +1,8 @@
 # Tooling and generated folders are not part of the project knowledge
 .claude/
-_bmad/
+/_bmad/
 .taste-skill/
-graphify-out/
+/graphify-out/
 skills-lock.json
 .DS_Store
 # Copies and outputs built from docs/diagrams/model/system.yaml (the model itself is indexed)
@@ -10,3 +10,18 @@ docs/diagrams/model/.snapshot/
 docs/diagrams/views/
 # Reference screenshots: indexed for search, still kept out of git
 !design/reference/
+# Everything under data/ comes from user input or is made from it (uploads, chunks, vectors, databases, logs, eval runs): variable, not base project
+data/*
+!data/README.md
+# Sample user uploads used by tests, planning output and rendered images: not base project knowledge
+backend/tests/fixtures/
+/_bmad-output/
+docs/images/how-it-works.png
+/mocks/
+# Mock/demo code stays in the app but is not base project knowledge
+/backend/mockgen/
+mockgen.py
+test_mockgen.py
+*-mock.ts
+mock-logs.ts
+MockIngest.tsx
