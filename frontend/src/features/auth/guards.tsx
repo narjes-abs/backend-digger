@@ -5,13 +5,13 @@ import { Link, Navigate } from 'react-router-dom'
 import { AccessPending, AuthCard, Callout, actionLinkClass } from '../../design-system'
 import { roleOf } from './auth-logic'
 
-/** Signed-out visitors go to /sign-in; an account the owner has not approved yet waits; `role="developer"` also needs that role. */
+/** Signed-out visitors go to the homepage (the intro page, which links to sign-in); an account the owner has not approved yet waits; `role="developer"` also needs that role. */
 export function RequireAuth({ role, children }: { role?: 'developer'; children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth()
   const { user } = useUser()
   const [checking, setChecking] = useState(false)
   if (!isLoaded) return null
-  if (!isSignedIn) return <Navigate to="/sign-in" replace />
+  if (!isSignedIn) return <Navigate to="/" replace />
   const mine = roleOf(user?.publicMetadata)
   if (mine === 'pending') {
     return (
