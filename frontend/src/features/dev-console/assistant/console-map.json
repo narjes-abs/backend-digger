@@ -293,7 +293,7 @@
     {
      "id": "pipeline-readonly",
      "label": "Read-only banner",
-     "description": "Shown for the default profile, which follows backend/.env; Duplicate to edit."
+     "description": "Shown for the default profile, which follows the server settings; Duplicate to edit."
     },
     {
      "id": "pipeline-flow",

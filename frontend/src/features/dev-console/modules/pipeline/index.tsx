@@ -124,7 +124,7 @@ function Editor({ api, schema, initialProfiles }: { api: PipelineApi; schema: Pi
 
   const notesEl = readOnly ? (
         <Callout icon="&#128274;" data-assist-id="pipeline-readonly" role="status" actions={<button type="button" className="dc-btn dc-btn--primary" onClick={() => { void duplicate() }} disabled={busy}>Duplicate to edit</button>}>
-          Default follows backend/.env: it is read-only. Duplicate it to edit.
+          Default follows the server settings: it is read-only. Duplicate it to edit.
         </Callout>
       ) : (
         <p className="dc-faint pipeline-saved">

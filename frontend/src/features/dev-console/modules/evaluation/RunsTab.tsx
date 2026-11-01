@@ -179,7 +179,7 @@ function NewRun({ questions, busy, onStarted }: { questions: number; busy: boole
             </div>
           </fieldset>
           <label className="dc-field">Max cost (USD)
-            <NumberField value={state.maxCostUsd} onChange={(value) => dispatch({ type: 'maxCost', value })} min={0} step={0.1} placeholder="Default" aria-label="Max cost (USD)" />
+            <NumberField value={state.maxCostUsd} onChange={(value) => dispatch({ type: 'maxCost', value })} min={0} step={0.01} placeholder="Default" aria-label="Max cost (USD)" />
             <span className="dc-faint">Stops the run when the spend reaches this. Empty uses the default cap.</span>
           </label>
         </div>

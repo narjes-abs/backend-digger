@@ -3,8 +3,9 @@ import { DEV_API_URL, devApiEnabled } from './dev-real'
 
 export type BackendStatus = 'checking' | 'online' | 'offline'
 
-/** Asks GET /health once; false when it answers badly, is unreachable, takes longer than `timeoutMs`, or `signal` aborts. */
-export async function pingBackend(signal?: AbortSignal, timeoutMs = 4000): Promise<boolean> {
+/** Asks GET /health once; false when it answers badly, is unreachable, takes longer than `timeoutMs`, or `signal` aborts.
+ * The default allows a cold start of a scaled-to-zero backend (several seconds), so an idle live site is not shown as offline. */
+export async function pingBackend(signal?: AbortSignal, timeoutMs = 20000): Promise<boolean> {
   const ctl = new AbortController()
   const abort = () => ctl.abort()
   signal?.addEventListener('abort', abort)
