@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { UserButton, useUser } from '@clerk/react'
 import { roleOf } from '../auth/auth-logic'
 import type { CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { canPickScenario, getScenario, SCENARIO_NAMES } from '../../api/client'
+import { canPickScenario, SCENARIO_NAMES } from '../../api/client'
 import type { ScenarioName } from '../../api/client'
 import type { FieldSpec, HeaderSpec, RequestSpec, ResponseSpec, ResultData } from '../../api/types'
 import { GraphCanvas } from './graph/GraphCanvas'
@@ -16,6 +16,11 @@ import type { ThemeId } from '../../styles/themes'
 import './chat-page.css'
 
 const BASE_URL = 'https://api.example.com'
+/** Second starter on the empty chat: a feature that is partly covered, so the gap tool (suggest_missing_api) runs. */
+const SUGGEST_QUESTION = "We want to charge a customer's saved card later and text them a receipt. Which APIs cover this, and what is missing?"
+/** Starters on the empty chat, each checked against the local data (see the label for what its answer shows). */
+const TRY_QUESTION = 'Which endpoints set, get and delete a webhook, and what do they return?' // 5 APIs, 3 with responses (one with 4)
+const TRY_VAGUE_QUESTION = 'How do we fetch cards?' // a vague question: finds the cards endpoints (3 APIs)
 const WIDTH_KEY = 'backend-digger-panel-width'
 const PANEL_DEFAULT = 440
 const PANEL_MIN = 360
@@ -75,7 +80,7 @@ export function ChatPage() {
   const isDeveloper = roleOf(user?.publicMetadata) === 'developer'
   const {
     scenario, messages, results, brainState, progress, loading, followUps, draft, leaves, activeLeafId, selectedResultId, activeResult,
-    send, rate, setDraft, selectLeaf, selectResult, clearSelection: clearSession, changeScenario: switchScenario,
+    send, rate, setDraft, selectLeaf, selectResult, clearSelection: clearSession, changeScenario: switchScenario, newChat,
   } = useChatSession()
   const [theme, setTheme] = useState<ThemeId>(readTheme)
   const [zoom, setZoom] = useState(1)
@@ -85,6 +90,7 @@ export function ChatPage() {
   const [resizing, setResizing] = useState(false)
   const drag = useRef<{ x: number; w: number } | null>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
+  const panelView = useRef<HTMLDivElement>(null)
 
   useEffect(() => saveTheme(theme), [theme])
 
@@ -147,6 +153,14 @@ export function ChatPage() {
     [selectResult],
   )
 
+  /** Back to the opening card: also puts the page-local view (zoom, copied tag, panel scroll) back as on first load. */
+  const backToStart = () => {
+    newChat()
+    setZoom(1)
+    setCopied(false)
+    panelView.current?.scrollTo({ top: 0 })
+  }
+
   const changeScenario = (name: ScenarioName) => {
     switchScenario(name)
     setCopied(false)
@@ -167,7 +181,6 @@ export function ChatPage() {
     }
   }
 
-  const sampleQuestion = getScenario(scenario).question
   const hasAnswer = messages.length > 0
 
   return (
@@ -179,6 +192,7 @@ export function ChatPage() {
             <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
           <span>Backend Digger</span>
+          {messages.length > 0 && <button type="button" className="topbar__start" onClick={backToStart}>&larr; Back to start</button>}
         </div>
 
         <div className="topbar__tools" role="group" aria-label="View">
@@ -242,26 +256,33 @@ export function ChatPage() {
             onKeyDown={onHandleKey}
             onDoubleClick={() => setWidth(PANEL_DEFAULT)}
           />
-          <div className="panel__view">
+          <div className="panel__view" ref={panelView}>
             {activeResult ? (
               <DetailView
                 result={activeResult}
                 allResults={results}
                 copied={copied}
                 onBack={clearSelection}
+                onStart={backToStart}
                 onPick={handleSelectResult}
                 onCopy={() => void copyCurl(activeResult)}
               />
             ) : (
-              <AnswerView
-                results={results}
-                leafCount={leaves.length}
-                brainState={brainState}
-                loading={loading}
-                hasAnswer={hasAnswer}
-                sampleQuestion={sampleQuestion}
-                onSample={() => void send(sampleQuestion)}
-              />
+              <>
+                {hasAnswer && (
+                  <div className="detail-top"> {/* visible from the first question on, also while it loads */}
+                    <button type="button" className="back" onClick={backToStart}>&larr; Back to start</button>
+                  </div>
+                )}
+                <AnswerView
+                  results={results}
+                  leafCount={leaves.length}
+                  brainState={brainState}
+                  loading={loading}
+                  hasAnswer={hasAnswer}
+                  onAsk={(q) => void send(q)}
+                />
+              </>
             )}
           </div>
 
@@ -324,11 +345,10 @@ interface AnswerViewProps {
   brainState: BrainState
   loading: boolean
   hasAnswer: boolean
-  sampleQuestion: string
-  onSample(): void
+  onAsk(question: string): void
 }
 
-function AnswerView({ results, leafCount, brainState, loading, hasAnswer, sampleQuestion, onSample }: AnswerViewProps) {
+function AnswerView({ results, leafCount, brainState, loading, hasAnswer, onAsk }: AnswerViewProps) {
   if (!hasAnswer) {
     return (
       <div className="card card--intro">
@@ -338,7 +358,11 @@ function AnswerView({ results, leafCount, brainState, loading, hasAnswer, sample
           sources they come from and any gaps.
         </p>
         <p className="intro__lead">Ask how to create a PayPal order, or which headers a PSD2 payment initiation needs.</p>
-        <button type="button" className="chip" onClick={onSample}>Try: {sampleQuestion}</button>
+        <ul className="chips" aria-label="Example questions">
+          <li><button type="button" className="chip" onClick={() => onAsk(TRY_QUESTION)}>Try complex: {TRY_QUESTION}</button></li>
+          <li><button type="button" className="chip" onClick={() => onAsk(TRY_VAGUE_QUESTION)}>Try vague: {TRY_VAGUE_QUESTION}</button></li>
+          <li><button type="button" className="chip" onClick={() => onAsk(SUGGEST_QUESTION)}>Try suggest: {SUGGEST_QUESTION}</button></li>
+        </ul>
       </div>
     )
   }
@@ -382,6 +406,7 @@ interface DetailViewProps {
   allResults: ResultData[]
   copied: boolean
   onBack(): void
+  onStart(): void
   onPick(id: string): void
   onCopy(): void
 }
@@ -395,7 +420,7 @@ function Meter({ score }: { score: number }) {
   )
 }
 
-function DetailView({ result, allResults, copied, onBack, onPick, onCopy }: DetailViewProps) {
+function DetailView({ result, allResults, copied, onBack, onStart, onPick, onCopy }: DetailViewProps) {
   const info = groupInfo(result.group)
   const isSuggested = result.group === 'suggested'
   const near = (result.suggestion?.near ?? []).map((id) => allResults.find((r) => r.id === id)).filter((r): r is ResultData => !!r)
@@ -403,7 +428,10 @@ function DetailView({ result, allResults, copied, onBack, onPick, onCopy }: Deta
   return (
     <>
       <div className="detail-top">
-        <button type="button" className="back" onClick={onBack}>&larr; Back to answer</button>
+        <div className="detail-top__row">
+          <button type="button" className="back" onClick={onBack}>&larr; Back to answer</button>
+          <button type="button" className="back" onClick={onStart}>&larr; Back to start</button>
+        </div>
       </div>
 
       <div className="card">

@@ -17,13 +17,13 @@ export const TILES = [
 export const CHAT = {
   tag: 'For users',
   title: 'Ask what you would ask a colleague.',
-  text: 'In plain words. From finding an endpoint to the headers it needs.',
+  text: 'Whether you write code or never have: ask in plain words, from a vague question to an API that does not exist yet.',
   rows: [
-    { label: 'Find an API', text: 'How do I create an order in the PayPal Checkout Orders v2 API?' },
-    { label: 'Headers', text: 'How does a TPP initiate a SEPA credit transfer in the PSD2 API, and which headers are mandatory?' },
-    { label: 'Next step', text: 'Which endpoint authorizes the payment for a PayPal order?' },
-    { label: 'Guides', text: 'What is the XS2A SPI Developer Guide for?' },
-    { label: 'Consent', text: 'Which endpoint checks a confirmation of funds consent in the PSD2 API?' },
+    { label: 'Look up an endpoint', text: 'What does POST /v2/checkout/orders do?' },
+    { label: 'Ask a vague question', text: 'How do we fetch cards?' },
+    { label: 'Find the owner', text: 'Which team owns the PayPal Orders API?' },
+    { label: 'Fill an API gap', text: 'Is there an endpoint to freeze a card? If not, what should it look like?' },
+    { label: 'Plan a feature', text: 'We want customers to pay in instalments. Which APIs could we use, and what is missing?' },
   ],
 } as const
 

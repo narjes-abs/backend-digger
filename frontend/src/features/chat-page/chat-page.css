@@ -23,6 +23,8 @@
   letter-spacing: 0.01em;
 }
 .topbar__mark { color: var(--brain); }
+.topbar__start { margin-left: 6px; padding: 4px 12px; border: 1px solid var(--edge); border-radius: 999px; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.topbar__start:hover { color: var(--text); }
 .topbar__tools {
   display: flex;
   gap: 4px;
@@ -294,7 +296,11 @@
   flex-direction: column;
   gap: 4px;
   padding: 2px 0 8px;
+  position: sticky; /* "Back to answer" stays in view while the details scroll */
+  top: 0;
+  z-index: 2;
 }
+.detail-top__row { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .detail-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 
 /* ---- collapsible sections, tables, code ---- */
@@ -352,7 +358,7 @@
 @media (max-width: 767px) {
   .chat-page { height: auto; min-height: 100dvh; overflow: visible; grid-template-columns: minmax(0, 1fr); }
   .topbar, .stage { min-width: 0; }
-  .topbar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+  .topbar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; position: sticky; top: 0; z-index: 5; background: var(--surface-glass); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); } /* the page scrolls on a phone: keep "Back to start" in view */
   .topbar__tools { display: none; }
   .topbar__right { flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
   .stage { display: flex; flex-direction: column; padding: 0 16px 280px; }

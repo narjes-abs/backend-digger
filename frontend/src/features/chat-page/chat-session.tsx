@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createClient, currentScenarioName } from '../../api/client'
 import type { ScenarioName } from '../../api/client'
@@ -41,6 +41,8 @@ export interface ChatSession {
   selectLeaf(id: string | null): void
   selectResult(id: string): void
   clearSelection(): void
+  /** Back to the opening card: empties the conversation and starts a fresh session. */
+  newChat(): void
   setDraft(text: string): void
 }
 
@@ -65,6 +67,7 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const runId = useRef(0)
+  const autoSelect = useRef(false) // a new search just started: open its first card once the results are in
 
   const leaves = useMemo(() => buildLeaves(results), [results])
   const leafValid = selectedLeafId !== null && leaves.some((l) => l.id === selectedLeafId)
@@ -103,6 +106,13 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
     [leaves, activeLeafId],
   )
 
+  useEffect(() => {
+    if (!autoSelect.current || loading) return
+    autoSelect.current = false
+    const first = leaves[0]
+    if (first && selectedLeafId === null) selectLeaf(first.id) // opens the best group's best result
+  }, [loading, leaves, selectedLeafId, selectLeaf])
+
   const send = useCallback(
     async (rawText: string) => {
       const text = rawText.trim()
@@ -111,6 +121,7 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
       const run = ++runId.current
       const answerId = `a-${newId()}`
       setDraft('')
+      autoSelect.current = !focusId
       setLoading(true)
       setProgress([FIRST_LINE])
       setMessages((m) => [...m, { id: `u-${newId()}`, role: 'user', text }, { id: answerId, role: 'assistant', text: '' }])
@@ -184,6 +195,7 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
       url.searchParams.set('scenario', name)
       window.history.replaceState(null, '', url)
       runId.current += 1
+      autoSelect.current = false
       setScenario(name)
       setMessages([])
       setResults([])
@@ -195,6 +207,20 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
     },
     [clearSelection],
   )
+
+  const newChat = useCallback(() => {
+    runId.current += 1 // a stream still running stops writing into the cleared chat
+    autoSelect.current = false
+    sessionId.current = `session-${newId()}`
+    setMessages([])
+    setResults([])
+    setFollowUps([])
+    setBrainState('idle')
+    setProgress([])
+    setLoading(false)
+    setDraft('')
+    clearSelection()
+  }, [clearSelection])
 
   const value: ChatSession = {
     scenario,
@@ -215,6 +241,7 @@ export function ChatSessionProvider({ children, client: given }: { children: Rea
     selectLeaf,
     selectResult,
     clearSelection,
+    newChat,
     setDraft,
   }
   return <ChatSessionContext.Provider value={value}>{children}</ChatSessionContext.Provider>
