@@ -108,7 +108,8 @@ def create_app() -> FastAPI:
     app.state.jobs = JobRegistry()
     app.state.removals = FolderRemovals()
     app.add_middleware(OriginGuardMiddleware, allowed_origins=CORS_ORIGINS)  # added first, so CORS stays outside it
-    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"],
+                       expose_headers=["X-Job-Id"])  # the id of a running duplicates job, sent with its 409
 
     @app.exception_handler(ValueError)
     async def _bad_value(_: Request, exc: ValueError):

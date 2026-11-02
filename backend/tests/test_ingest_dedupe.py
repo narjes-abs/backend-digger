@@ -76,3 +76,23 @@ def test_remove_through_the_api_needs_a_matching_preview(client):
     done = client.post("/ingest/chunks/dedupe", json={**body, "dry_run": False, "expected_removed": 1})
     assert done.status_code == 200 and vector.count() == before - 1
     assert client.post("/ingest/chunks/dedupe", json={**body, "action": "shred"}).status_code == 422
+
+
+def test_a_preview_is_not_blocked_by_a_document_being_written(client):
+    from core.ingest.pipeline import _doc_lock
+
+    events_of(client, upload(client, [("a.md", COPY), ("b.md", COPY)]))
+    vector = client.app.state.stores.vector
+    ids = sorted(vector.snapshot(with_vectors=False, with_documents=False)["ids"])
+    by_doc = {}
+    for i in ids:
+        by_doc.setdefault(i.rsplit(":", 1)[0], []).append(i)
+    (ka, *_), (kb, *_) = by_doc.values()
+    body = {"action": "remove", "pairs": [{"keep_id": ka, "drop_id": kb}]}
+    lock = _doc_lock(ka.rsplit(":", 1)[0])
+    assert lock.acquire(blocking=False)
+    try:
+        assert client.post("/ingest/chunks/dedupe", json=body).status_code == 200
+        assert client.post("/ingest/chunks/dedupe", json={**body, "dry_run": False, "expected_removed": 1}).status_code == 409
+    finally:
+        lock.release()

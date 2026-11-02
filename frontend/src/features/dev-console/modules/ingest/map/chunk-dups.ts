@@ -68,8 +68,8 @@ export function chunkPlan(rows: readonly ChunkDup[]): ChunkPlan {
   return plan
 }
 
-/** Pairs per backend call (the API takes up to 5000). */
-export const CHUNK_BATCH = 2000
+/** Pairs per preview call and per job item: one batch is one `chunks` item of the duplicates job (the API takes at most 100). */
+export const CHUNK_BATCH = 100
 
 export const chunkPlanSize = (p: ChunkPlan): number => p.remove.length + p.merge.length
 

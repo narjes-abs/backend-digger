@@ -13,5 +13,4 @@
 .md-dups { margin-top: 8px; display: grid; gap: 6px; font-size: 13px; }
 .md-dups__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .md-apply__list { margin: 4px 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; }
-.md-apply__bad { color: var(--bad-text); }
 .md-excerpt { display: inline-block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

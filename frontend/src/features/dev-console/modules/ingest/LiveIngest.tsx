@@ -16,6 +16,7 @@ import { ApplyDialog } from './ApplyDialog'
 import { RemoveSourceDialog } from './RemoveSourceDialog'
 import { RemovalStatus } from './RemovalStatus'
 import { useFolderRemoval } from './use-folder-removal'
+import { useDedupeJob } from './useDedupeJob'
 import type { ApplyReady, ChunkOp } from './ApplyDialog'
 import { buildApplyPlan } from './map/dup-list'
 import type { DocRef } from './map/dup-list'
@@ -35,7 +36,7 @@ import { useRunFollower } from './run-follower'
 import { docIdsOfSource, filterDocs, LIVE_DOC_STATUSES, statusCounts, summarize, verdict, STALE_DAYS } from './ingest-logic'
 import type { DocFilter } from './ingest-logic'
 import type { LiveDocStatus, LiveDocument, LiveSource } from '../../../../api/ingest-types'
-import { ActionLink, Callout, ConfirmDialog, Fold, MetricRow, MetricTile, ScrollList, Segmented, TileGrid, tileAt } from '../../../../design-system'
+import { ActionLink, Callout, ConfirmDialog, Fold, JobProgress, MetricRow, MetricTile, ScrollList, Segmented, TileGrid, tileAt } from '../../../../design-system'
 import { useModuleActive, useOnActivate } from '../../keep-alive'
 import { notifyDataChanged } from '../../data-changed'
 import './ingest.css'
@@ -123,6 +124,12 @@ export function LiveIngest() {
   }, [])
   useEffect(() => { void refresh() }, [refresh])
   useOnActivate(() => { void refresh() })
+
+  // the duplicates job runs on the backend; the page follows it: documents reload while it goes on, everything when it ends
+  const dedupe = useDedupeJob({
+    onProgress: () => { void refresh() },
+    onFinished: () => { void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() },
+  })
 
   /** Follow runs (see RunFollower); when the followed run ends, reload the lists and the feeds. */
   const follow = useCallback(async (runIds: string[], initial: IngestRunRecord) => {
@@ -243,7 +250,9 @@ export function LiveIngest() {
     setPending({ kind: 'reindex', label, ids, docs: list.length, chunks: list.reduce((n, d) => n + d.chunks, 0), force: defaultForce })
   }
 
-  const locked = running
+  // a duplicates job and a folder removal both delete documents and chunks: while either runs the other (and re-indexing) waits
+  const locked = running || dedupe.active || removal.busy
+  const lockReason = dedupe.active ? 'A duplicates job is running.' : removal.busy ? `A removal is running (${removal.folder}).` : undefined
   const all = docs ?? []
   // the page-level time range (last indexed) decides what the summary, sources, documents, feeds, failures and map show
   const now = useMemo(() => Date.now(), [range, docs, vmap]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -261,6 +270,11 @@ export function LiveIngest() {
     const doc = all.find((x) => x.id === d.docId)
     if (doc) setPending({ kind: 'remove', doc, dup: d })
   }
+
+  const dedupeBox = dedupe.job && (
+    <JobProgress title="Removing duplicates" state={dedupe.job.state} total={dedupe.job.total} done={dedupe.job.done} failed={dedupe.job.failed} left={dedupe.job.left} failures={dedupe.job.failures}
+      actions={dedupe.active ? undefined : <ActionLink onClick={dedupe.dismiss}>Dismiss</ActionLink>} />
+  )
 
   usePageContext({
     tab,
@@ -284,6 +298,7 @@ export function LiveIngest() {
         <p className="dc-muted ingest-rangeline" role="status">{rangeLine(range, scoped.length, all.length)} <ActionLink onClick={() => setRange('all')}>Show all</ActionLink></p>
       )}
       {error && <p className="dc-card dc-error" role="alert">{error}</p>}
+      {dedupe.error && <p className="dc-card dc-error" role="alert">{dedupe.error}</p>}
       {notice && <p className="dc-card dc-muted" role="status">{notice}</p>}
       {loadError && <p className="dc-card dc-error" role="alert">Could not load: {loadError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => void refresh()}>Retry</button></p>}
 
@@ -327,7 +342,7 @@ export function LiveIngest() {
         {mapError && !vmap ? (
           <p className="dc-card dc-error" role="alert">Could not load the map: {mapError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => follower.reloadMap()}>Retry</button></p>
         ) : !vmap ? <p className="dc-card dc-empty" role="status">Loading...</p> : vmap.points.length === 0 ? <p className="dc-card dc-empty">No chunks yet. Add data below.</p> : (
-          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} onRemoveSource={removal.begin} removeSourceDisabled={removal.busy ? `A removal is running (${removal.folder}). Wait until it has finished.` : undefined} />
+          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} busyReason={lockReason} removedDocIds={dedupe.removedDocIds} removedChunkIds={dedupe.removedChunkIds} progress={dedupeBox} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} onRemoveSource={removal.begin} removeSourceDisabled={lockReason ? `${lockReason} Wait until it has finished.` : undefined} />
         )}
       </section>
 
@@ -429,7 +444,7 @@ export function LiveIngest() {
       )}
       </div>
       {merge && <MergeDialog a={merge.a} b={merge.b} onClose={() => setMerge(undefined)} onDone={(m) => { setMerge(undefined); setNotice(m); void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() }} />}
-      {apply && <ApplyDialog {...apply} onClose={() => setApply(undefined)} onBusy={setBusy} onFinished={() => { void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() }} />}
+      {apply && <ApplyDialog {...apply} onClose={() => setApply(undefined)} onStart={dedupe.start} />}
       {removal.folder && removal.open && <RemoveSourceDialog folder={removal.folder} phase={removal.phase} jobView={removal.jobView} attempt={removal.attempt} onStart={removal.start} onAgain={removal.again} onClose={removal.close} />}
       <ConfirmDialog
         open={!!pending}

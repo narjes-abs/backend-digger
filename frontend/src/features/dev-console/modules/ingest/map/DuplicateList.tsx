@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { ActionLink, Checkbox, ScrollList, Segmented } from '../../../../../design-system'
 import type { ListColumn } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
@@ -8,6 +9,7 @@ import { buildApplyPlan, dupPercent, isFullDup, pairLabels, sortDupDocs } from '
 import type { DocRef } from './dup-list'
 
 const NO_CHUNKS: ChunkDup[] = []
+const NO_IDS: ReadonlySet<string> = new Set()
 
 type Show = 'all' | 'documents' | 'chunks'
 /** A list row: a whole document or a pair of chunks, with one selection key. */
@@ -24,6 +26,14 @@ interface Props {
   lookup: (id: string) => DocRef | undefined
   /** disables every action while something else runs; the reason shows on hover */
   busy?: boolean
+  /** the hover reason when `busy` (default: a run or another change is in progress) */
+  busyReason?: string
+  /** documents the duplicates job has already removed: a row naming one of them on either side is gone */
+  removedDocIds?: ReadonlySet<string>
+  /** chunks the duplicates job has already deleted: a row naming one of them on either side is gone */
+  removedChunkIds?: ReadonlySet<string>
+  /** the job's progress box, shown above the list (also when the list is empty) */
+  progress?: ReactNode
   /** run each ticked row's suggested action (remove an exact copy, merge a close one) after one confirmation; resolves when the confirmation is ready */
   onApply: (docs: DupDoc[], chunks: ChunkDup[]) => Promise<void> | void
   /** merge this document pair, the owner chooses which document stays */
@@ -31,8 +41,10 @@ interface Props {
 }
 
 /** Everything that duplicates something else, documents and chunks in one list, every row with a checkbox: exact copies first (suggested: remove one), close copies after (suggested: merge). */
-export function DuplicateList({ dupDocs, chunkDups = NO_CHUNKS, lookup, busy, onApply, onMerge }: Props) {
+export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUNKS, lookup, busy, busyReason, removedDocIds = NO_IDS, removedChunkIds = NO_IDS, progress, onApply, onMerge }: Props) {
   const [show, setShow] = useState<Show>('all')
+  const dupDocs = useMemo(() => (removedDocIds.size ? allDocs.filter((d) => !removedDocIds.has(d.docId) && !removedDocIds.has(d.ofId)) : allDocs), [allDocs, removedDocIds])
+  const chunkDups = useMemo(() => (removedChunkIds.size ? allChunks.filter((c) => !removedChunkIds.has(c.dropId) && !removedChunkIds.has(c.keepId)) : allChunks), [allChunks, removedChunkIds])
   const rows = useMemo<Row[]>(() => [
     ...(show === 'chunks' ? [] : sortDupDocs(dupDocs).map((doc): Row => ({ kind: 'doc', key: `d:${doc.docId}`, doc }))),
     ...(show === 'documents' ? [] : chunkDups.map((chunk): Row => ({ kind: 'chunk', key: `c:${chunk.key}`, chunk }))),
@@ -50,7 +62,7 @@ export function DuplicateList({ dupDocs, chunkDups = NO_CHUNKS, lookup, busy, on
   const actionCount = useMemo( // both rows of a document pair are ticked by Select all but run once; a chunk taken by an earlier pair is left out
     () => buildApplyPlan(chosenDocs, lookup).actions.length + chunkPlanSize(chunkPlan(chosenChunks)),
     [chosenDocs, chosenChunks, lookup])
-  const why = busy ? 'A run or another change is in progress.' : undefined
+  const why = busy ? busyReason ?? 'A run or another change is in progress.' : undefined
   const counts = { documents: dupDocs.length, chunks: chunkDups.length }
 
   async function apply(docs: DupDoc[], chunks: ChunkDup[]) {
@@ -84,7 +96,8 @@ export function DuplicateList({ dupDocs, chunkDups = NO_CHUNKS, lookup, busy, on
         )}
         <button type="button" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || preparing || actionCount === 0} title={why ?? (chosen.length > actionCount ? `${chosen.length} rows ticked; some run together or are covered by another row.` : undefined)} onClick={() => void apply(chosenDocs, chosenChunks)}>{preparing ? 'Checking…' : `Apply suggested (${actionCount})`}</button>
       </div>
-      <ScrollList label="Documents and chunks that duplicate another" rows={rows} rowKey={(r) => r.key} columns={columns} height={220} page={10} resetKey={`${show}:${rows.length}`}
+      {progress}
+      {rows.length > 0 && <ScrollList label="Documents and chunks that duplicate another" rows={rows} rowKey={(r) => r.key} columns={columns} height={220} page={10} resetKey={`${show}:${rows.length}`}
         actions={(r) => {
           if (r.kind === 'chunk') {
             return isExactChunk(r.chunk)
@@ -95,7 +108,7 @@ export function DuplicateList({ dupDocs, chunkDups = NO_CHUNKS, lookup, busy, on
           return isFullDup(d)
             ? <ActionLink tone="bad" disabled={busy || preparing} title={why} aria-label={`Remove duplicate ${d.docName}`} onClick={() => void apply([d], [])}>Remove duplicate</ActionLink>
             : <ActionLink disabled={busy || preparing} title={why} aria-label={`Merge ${d.docName} with ${d.of}`} onClick={() => onMerge(d)}>Merge</ActionLink>
-        }} />
+        }} />}
     </div>
   )
 }

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DuplicateList } from './DuplicateList'
+import { JobProgress } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
 import type { DocRef } from './dup-list'
 import type { ChunkDup } from './chunk-dups'
@@ -73,5 +74,40 @@ describe('DuplicateList', () => {
     fireEvent.click(screen.getByText(/^Chunks \(1\)/))
     expect(screen.queryByText('dir/m.md ≈ dir/n.md · 90%')).toBeNull()
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  })
+  describe('with the duplicates job', () => {
+    const c = (id: string, cosine = 1): ChunkDup => ({ key: `k${id}|d${id}`, keepId: `k${id}`, dropId: `d${id}`, keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: Number(id), cosine })
+    const none = new Set<string>()
+    it('hides the rows the job has already removed, and the counts go down with them', () => {
+      const chunks = [c('1'), c('2'), c('3')]
+      const { rerender } = render(<DuplicateList dupDocs={docs} chunkDups={chunks} lookup={lookup} removedDocIds={none} removedChunkIds={none} onApply={() => undefined} onMerge={() => undefined} />)
+      expect(screen.getByText('Duplicates (6)')).toBeTruthy()
+      fireEvent.click(screen.getByLabelText('Select all'))
+      expect(screen.getByText('Apply suggested (5)')).toBeTruthy() // pair a|b once, m|n once, 3 chunks
+      rerender(<DuplicateList dupDocs={docs} chunkDups={chunks} lookup={lookup} removedDocIds={new Set(['b'])} removedChunkIds={new Set(['d2'])} onApply={() => undefined} onMerge={() => undefined} />)
+      expect(screen.getByText('Duplicates (3)')).toBeTruthy() // both rows of the a|b pair and one chunk are gone
+      expect(screen.queryByText('dir/a.md ≈ dir/b.md · 100%')).toBeNull()
+      expect(screen.getByText('dir/m.md ≈ dir/n.md · 90%')).toBeTruthy()
+      expect(screen.getAllByText(/a\/x.json #1 ≈ b\/x.json #1/)).toHaveLength(1)
+      expect(screen.queryByText(/#2 ≈/)).toBeNull()
+      expect(screen.queryByText(/b\/x.json #2/)).toBeNull()
+      expect(screen.getByText('Apply suggested (3)')).toBeTruthy() // the selection follows the rows that are left
+      expect((screen.getByLabelText('Select all') as HTMLInputElement).checked).toBe(true)
+    })
+    it('shows the progress box above the list, also when every row is gone', () => {
+      const { rerender } = render(<DuplicateList dupDocs={docs} lookup={lookup} progress={<JobProgress state="running" total={1149} done={320} failed={0} left={829} />} onApply={() => undefined} onMerge={() => undefined} />)
+      expect(screen.getByText('Running 1149 - 320 done, 829 left').getAttribute('role')).toBe('status')
+      rerender(<DuplicateList dupDocs={docs} lookup={lookup} removedDocIds={new Set(['a', 'b', 'm', 'n'])} progress={<JobProgress state="done" total={3} done={3} failed={0} left={0} />} onApply={() => undefined} onMerge={() => undefined} />)
+      expect(screen.getByText('Duplicates (0)')).toBeTruthy()
+      expect(screen.getByText('Done - 3 done')).toBeTruthy()
+    })
+    it('disables every action while the job runs and says why on hover', () => {
+      render(<DuplicateList dupDocs={docs} lookup={lookup} busy busyReason="A duplicates job is running." onApply={() => undefined} onMerge={() => undefined} />)
+      const remove = screen.getAllByText('Remove duplicate')[0] as HTMLButtonElement
+      expect(remove.disabled).toBe(true)
+      expect(remove.title).toBe('A duplicates job is running.')
+      expect((screen.getByLabelText('Select all') as HTMLInputElement).disabled).toBe(true)
+      expect((screen.getByText(/^Apply suggested/) as HTMLButtonElement).disabled).toBe(true)
+    })
   })
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, Switch, Checkbox, ScrollList, Tile, TileGrid, RowActions, TypeToConfirmDialog, ProgressBar } from '../../design-system'
+import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, Switch, Checkbox, ScrollList, Tile, TileGrid, RowActions, TypeToConfirmDialog, ProgressBar, JobProgress } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -116,6 +116,14 @@ export function DesignSystemPage() {
           <div className="dc-stack">
             <ProgressBar label="Documents removed" value={12} max={40} detail="Deleting documents" />
             <ProgressBar label="Waiting to start" value={0} max={0} detail="Total not known yet" />
+          </div>
+        </Tile>
+        <Tile title="JobProgress">
+          <div className="dc-stack">
+            <JobProgress title="Removing duplicates" state="queued" total={1149} done={0} failed={0} left={1149} />
+            <JobProgress title="Removing duplicates" state="running" total={1149} done={320} failed={3} left={826} />
+            <JobProgress title="Removing duplicates" state="done_with_failures" total={1149} done={1146} failed={3} left={0}
+              actions={<ActionLink>Dismiss</ActionLink>} failures={[{ label: 'Remove ssh_keys.md', message: 'is being indexed', count: 1 }, { label: 'Remove 50 duplicate chunks', message: 'the chunks changed since the preview', count: 2 }]} />
           </div>
         </Tile>
         <Tile title="ScatterMap">

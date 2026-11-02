@@ -7,6 +7,7 @@ import { ScrollList } from './ScrollList'
 import { RunLabel } from './RunLabel'
 import { DetailPanel } from './DetailPanel'
 import { NodeChip } from './NodeChip'
+import { JobProgress } from './JobProgress'
 
 type Row = { id: number; name: string }
 const rows: Row[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
@@ -117,5 +118,27 @@ describe('NodeChip', () => {
     const h = renderToStaticMarkup(<NodeChip label="x" />)
     expect(h).toContain('disabled')
     expect(h).toContain('var(--text-faint)')
+  })
+})
+
+describe('JobProgress', () => {
+  it('shows the tag, the plain sentence as a polite status, and the bar position', () => {
+    const h = renderToStaticMarkup(<JobProgress state="running" total={1149} done={320} failed={0} left={829} title="Removing duplicates" />)
+    expect(h).toContain('Removing duplicates')
+    expect(h).toContain('>running<')
+    expect(h).toMatch(/role="status" aria-live="polite">Running 1149 - 320 done, 829 left</)
+    expect(h).toContain('aria-valuenow="28"')
+    expect(h).not.toContain('ds-job__failures')
+  })
+  it('says Queued before anything is done', () => {
+    expect(renderToStaticMarkup(<JobProgress state="queued" total={4} done={0} failed={0} left={4} />)).toContain('Queued 4 - 0 done, 4 left')
+  })
+  it('lists the failures when it ended with some, with the actions slot beside the tag', () => {
+    const h = renderToStaticMarkup(<JobProgress state="done_with_failures" total={5} done={2} failed={3} left={0} actions={<button type="button">Dismiss</button>} failures={[{ label: 'Remove a.md', message: 'is being indexed', count: 3 }]} />)
+    expect(h).toContain('Done - 2 done, 3 failed')
+    expect(h).toContain('done, 3 failed</span>')
+    expect(h).toContain('Remove a.md: is being indexed (3 failed)')
+    expect(h).toContain('Dismiss')
+    expect(h).toContain('ds-job__fill--failed')
   })
 })

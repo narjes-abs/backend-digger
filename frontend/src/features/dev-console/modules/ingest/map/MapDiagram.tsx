@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { VectorMap } from '../../../../../api/dev-real'
 import type { ChunkFlag } from '../../../../../api/ingest-api'
 import { formatDateTime } from '../../../../../api/dev-logic'
@@ -38,6 +39,13 @@ interface Props {
   onMerge?: (d: DupDoc) => void
   /** disables the remove buttons while something else runs */
   busy?: boolean
+  /** the hover reason of the duplicate list when `busy` */
+  busyReason?: string
+  /** what the duplicates job has already removed: those rows leave the list at once (see DuplicateList) */
+  removedDocIds?: ReadonlySet<string>
+  removedChunkIds?: ReadonlySet<string>
+  /** the duplicates job's progress box, shown inside the duplicate list's box */
+  progress?: ReactNode
   /** chunk id from `?focus=`: selects that dot and zooms to it */
   focus?: string | null
   /** called when the user selects something, so the page can clear `?focus=` */
@@ -63,7 +71,7 @@ interface Props {
 }
 
 /** The chunk map of the Data sources page: filter panel (type, folder, status), the canvas map, status line, duplicate documents and a detail panel. */
-export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct, onRemoveSource, removeSourceDisabled }: Props) {
+export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, busyReason, removedDocIds, removedChunkIds, progress, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct, onRemoveSource, removeSourceDisabled }: Props) {
   const [filter, setFilter] = useState<ScatterFilter>(NO_FILTER)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusReq, setFocusReq] = useState<{ id: string; seq: number } | null>(null)
@@ -164,7 +172,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
         <Callout tone={duplicates ? 'warn' : 'info'} compact role="status">
           {duplicates ? `${duplicates} chunk${duplicates === 1 ? '' : 's'} near-duplicate a chunk of another document.` : 'No near-duplicates across documents.'}
         </Callout>
-        {(dupDocs.length > 0 || chunkRows.length > 0) && <DuplicateList dupDocs={dupDocs} chunkDups={chunkRows} lookup={docRef} busy={busy} onApply={(docs, chunks) => onApply?.(docs, chunks)} onMerge={(d) => onMerge?.(d)} />}
+        {(dupDocs.length > 0 || chunkRows.length > 0 || progress) && <DuplicateList dupDocs={dupDocs} chunkDups={chunkRows} lookup={docRef} busy={busy} busyReason={busyReason} removedDocIds={removedDocIds} removedChunkIds={removedChunkIds} progress={progress} onApply={(docs, chunks) => onApply?.(docs, chunks)} onMerge={(d) => onMerge?.(d)} />}
       </div>
     </section>
   )

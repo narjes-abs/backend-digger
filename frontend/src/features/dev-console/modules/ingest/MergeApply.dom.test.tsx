@@ -42,22 +42,44 @@ describe('ApplyDialog', () => {
     { docId: 'm', docName: 'dir/m.md', dupShare: 0.9, of: 'dir/n.md', ofId: 'n', chunks: 10 },
   ]
   const lookup = (id: string) => ({ id, name: `dir/${id}.md`, chunks: id === 'n' ? 9 : 4 })
+  const plan = buildApplyPlan(rows, lookup)
+  const chunkOps = [
+    { action: 'remove' as const, pairs: [{ keep_id: 'k1', drop_id: 'd1' }, { keep_id: 'k2', drop_id: 'd2' }], expected: 2 },
+    { action: 'merge' as const, pairs: [{ keep_id: 'k3', drop_id: 'd3' }], expected: 1 },
+    { action: 'remove' as const, pairs: [{ keep_id: 'k4', drop_id: 'd4' }], expected: 0, error: 'chunks changed' },
+  ]
 
-  it('runs removals and merges one after another and goes on after a failure', async () => {
-    api.removeDocument.mockRejectedValue(new Error('is being indexed'))
-    api.mergeDocuments.mockResolvedValue(counts(1, 2))
-    const plan = buildApplyPlan(rows, lookup)
-    const onBusy = vi.fn(), onFinished = vi.fn()
-    render(<ApplyDialog plan={plan} previews={{ m: counts(1, 2) }} previewErrors={{}} onClose={() => undefined} onBusy={onBusy} onFinished={onFinished} />)
+  it('shows what will happen, queues the whole plan as one job in order, and closes', async () => {
+    const onStart = vi.fn().mockResolvedValue(undefined), onClose = vi.fn()
+    render(<ApplyDialog plan={plan} previews={{ m: counts(1, 2) }} previewErrors={{}} chunkOps={chunkOps} onClose={onClose} onStart={onStart} />)
     const para = (re: RegExp) => screen.getByText((_, el) => el?.tagName === 'P' && re.test(el.textContent ?? ''))
     expect(para(/1 removal/)).toBeTruthy()
     expect(para(/1 merge/)).toBeTruthy()
+    expect(para(/2 duplicate chunks/)).toBeTruthy()
+    expect(screen.getByText(/1 chunk removals cannot run: chunks changed/)).toBeTruthy()
     await act(async () => { fireEvent.click(screen.getByText('Apply')) })
-    await waitFor(() => expect(screen.getByText('Finished')).toBeTruthy())
-    expect(api.mergeDocuments).toHaveBeenCalledWith('n', 'm', expect.objectContaining({ chunks_moved: 1 }))
-    expect(screen.getByText(/Failed: Remove dir\/a.md \(is being indexed\)/)).toBeTruthy()
-    expect(screen.getByText('1 succeeded, 1 failed.')).toBeTruthy()
-    expect(onBusy).toHaveBeenLastCalledWith(false)
-    expect(onFinished).toHaveBeenCalled()
+    expect(onStart).toHaveBeenCalledTimes(1)
+    expect(onStart.mock.calls[0][0]).toEqual([
+      { kind: 'remove_document', doc_id: 'a', label: 'Remove dir/a.md' },
+      { kind: 'merge_documents', keep_id: 'n', drop_id: 'm', expected: { chunks_moved: 1, chunks_dropped: 2 }, label: 'Merge dir/m.md into dir/n.md' },
+      { kind: 'chunks', action: 'remove', pairs: chunkOps[0].pairs, expected_removed: 2, label: 'Remove 2 duplicate chunks' },
+      { kind: 'chunks', action: 'merge', pairs: chunkOps[1].pairs, expected_removed: 1, label: 'Merge 1 close chunk' },
+    ])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays open and shows the backend message when the job cannot be queued', async () => {
+    const onStart = vi.fn().mockRejectedValue(new Error('A duplicates job is already running (id j9).')), onClose = vi.fn()
+    render(<ApplyDialog plan={plan} previews={{ m: counts(1, 2) }} previewErrors={{}} onClose={onClose} onStart={onStart} />)
+    await act(async () => { fireEvent.click(screen.getByText('Apply')) })
+    expect(screen.getByRole('alert').textContent).toBe('A duplicates job is already running (id j9).')
+    expect(onClose).not.toHaveBeenCalled()
+    expect((screen.getByText('Apply') as HTMLButtonElement).disabled).toBe(false) // can try again
+  })
+
+  it('cannot apply when nothing can run', () => {
+    render(<ApplyDialog plan={buildApplyPlan([], lookup)} previews={{}} previewErrors={{}} onClose={() => undefined} onStart={vi.fn()} />)
+    expect((screen.getByText('Apply') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Nothing can run.')).toBeTruthy()
   })
 })

@@ -42,7 +42,8 @@ def _load(ids: Sequence[str], vector: Any) -> dict[str, dict[str, Any]]:
 
 def dedupe_chunks(action: str, pairs: Sequence[tuple[str, str]], records: Any, vector: Any, keyword: Any,
                   dry_run: bool = True, threshold: float = DUP_THRESHOLD) -> dict[str, Any]:
-    """Plan (dry_run) or apply `action` on `pairs` of (keep_id, drop_id). Returns the counts."""
+    """Plan (dry_run) or apply `action` on `pairs` of (keep_id, drop_id). Returns the counts and, after a real run,
+    `removed_ids`: the drop chunks that were deleted (empty on a dry run)."""
     if action not in ACTIONS:
         raise DedupeError("bad_action", "Action must be remove or merge.")
     rows = _load([i for p in pairs for i in p], vector)
@@ -65,7 +66,7 @@ def dedupe_chunks(action: str, pairs: Sequence[tuple[str, str]], records: Any, v
     counts = {"action": action, "chunks_removed": len(done), "chunks_merged": len(done) if action == "merge" else 0,
               "skipped": len(pairs) - len(done), "documents_changed": len(per_doc)}
     if dry_run or not done:
-        return {"dry_run": dry_run, **counts}
+        return {"dry_run": dry_run, **counts, "removed_ids": []}
     changed = [i for i in dict.fromkeys(k for k, _ in done) if rows[i]["changed"]]
     if changed:
         docs = [Document(page_content=rows[i]["text"], metadata=rows[i]["meta"]) for i in changed]
@@ -78,4 +79,4 @@ def dedupe_chunks(action: str, pairs: Sequence[tuple[str, str]], records: Any, v
         doc = records.get("documents", doc_id)
         if doc is not None:
             records.update("documents", doc_id, {"chunks": max(0, int(doc.get("chunks") or 0) - n)})
-    return {"dry_run": False, **counts}
+    return {"dry_run": False, **counts, "removed_ids": drops}

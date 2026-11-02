@@ -210,3 +210,64 @@ export interface Job {
 }
 /** 404 (`ApiError.status`) means the backend does not know the job, e.g. after a restart. */
 export const getJob = (id: string) => request<Job>(`/jobs/${enc(id)}`)
+
+/** One unit of the duplicates background job; `label` is what the failure list calls it. */
+export type DedupeItem =
+  | { kind: 'remove_document'; doc_id: string; label: string }
+  | { kind: 'merge_documents'; keep_id: string; drop_id: string; expected: Pick<MergeCounts, 'chunks_moved' | 'chunks_dropped'>; label: string }
+  /** at most 100 pairs; `expected_removed` is `chunks_removed` of the preview the owner confirmed */
+  | { kind: 'chunks'; action: 'remove' | 'merge'; pairs: ChunkPairRef[]; expected_removed: number; label: string }
+export type DedupeJobState = 'queued' | 'running' | 'done' | 'done_with_failures'
+/** Counts are single actions (a `chunks` item counts its pairs); `left = total - done - failed`. */
+export interface DedupeJob {
+  id: string
+  state: DedupeJobState
+  total: number
+  done: number
+  failed: number
+  left: number
+  failures: Array<{ label: string; message: string; count: number }>
+  /** documents already gone (a merge reports the document it dropped) */
+  removed_doc_ids: string[]
+  /** chunk ids already deleted (the drop id of each pair that ran) */
+  removed_chunk_ids: string[]
+  created_at: string
+  finished_at: string | null
+}
+
+/** A failed duplicates-job call. `status` is the HTTP status; `jobId` is set on 409, the job that is already running. */
+export class DedupeJobError extends Error {
+  readonly status: number
+  readonly jobId: string | null
+  constructor(message: string, status: number, jobId: string | null = null) {
+    super(message)
+    this.name = 'DedupeJobError'
+    this.status = status
+    this.jobId = jobId
+  }
+}
+
+async function dedupeJobCall<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await authFetch(`${DEV_API_URL}/ingest/dedupe-jobs${path}`, init)
+  } catch {
+    throw new Error('The backend is not reachable.')
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = (await res.json()) as { detail?: unknown }
+      if (typeof body.detail === 'string') detail = body.detail
+    } catch { /* keep the status */ }
+    throw new DedupeJobError(detail, res.status, res.status === 409 ? res.headers.get('X-Job-Id') : null)
+  }
+  return res.status === 204 ? (null as T) : ((await res.json()) as T)
+}
+
+/** Queue the work on the backend (one job at a time: 409 when one is queued or running, see `DedupeJobError.jobId`). */
+export const startDedupeJob = (items: DedupeItem[]) => dedupeJobCall<DedupeJob>('', { method: 'POST', headers: json, body: JSON.stringify({ items }) })
+/** The queued or running job, or null. */
+export const getActiveDedupeJob = () => dedupeJobCall<DedupeJob | null>('/active')
+/** One job by id; 404 (`DedupeJobError.status`) when the backend does not know it any more (it restarted). */
+export const getDedupeJob = (id: string) => dedupeJobCall<DedupeJob>(`/${enc(id)}`)

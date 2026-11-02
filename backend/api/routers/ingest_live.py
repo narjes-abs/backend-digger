@@ -5,6 +5,9 @@ import json
 import re
 import shutil
 import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -24,6 +27,19 @@ from core.ingest.catalog import (
 from core.ingest.live import Job, LiveRuns, replay_events
 from core.ingest.loaders import LOADERS
 from core.ingest.dedupe import DedupeError, dedupe_chunks
+from core.ingest.dedupe_jobs import (
+    ChunkPair,
+    ChunksItem,
+    DedupeJobRequest,
+    DedupeJobs,
+    Item,
+    ItemFailed,
+    ItemOutcome,
+    JobBusy,
+    MergeCounts,
+    MergeDocumentsItem,
+    RemoveDocumentItem,
+)
 from core.ingest.flags import FlagError, delete_flag, release_flag
 from core.ingest.loaders._common import make_doc_id
 from core.ingest.merge import MergeError, merge_documents, plan_merge
@@ -39,6 +55,8 @@ SLOW_STEP_DELAY_S = 1.2
 _CHUNK = 1024 * 1024
 _NAME_BAD = re.compile(r"[\x00-\x1f\x7f]")
 _live_lock = threading.Lock()
+LOCK_ATTEMPTS = 20  # a dedupe job waits for a busy document: this many tries, LOCK_PAUSE_S apart
+LOCK_PAUSE_S = 0.5
 
 
 class ReindexRequest(BaseModel):
@@ -46,16 +64,6 @@ class ReindexRequest(BaseModel):
     files: list[str] | None = Field(default=None, max_length=5000)  # document names, as shown in the tables
     force: bool = False
     slow: bool = False  # slow motion: wait between steps so the run can be watched
-
-
-class MergeCounts(BaseModel):
-    chunks_moved: int = Field(ge=0)
-    chunks_dropped: int = Field(ge=0)
-
-
-class ChunkPair(BaseModel):
-    keep_id: str = Field(min_length=1, max_length=300)  # chunk ids, as GET /vectors/map lists them
-    drop_id: str = Field(min_length=1, max_length=300)
 
 
 class ChunkDedupeRequest(BaseModel):
@@ -218,14 +226,38 @@ def reindex(body: ReindexRequest, request: Request):
             "files": [f for j in jobs for f in j.files], "skipped": plan.skipped}
 
 
-@router.delete("/documents/{doc_id}")
-def delete_document(doc_id: str, request: Request):
+def _refuse_while_indexing(state, active: set[str], doc_ids, then: str) -> None:
+    for doc_id in doc_ids:
+        doc = state.records.get("documents", doc_id)
+        if doc is not None and doc["source"] in active:
+            raise HTTPException(409, f"{doc['source']} is being indexed right now; {then} when the run has finished.")
+
+
+@contextmanager
+def _doc_locks(doc_ids, attempts: int = 1) -> Iterator[None]:
+    """Hold the write lock of every document (in order); a busy one is retried `attempts` times, then 409."""
+    taken = []
+    try:
+        for doc_id in doc_ids:
+            lock = _doc_lock(doc_id)
+            for n in range(attempts):
+                if lock.acquire(blocking=False):
+                    taken.append(lock)
+                    break
+                if n + 1 < attempts:
+                    time.sleep(LOCK_PAUSE_S)
+            else:
+                raise HTTPException(409, "A document is being written right now; try again in a moment.")
+        yield
+    finally:
+        for lock in taken:
+            lock.release()
+
+
+def _remove_document(state, active: set[str], doc_id: str) -> dict:
     if not valid_doc_id(doc_id):
         raise HTTPException(404, "Document not found")
-    state = request.app.state
-    doc = state.records.get("documents", doc_id)
-    if doc is not None and doc["source"] in _live(request).active_files():
-        raise HTTPException(409, f"{doc['source']} is being indexed right now; remove it when the run has finished.")
+    _refuse_while_indexing(state, active, [doc_id], "remove it")
     result = remove_document(doc_id, state.records, state.stores.vector, state.stores.keyword)
     get_projector(state.stores.vector).invalidate()  # the map must not show the removed chunks
     if result is None:
@@ -233,31 +265,22 @@ def delete_document(doc_id: str, request: Request):
     return result
 
 
-@router.post("/documents/merge")
-def merge(body: MergeRequest, request: Request):
-    """Keep one document, drop the other: its duplicate chunks go, its unique chunks move to the kept document."""
-    if not (valid_doc_id(body.keep_id) and valid_doc_id(body.drop_id)):
+def _merge_documents(state, active: set[str], keep_id: str, drop_id: str, dry_run: bool, expected: MergeCounts | None,
+                     lock_attempts: int = 1) -> dict:
+    if not (valid_doc_id(keep_id) and valid_doc_id(drop_id)):
         raise HTTPException(404, "Document not found")
-    if not body.dry_run and body.expected is None:
+    if not dry_run and expected is None:
         raise HTTPException(422, "Preview first: send `expected` with the chunks_moved and chunks_dropped it returned.")
-    state = request.app.state
-    for doc_id in (body.keep_id, body.drop_id):
-        doc = state.records.get("documents", doc_id)
-        if doc is not None and doc["source"] in _live(request).active_files():
-            raise HTTPException(409, f"{doc['source']} is being indexed right now; merge when the run has finished.")
-    locks = [_doc_lock(i) for i in sorted({body.keep_id, body.drop_id})]
-    for lock in locks:
-        if not lock.acquire(blocking=False):
-            raise HTTPException(409, "A document is being written right now; try again in a moment.")
-    try:
+    _refuse_while_indexing(state, active, (keep_id, drop_id), "merge")
+    with nullcontext() if dry_run else _doc_locks(sorted({keep_id, drop_id}), lock_attempts):  # a preview only reads, so previews can overlap
         try:
-            plan, keep_chunks, drop_chunks = plan_merge(body.keep_id, body.drop_id, state.records, state.stores.vector)
+            plan, keep_chunks, drop_chunks = plan_merge(keep_id, drop_id, state.records, state.stores.vector)
         except MergeError as e:
             raise HTTPException(404 if e.code == "not_found" else 422, str(e)) from e
         counts = plan.counts()
-        if body.dry_run:
+        if dry_run:
             return {"dry_run": True, **counts}
-        if (body.expected.chunks_moved, body.expected.chunks_dropped) != (counts["chunks_moved"], counts["chunks_dropped"]):
+        if (expected.chunks_moved, expected.chunks_dropped) != (counts["chunks_moved"], counts["chunks_dropped"]):
             raise HTTPException(409, "The documents changed since the preview. Preview again.")
         try:
             result = merge_documents(plan, keep_chunks, drop_chunks, state.records, state.stores.vector, state.stores.keyword)
@@ -266,48 +289,106 @@ def merge(body: MergeRequest, request: Request):
             get_projector(state.stores.vector).invalidate()
             raise HTTPException(500, f"The merge stopped half way; {plan.drop_name} is still there and running the merge again finishes it.") from e
         return {"dry_run": False, **result}
-    finally:
-        for lock in locks:
-            lock.release()
+
+
+def _dedupe_chunks(state, active: set[str], action: str, pairs: list[tuple[str, str]], dry_run: bool,
+                   expected_removed: int | None, lock_attempts: int = 1, at_most: bool = False) -> dict:
+    """`at_most`: a real run may remove fewer chunks than `expected_removed` (earlier work already took some), never more."""
+    if not dry_run and expected_removed is None:
+        raise HTTPException(422, "Preview first: send `expected_removed` with the chunks_removed it returned.")
+    doc_ids = sorted({i.rsplit(":", 1)[0] for p in pairs for i in p})
+    if not all(valid_doc_id(d) for d in doc_ids):
+        raise HTTPException(404, "Chunk not found")
+    _refuse_while_indexing(state, active, doc_ids, "try again")
+    with nullcontext() if dry_run else _doc_locks(doc_ids, lock_attempts):  # a preview only reads, so previews can overlap
+        try:
+            plan = dedupe_chunks(action, pairs, state.records, state.stores.vector, state.stores.keyword, dry_run=True)
+        except DedupeError as e:
+            raise HTTPException(422, str(e)) from e
+        if dry_run:
+            return plan
+        changed = plan["chunks_removed"] > expected_removed if at_most else expected_removed != plan["chunks_removed"]
+        if changed:
+            raise HTTPException(409, "The chunks changed since the preview. Preview again.")
+        try:
+            return dedupe_chunks(action, pairs, state.records, state.stores.vector, state.stores.keyword, dry_run=False)
+        finally:
+            get_projector(state.stores.vector).invalidate()
+
+
+@router.delete("/documents/{doc_id}")
+def delete_document(doc_id: str, request: Request):
+    return _remove_document(request.app.state, _live(request).active_files(), doc_id)
+
+
+@router.post("/documents/merge")
+def merge(body: MergeRequest, request: Request):
+    """Keep one document, drop the other: its duplicate chunks go, its unique chunks move to the kept document."""
+    return _merge_documents(request.app.state, _live(request).active_files(), body.keep_id, body.drop_id, body.dry_run, body.expected)
 
 
 @router.post("/chunks/dedupe")
 def dedupe(body: ChunkDedupeRequest, request: Request):
     """Remove or merge near-identical chunk pairs. Preview first; a real run must echo the preview's count."""
-    if not body.dry_run and body.expected_removed is None:
-        raise HTTPException(422, "Preview first: send `expected_removed` with the chunks_removed it returned.")
-    state = request.app.state
     pairs = [(p.keep_id, p.drop_id) for p in body.pairs]
-    doc_ids = sorted({i.rsplit(":", 1)[0] for p in pairs for i in p})
-    if not all(valid_doc_id(d) for d in doc_ids):
-        raise HTTPException(404, "Chunk not found")
-    active = _live(request).active_files()
-    for doc_id in doc_ids:
-        doc = state.records.get("documents", doc_id)
-        if doc is not None and doc["source"] in active:
-            raise HTTPException(409, f"{doc['source']} is being indexed right now; try again when the run has finished.")
-    locks = [_doc_lock(d) for d in doc_ids]
-    taken = []
+    return _dedupe_chunks(request.app.state, _live(request).active_files(), body.action, pairs, body.dry_run, body.expected_removed)
+
+
+def _dedupe_jobs(request: Request) -> DedupeJobs:
+    with _live_lock:
+        jobs = getattr(request.app.state, "dedupe_jobs", None)
+        if jobs is None:
+            jobs = request.app.state.dedupe_jobs = DedupeJobs()
+    return jobs
+
+
+def _job_executor(state, live: LiveRuns) -> Callable[[Item], ItemOutcome]:
+    """Run one job item through the same helpers as the single endpoints; a refusal becomes the item's failure message."""
+    def execute(item: Item) -> ItemOutcome:
+        active = live.active_files()  # fresh for every item: a run may have started since the last one
+        try:
+            if isinstance(item, RemoveDocumentItem):
+                _remove_document(state, active, item.doc_id)
+                return ItemOutcome(removed_doc_ids=[item.doc_id])
+            if isinstance(item, MergeDocumentsItem):
+                _merge_documents(state, active, item.keep_id, item.drop_id, False, item.expected, LOCK_ATTEMPTS)
+                return ItemOutcome(removed_doc_ids=[item.drop_id])
+            pairs = [(p.keep_id, p.drop_id) for p in item.pairs]
+            result = _dedupe_chunks(state, active, item.action, pairs, False, item.expected_removed, LOCK_ATTEMPTS, at_most=True)
+            return ItemOutcome(removed_chunk_ids=list(result["removed_ids"]))
+        except HTTPException as e:
+            raise ItemFailed(str(e.detail)) from e
+    return execute
+
+
+@router.post("/dedupe-jobs", status_code=202)
+def start_dedupe_job(body: DedupeJobRequest, request: Request):
+    """Accept the owner's duplicates selection as one background job; poll GET /ingest/dedupe-jobs/{id}."""
+    for item in body.items:
+        if isinstance(item, RemoveDocumentItem) and not valid_doc_id(item.doc_id):
+            raise HTTPException(404, "Document not found")
+        if isinstance(item, MergeDocumentsItem) and not (valid_doc_id(item.keep_id) and valid_doc_id(item.drop_id)):
+            raise HTTPException(404, "Document not found")
+        if isinstance(item, ChunksItem) and not all(
+                valid_doc_id(i.rsplit(":", 1)[0]) for p in item.pairs for i in (p.keep_id, p.drop_id)):
+            raise HTTPException(404, "Chunk not found")
     try:
-        for lock in locks:
-            if not lock.acquire(blocking=False):
-                raise HTTPException(409, "A document is being written right now; try again in a moment.")
-            taken.append(lock)
-        try:
-            plan = dedupe_chunks(body.action, pairs, state.records, state.stores.vector, state.stores.keyword, dry_run=True)
-        except DedupeError as e:
-            raise HTTPException(422, str(e)) from e
-        if body.dry_run:
-            return plan
-        if body.expected_removed != plan["chunks_removed"]:
-            raise HTTPException(409, "The chunks changed since the preview. Preview again.")
-        try:
-            return dedupe_chunks(body.action, pairs, state.records, state.stores.vector, state.stores.keyword, dry_run=False)
-        finally:
-            get_projector(state.stores.vector).invalidate()
-    finally:
-        for lock in taken:
-            lock.release()
+        return _dedupe_jobs(request).submit(body.items, _job_executor(request.app.state, _live(request)))
+    except JobBusy as e:
+        raise HTTPException(409, str(e), headers={"X-Job-Id": e.job_id}) from None
+
+
+@router.get("/dedupe-jobs/active")
+def active_dedupe_job(request: Request):
+    return _dedupe_jobs(request).active()
+
+
+@router.get("/dedupe-jobs/{job_id}")
+def dedupe_job(job_id: str, request: Request):
+    job = _dedupe_jobs(request).get(job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    return job
 
 
 def _flag_action(body: FlagRef, request: Request, act):

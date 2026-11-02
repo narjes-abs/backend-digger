@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { failedErrorUrl, feedFileHref, feedMock, getJob, getMockFile, mockFolderName, openMockFolder, parseSse, previewFolderRemoval, rawFileUrl, removeFolder, streamRunEvents, uploadFiles } from './ingest-api'
+import { DedupeJobError, failedErrorUrl, feedFileHref, feedMock, getActiveDedupeJob, getDedupeJob, getJob, getMockFile, mockFolderName, openMockFolder, parseSse, previewFolderRemoval, rawFileUrl, removeFolder, startDedupeJob, streamRunEvents, uploadFiles } from './ingest-api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -154,5 +154,47 @@ describe('folder removal calls', () => {
     await getJob('a/b')
     expect(String(f.mock.calls[0][0])).toMatch(/\/jobs\/a%2Fb$/)
     await expect(getJob('x')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('duplicates job calls', () => {
+  const job = { id: 'j1', state: 'queued', total: 2, done: 0, failed: 0, left: 2, failures: [], removed_doc_ids: [], removed_chunk_ids: [], created_at: 'now', finished_at: null }
+  const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers })
+  it('POSTs the items and returns the queued job', async () => {
+    const f = vi.fn().mockResolvedValue(reply(job, 202))
+    vi.stubGlobal('fetch', f)
+    const items = [{ kind: 'remove_document' as const, doc_id: 'a', label: 'Remove a.md' }]
+    expect(await startDedupeJob(items)).toEqual(job)
+    const [url, init] = f.mock.calls[0]
+    expect(String(url)).toMatch(/\/ingest\/dedupe-jobs$/)
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toEqual({ items })
+  })
+  it('on 409 throws the backend message and carries the id of the running job', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ detail: 'A duplicates job is already running (id j9).' }, 409, { 'X-Job-Id': 'j9' })))
+    const err = await startDedupeJob([]).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DedupeJobError)
+    expect((err as DedupeJobError).message).toBe('A duplicates job is already running (id j9).')
+    expect((err as DedupeJobError).status).toBe(409)
+    expect((err as DedupeJobError).jobId).toBe('j9')
+  })
+  it('reads the active job (or null) and one job by id with the id encoded', async () => {
+    const f = vi.fn().mockResolvedValueOnce(reply(null)).mockResolvedValueOnce(reply(job))
+    vi.stubGlobal('fetch', f)
+    expect(await getActiveDedupeJob()).toBeNull()
+    expect(String(f.mock.calls[0][0])).toMatch(/\/ingest\/dedupe-jobs\/active$/)
+    expect(await getDedupeJob('a b')).toEqual(job)
+    expect(String(f.mock.calls[1][0])).toMatch(/\/ingest\/dedupe-jobs\/a%20b$/)
+  })
+  it('reads an empty answer of /active as no job', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+    expect(await getActiveDedupeJob()).toBeNull()
+  })
+  it('keeps the status of an unknown job and says so when the backend is down', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ detail: 'Job not found' }, 404)))
+    const err = await getDedupeJob('x').catch((e: unknown) => e)
+    expect(err).toMatchObject({ message: 'Job not found', status: 404, jobId: null })
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('failed')))
+    await expect(getActiveDedupeJob()).rejects.toThrow('The backend is not reachable.')
   })
 })
