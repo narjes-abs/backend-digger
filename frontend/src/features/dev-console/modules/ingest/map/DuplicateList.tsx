@@ -64,6 +64,7 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
     [chosenDocs, chosenChunks, lookup])
   const why = busy ? busyReason ?? 'A run or another change is in progress.' : undefined
   const counts = { documents: dupDocs.length, chunks: chunkDups.length }
+  const shownCount = show === 'documents' ? counts.documents : show === 'chunks' ? counts.chunks : counts.documents + counts.chunks
 
   async function apply(docs: DupDoc[], chunks: ChunkDup[]) {
     setPreparing(true)
@@ -89,11 +90,9 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
   return (
     <div className="md-dups">
       <div className="md-dups__bar">
-        <strong>Duplicates ({counts.documents + counts.chunks})</strong>
-        {counts.documents > 0 && counts.chunks > 0 && (
-          <Segmented label="Show" value={show} onChange={setShow}
-            options={[{ value: 'all', label: 'All' }, { value: 'documents', label: `Documents (${counts.documents})` }, { value: 'chunks', label: `Chunks (${counts.chunks})` }]} />
-        )}
+        <strong>Duplicates ({shownCount})</strong>
+        <Segmented label="Show" value={show} onChange={setShow}
+          options={[{ value: 'documents', label: `Docs (${counts.documents})` }, { value: 'chunks', label: `Chunks (${counts.chunks})` }, { value: 'all', label: `All (${counts.documents + counts.chunks})` }]} />
         <button type="button" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || preparing || actionCount === 0} title={why ?? (chosen.length > actionCount ? `${chosen.length} rows ticked; some run together or are covered by another row.` : undefined)} onClick={() => void apply(chosenDocs, chosenChunks)}>{preparing ? 'Checking…' : `Apply suggested (${actionCount})`}</button>
       </div>
       {progress}

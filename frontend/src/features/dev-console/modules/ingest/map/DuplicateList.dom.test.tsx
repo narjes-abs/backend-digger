@@ -57,6 +57,17 @@ describe('DuplicateList', () => {
     expect(merge.disabled).toBe(true)
     expect(merge.title).toMatch(/in progress/)
   })
+  it('has a Docs / Chunks / All switch and the heading number follows it', () => {
+    const c = (id: string, cosine: number): ChunkDup => ({ key: `k${id}|d${id}`, keepId: `k${id}`, dropId: `d${id}`, keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine })
+    render(<DuplicateList dupDocs={[d('m', 'n', 0.9)]} chunkDups={[c('1', 1), c('2', 0.98)]} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
+    expect(screen.getByText('Duplicates (3)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Docs (1)' }))
+    expect(screen.getByText('Duplicates (1)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Chunks (2)' }))
+    expect(screen.getByText('Duplicates (2)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'All (3)' }))
+    expect(screen.getByText('Duplicates (3)')).toBeTruthy()
+  })
   it('lists chunk pairs beside documents, exact first, and applies both kinds from one button', () => {
     const c = (id: string, cosine: number): ChunkDup => ({ key: `k${id}|d${id}`, keepId: `k${id}`, dropId: `d${id}`, keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine })
     const onApply = vi.fn()
