@@ -21,11 +21,11 @@ import type { ApplyReady, ChunkOp } from './ApplyDialog'
 import { buildApplyPlan } from './map/dup-list'
 import type { DocRef } from './map/dup-list'
 import { filterMap } from './map/map-filter'
-import { duplicateChunkIds } from './map/to-scatter'
 import { RANGE_OPTIONS, docsInRange, emptyText, parseRange, rangeLine, sourcesInRange } from './ingest-range'
 import type { TimeRange } from './ingest-range'
 import { duplicateDocs, uniqueChunks } from './map/duplicate-rule'
-import { CHUNK_BATCH, chunkPlan } from './map/chunk-dups'
+import { CHUNK_BATCH, chunkDups, chunkPlan } from './map/chunk-dups'
+import { visibleDuplicates } from './map/duplicate-rows'
 import type { ChunkDup } from './map/chunk-dups'
 import type { DupDoc } from './map/duplicate-rule'
 import { INGEST_TABS, parseIngestTab } from './ingest-tabs'
@@ -265,7 +265,10 @@ export function LiveIngest() {
   const docRef = useCallback((id: string): DocRef | undefined => { const x = (docs ?? []).find((d) => d.id === id); return x && { id: x.id, name: x.name, chunks: x.chunks } }, [docs])
   const dupDocs = useMemo(() => (vmap && docs ? duplicateDocs(vmap.points, vmap.duplicates, docs) : []), [vmap, docs])
   const failedSources = useMemo(() => new Set((docs ?? []).filter((d) => d.status === 'failed').map((d) => d.name)), [docs])
-  const nearDups = vmap ? duplicateChunkIds(filterMap(vmap, range, now)).size : undefined
+  // one set of rows for the overview tile and the Duplicates list (same map, same time range, same removed rows), so their numbers are one number
+  const chunkRows = useMemo(() => (vmap ? chunkDups(filterMap(vmap, range, now), dupDocs) : []), [vmap, range, now, dupDocs])
+  const dupRows = useMemo(() => visibleDuplicates(dupDocs, chunkRows, dedupe.removedDocIds, dedupe.removedChunkIds), [dupDocs, chunkRows, dedupe.removedDocIds, dedupe.removedChunkIds])
+  const nearDups = vmap ? dupRows.total : undefined
   function askRemoveDuplicate(d: DupDoc) {
     const doc = all.find((x) => x.id === d.docId)
     if (doc) setPending({ kind: 'remove', doc, dup: d })
@@ -330,7 +333,7 @@ export function LiveIngest() {
                 <MetricTile label="Sources" value={summary.sources} />
                 <MetricTile label={`Stale (over ${STALE_DAYS} days)`} value={summary.stale} />
                 <MetricTile label="Failing" value={summary.failing} data-assist-id="ingest-kpi-failing" />
-                <MetricTile label="Near-duplicate chunks" value={nearDups ?? '-'} hint="same as the duplicate chip: cosine ≥ 0.97 to a chunk of another document" tone={nearDups ? 'warn' : undefined} data-assist-id="ingest-kpi-near-duplicates" />
+                <MetricTile label="Duplicates to clean up" value={nearDups ?? '-'} hint={`${dupRows.docs.length} document${dupRows.docs.length === 1 ? '' : 's'} + ${dupRows.chunks.length} extra chunk cop${dupRows.chunks.length === 1 ? 'y' : 'ies'} (cosine ≥ 0.97 to a chunk of another document). The same number as the Duplicates list below.`} tone={nearDups ? 'warn' : undefined} data-assist-id="ingest-kpi-near-duplicates" />
               </MetricRow>
             </>
           )}
@@ -342,7 +345,7 @@ export function LiveIngest() {
         {mapError && !vmap ? (
           <p className="dc-card dc-error" role="alert">Could not load the map: {mapError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => follower.reloadMap()}>Retry</button></p>
         ) : !vmap ? <p className="dc-card dc-empty" role="status">Loading...</p> : vmap.points.length === 0 ? <p className="dc-card dc-empty">No chunks yet. Add data below.</p> : (
-          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} busyReason={lockReason} removedDocIds={dedupe.removedDocIds} removedChunkIds={dedupe.removedChunkIds} progress={dedupeBox} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} onRemoveSource={removal.begin} removeSourceDisabled={lockReason ? `${lockReason} Wait until it has finished.` : undefined} />
+          <MapDiagram map={vmap} dupDocs={dupDocs} chunkRows={chunkRows} busy={busy || locked} busyReason={lockReason} removedDocIds={dedupe.removedDocIds} removedChunkIds={dedupe.removedChunkIds} progress={dedupeBox} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} onRemoveSource={removal.begin} removeSourceDisabled={lockReason ? `${lockReason} Wait until it has finished.` : undefined} />
         )}
       </section>
 

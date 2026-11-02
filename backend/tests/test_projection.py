@@ -5,6 +5,7 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from core.retrieval.projection import (
+    Projection,
     build_projection,
     duplicate_pairs,
     fit_pca,
@@ -42,6 +43,17 @@ def test_duplicate_pairs():
     assert [(i, j) for i, j, _ in pairs] == [(0, 1)]
     assert pairs[0][2] >= 0.97
     assert duplicate_pairs(v[:1]) == []
+
+
+def test_a_chunk_with_three_copies_gives_each_pair_once():
+    """k copies of one chunk are k(k-1)/2 pairs, each listed once (never also as (j, i)); the map payload names each pair once too.
+    The Data sources screen turns these pairs into one row per extra copy, so it relies on this."""
+    v = np.array([[1.0, 0, 0], [1.0, 0, 0], [1.0, 0, 0], [0, 1.0, 0]])
+    pairs = duplicate_pairs(v)
+    assert sorted((i, j) for i, j, _ in pairs) == [(0, 1), (0, 2), (1, 2)]
+    proj = build_projection(["a", "b", "c", "d"], v, ["t"] * 4, [{}] * 4)
+    keys = [tuple(sorted((d["a"], d["b"]))) for d in proj.public()["duplicates"]]
+    assert sorted(keys) == [("a", "b"), ("a", "c"), ("b", "c")]
 
 
 def test_neighbour_pairs_topk_floor_dedupe():
@@ -240,3 +252,30 @@ def test_built_map_is_saved_and_a_new_projector_reads_it_instead_of_rebuilding(t
     assert calls == [False, True, False]  # the second one only did the cheap freshness read
     again.invalidate()
     assert not (tmp_path / "chroma-map.json").exists()  # a remove or merge drops the saved map too
+
+
+def test_pairs_inside_one_document_are_left_out_and_do_not_use_up_the_cap():
+    v = np.tile(np.array([[1.0, 0.0, 0.0]]), (6, 1))  # 6 identical chunks: 3 in doc 0, 3 in doc 1
+    groups = np.array([0, 0, 0, 1, 1, 1])
+    pairs = duplicate_pairs(v, max_per_chunk=3, groups=groups)
+    assert all(groups[i] != groups[j] for i, j, _ in pairs)
+    assert len(pairs) == 9  # every cross-document pair fits: 3 per chunk
+    assert len(duplicate_pairs(v, max_per_chunk=3)) < 15  # without groups the same-document pairs compete for the cap
+
+
+def test_map_payload_lists_only_cross_document_pairs():
+    v = np.array([[1.0, 0, 0], [1.0, 0, 0], [1.0, 0, 0], [0, 1.0, 0]])
+    meta = [{"source": "a.md"}, {"source": "a.md"}, {"source": "b.md"}, {"source": "b.md"}]
+    keys = sorted(tuple(sorted((d["a"], d["b"]))) for d in build_projection(["a0", "a1", "b0", "b1"], v, ["t"] * 4, meta).public()["duplicates"])
+    assert keys == [("a0", "b0"), ("a1", "b0")]
+
+
+def test_a_saved_map_of_an_older_version_is_not_read():
+    proj = build_projection(["a", "b"], np.array([[1.0, 0, 0], [0, 1.0, 0]]), ["x", "y"], [{}, {}])
+    text = proj.to_json((2, "t"))
+    assert Projection.from_json(text)[1] == (2, "t")
+    import json as _json
+    old = _json.loads(text)
+    del old["v"]
+    with pytest.raises(ValueError):
+        Projection.from_json(_json.dumps(old))

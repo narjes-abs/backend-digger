@@ -16,7 +16,8 @@ import numpy as np
 from core.storage import ChromaVectorStore
 
 DUP_THRESHOLD = 0.97
-DUP_MAX_PER_CHUNK = 5  # templated chunks (hundreds alike) would otherwise give a quadratic list
+DUP_MAX_PER_CHUNK = 20  # templated chunks (hundreds alike) would otherwise give a quadratic list; 20 is above the 17 copies of one chunk seen on the real PayPal data, so no pair the cleanup list needs is cut there
+MAP_VERSION = 2  # of the saved map file: bump it when the pairs are worked out differently, so an older file is rebuilt instead of read
 NEIGHBOUR_K = 4
 NEIGHBOUR_FLOOR = 0.55  # measured on the real stores: top-4 cosines have median ~0.6; 0.55 gives 4.5-5 links per node
 SNIPPET_CHARS = 160
@@ -31,9 +32,12 @@ def _unit(m: np.ndarray) -> np.ndarray:
     return m / np.where(norms == 0, 1.0, norms)
 
 
-def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD, max_per_chunk: int = DUP_MAX_PER_CHUNK) -> list[tuple[int, int, float]]:
+def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD, max_per_chunk: int = DUP_MAX_PER_CHUNK,
+                    groups: np.ndarray | None = None) -> list[tuple[int, int, float]]:
     """Index pairs (i < j) whose cosine similarity is >= threshold, highest first. Works in row blocks.
 
+    With `groups` (one label per row, e.g. the source document) a pair inside one group is left out: the screens that
+    read the list only offer copies across documents, and such pairs would use up the cap that cross-document pairs need.
     At most `max_per_chunk` pairs are kept for a chunk, the most similar first. A pair is dropped only when both of
     its chunks are full, so a chunk that has a near-duplicate always appears in at least one pair.
     """
@@ -47,6 +51,8 @@ def duplicate_pairs(vectors: np.ndarray, threshold: float = DUP_THRESHOLD, max_p
         for r in range(len(sims)):
             i = start + r
             cols = np.nonzero(sims[r, i + 1 :] >= threshold)[0] + i + 1
+            if groups is not None and len(cols):
+                cols = cols[groups[cols] != groups[i]]
             if len(cols) > max_per_chunk:  # only the best few of this row can survive the cap below
                 cols = cols[np.argsort(-sims[r, cols])[:max_per_chunk]]
             found.extend((i, int(c), float(sims[r, c])) for c in cols)
@@ -134,13 +140,15 @@ class Projection:
 
 
     def to_json(self, key: tuple[int, str]) -> str:
-        return json.dumps({"key": [key[0], key[1]], "ids": self.ids, "points": self.points, "duplicates": self.duplicates,
+        return json.dumps({"v": MAP_VERSION, "key": [key[0], key[1]], "ids": self.ids, "points": self.points, "duplicates": self.duplicates,
                            "neighbours": self.neighbours, "explained": self.explained, "mean": self.mean.tolist(),
                            "comps": self.comps.tolist(), "scale": self.scale}, separators=(",", ":"))
 
     @staticmethod
     def from_json(text: str) -> tuple["Projection", tuple[int, str]]:
         d = json.loads(text)
+        if d.get("v") != MAP_VERSION:
+            raise ValueError("saved map from an older version")
         proj = Projection(d["ids"], d["points"], d["duplicates"], d["neighbours"], float(d["explained"]),
                           np.asarray(d["mean"], dtype=np.float64), np.asarray(d["comps"], dtype=np.float64), float(d["scale"]))
         return proj, (int(d["key"][0]), str(d["key"][1]))
@@ -164,7 +172,11 @@ def build_projection(ids: list[str], vectors: np.ndarray, documents: list[str], 
             "chunk_index": meta["chunk_index"] if isinstance(meta.get("chunk_index"), int) and not isinstance(meta.get("chunk_index"), bool) else None,
             "snippet": _snippet(documents[i]),
         })
-    dups = [{"a": ids[i], "b": ids[j], "cosine": round(c, 4)} for i, j, c in duplicate_pairs(vectors)]
+    # one label per source document (a chunk without a source is its own label): pairs inside one document are not listed
+    labels: dict[str, int] = {}
+    groups = np.array([labels.setdefault(str((m or {}).get("source")), len(labels)) if (m or {}).get("source") not in (None, "") else -(i + 1)
+                       for i, m in enumerate(metadatas)], dtype=np.int64)
+    dups = [{"a": ids[i], "b": ids[j], "cosine": round(c, 4)} for i, j, c in duplicate_pairs(vectors, groups=groups)]
     nbrs = [{"a": ids[i], "b": ids[j], "cosine": round(c, 4)} for i, j, c in neighbour_pairs(vectors)[: 6 * len(ids)]]
     return Projection(list(ids), points, dups, nbrs, fit["explained"], fit["mean"], fit["comps"], fit["scale"])
 

@@ -28,6 +28,18 @@ describe('duplicateDocs', () => {
     const out = duplicateDocs(points, dups, docs)
     expect(out.find((d) => d.docName === 'a.md')).toBeUndefined() // a.md: only a1 of 2
   })
+  it('two documents that copy each other are one row, not two', () => {
+    const points = [pt('a1', 'a.md'), pt('a2', 'a.md'), pt('b1', 'b.md'), pt('b2', 'b.md')]
+    const dups = [{ a: 'a1', b: 'b1' }, { a: 'a2', b: 'b2' }, { a: 'b1', b: 'a1' }] // a.md and b.md are 100% each other
+    const out = duplicateDocs(points, dups, docs)
+    expect(out).toHaveLength(1)
+    expect(out[0].docName).toBe('a.md') // same share and size: the name decides, one row either way
+  })
+  it('of two documents that copy each other, the row is the one that is more of a copy', () => {
+    const points = [...[1, 2, 3, 4, 5].map((i) => pt(`a${i}`, 'a.md')), ...[1, 2, 3, 4].map((i) => pt(`b${i}`, 'b.md'))]
+    const dups = [1, 2, 3, 4].map((i) => ({ a: `a${i}`, b: `b${i}` })) // b.md: 4 of 4; a.md: 4 of 5
+    expect(duplicateDocs(points, dups, docs).map((d) => d.docName)).toEqual(['b.md'])
+  })
   it('skips chunks without a known document and ambiguous names', () => {
     const points = [pt('x1', null), pt('a1', 'a.md'), pt('z1', 'unknown.md')]
     expect(duplicateDocs(points, [{ a: 'x1', b: 'a1' }, { a: 'z1', b: 'a1' }], docs)).toEqual([])

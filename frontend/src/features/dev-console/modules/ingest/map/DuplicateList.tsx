@@ -5,6 +5,7 @@ import type { ListColumn } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
 import { chunkLabel, chunkPercent, chunkPlan, chunkPlanSize, isExactChunk } from './chunk-dups'
 import type { ChunkDup } from './chunk-dups'
+import { visibleDuplicates } from './duplicate-rows'
 import { buildApplyPlan, dupPercent, isFullDup, pairLabels, sortDupDocs } from './dup-list'
 import type { DocRef } from './dup-list'
 
@@ -12,7 +13,7 @@ const NO_CHUNKS: ChunkDup[] = []
 const NO_IDS: ReadonlySet<string> = new Set()
 
 type Show = 'all' | 'documents' | 'chunks'
-/** A list row: a whole document or a pair of chunks, with one selection key. */
+/** A list row: a whole duplicate document or one extra chunk copy, with one selection key. */
 type Row = { kind: 'doc'; key: string; doc: DupDoc } | { kind: 'chunk'; key: string; chunk: ChunkDup }
 
 const percentOf = (r: Row): number => (r.kind === 'doc' ? dupPercent(r.doc) : chunkPercent(r.chunk))
@@ -20,7 +21,7 @@ const sharpness = (r: Row): number => (r.kind === 'doc' ? r.doc.dupShare : r.chu
 
 interface Props {
   dupDocs: DupDoc[]
-  /** near-identical chunk pairs of documents that are not whole-document duplicates (see chunk-dups.ts) */
+  /** extra chunk copies (one row per chunk to remove or merge) outside whole-document duplicates (see chunk-dups.ts) */
   chunkDups?: ChunkDup[]
   /** name and chunk count of a document (decides which side a merge keeps) */
   lookup: (id: string) => DocRef | undefined
@@ -43,8 +44,7 @@ interface Props {
 /** Everything that duplicates something else, documents and chunks in one list, every row with a checkbox: exact copies first (suggested: remove one), close copies after (suggested: merge). */
 export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUNKS, lookup, busy, busyReason, removedDocIds = NO_IDS, removedChunkIds = NO_IDS, progress, onApply, onMerge }: Props) {
   const [show, setShow] = useState<Show>('all')
-  const dupDocs = useMemo(() => (removedDocIds.size ? allDocs.filter((d) => !removedDocIds.has(d.docId) && !removedDocIds.has(d.ofId)) : allDocs), [allDocs, removedDocIds])
-  const chunkDups = useMemo(() => (removedChunkIds.size ? allChunks.filter((c) => !removedChunkIds.has(c.dropId) && !removedChunkIds.has(c.keepId)) : allChunks), [allChunks, removedChunkIds])
+  const { docs: dupDocs, chunks: chunkDups } = useMemo(() => visibleDuplicates(allDocs, allChunks, removedDocIds, removedChunkIds), [allDocs, allChunks, removedDocIds, removedChunkIds])
   const rows = useMemo<Row[]>(() => [
     ...(show === 'chunks' ? [] : sortDupDocs(dupDocs).map((doc): Row => ({ kind: 'doc', key: `d:${doc.docId}`, doc }))),
     ...(show === 'documents' ? [] : chunkDups.map((chunk): Row => ({ kind: 'chunk', key: `c:${chunk.key}`, chunk }))),
@@ -64,7 +64,7 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
     [chosenDocs, chosenChunks, lookup])
   const why = busy ? busyReason ?? 'A run or another change is in progress.' : undefined
   const counts = { documents: dupDocs.length, chunks: chunkDups.length }
-  const shownCount = show === 'documents' ? counts.documents : show === 'chunks' ? counts.chunks : counts.documents + counts.chunks
+  const shownCount = rows.length // the heading, the switch and the visible rows are always the same number
 
   async function apply(docs: DupDoc[], chunks: ChunkDup[]) {
     setPreparing(true)
@@ -95,6 +95,7 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
           options={[{ value: 'documents', label: `Docs (${counts.documents})` }, { value: 'chunks', label: `Chunks (${counts.chunks})` }, { value: 'all', label: `All (${counts.documents + counts.chunks})` }]} />
         <button type="button" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || preparing || actionCount === 0} title={why ?? (chosen.length > actionCount ? `${chosen.length} rows ticked; some run together or are covered by another row.` : undefined)} onClick={() => void apply(chosenDocs, chosenChunks)}>{preparing ? 'Checking…' : `Apply suggested (${actionCount})`}</button>
       </div>
+      <p className="dc-muted md-dups__note">Each row is one thing to clean up: a whole duplicate document, or one extra copy of a chunk. The copy indexed first stays; an exact copy is removed, a close one is merged into it. Apply suggested runs the ticked rows. A merge changes the kept chunk, so a few more rows can show up afterwards.</p>
       {progress}
       {rows.length > 0 && <ScrollList label="Documents and chunks that duplicate another" rows={rows} rowKey={(r) => r.key} columns={columns} height={220} page={10} resetKey={`${show}:${rows.length}`}
         actions={(r) => {

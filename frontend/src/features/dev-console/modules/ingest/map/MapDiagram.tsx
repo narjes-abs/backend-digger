@@ -14,7 +14,7 @@ import type { DocRef } from './dup-list'
 import { liveStatus } from './map-live'
 import { filterMap, filterStatus } from './map-filter'
 import type { TimeRange } from './map-filter'
-import { FLAG_DOT, flagsByChunk, toScatter } from './to-scatter'
+import { FLAG_DOT, duplicateChunkIds, flagsByChunk, toScatter } from './to-scatter'
 import { FlaggedList } from './FlaggedList'
 import type { FlagAction } from './FlaggedList'
 import { flagKey, flaggedPanelOpen, ruleLabel } from './flagged-list'
@@ -31,6 +31,8 @@ interface Props {
   /** documents that are near-copies of another one (see duplicate-rule.ts); "Remove duplicate" is offered only for these */
   dupDocs?: DupDoc[]
   onRemoveDuplicate?: (d: DupDoc) => void
+  /** the extra chunk copies of the duplicate list; the page passes the ones it counts in its overview tile so both read the same rows (without it they are worked out from `map` and `dupDocs`) */
+  chunkRows?: ChunkDup[]
   /** name and chunk count of a document, for the duplicate list */
   docRef?: (id: string) => DocRef | undefined
   /** run the suggested action of each ticked duplicate row (the list's "Apply suggested" and row remove links) */
@@ -70,15 +72,24 @@ interface Props {
   removeSourceDisabled?: string
 }
 
+/** The sentence that ties the pink dots to the list: every chunk with a near-copy elsewhere is either an extra copy (a list row) or a copy that stays. */
+function withCopy(n: number, extras: number, hasDocs: boolean): string {
+  const head = `${n.toLocaleString('en')} chunk${n === 1 ? '' : 's'} ${n === 1 ? 'has' : 'have'} a near-copy in another document.`
+  if (extras === 0) return head
+  const stay = Math.max(0, n - extras)
+  return `${head} ${extras.toLocaleString('en')} ${extras === 1 ? 'is an extra copy' : 'are extra copies'} to clean up (listed below); the other ${stay.toLocaleString('en')} ${hasDocs ? 'stay or belong to a duplicate document' : 'stay as the kept copy'}.`
+}
+
 /** The chunk map of the Data sources page: filter panel (type, folder, status), the canvas map, status line, duplicate documents and a detail panel. */
-export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, busyReason, removedDocIds, removedChunkIds, progress, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct, onRemoveSource, removeSourceDisabled }: Props) {
+export function MapDiagram({ map: fullMap, dupDocs = [], chunkRows: chunkRowsProp, onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, busyReason, removedDocIds, removedChunkIds, progress, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct, onRemoveSource, removeSourceDisabled }: Props) {
   const [filter, setFilter] = useState<ScatterFilter>(NO_FILTER)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusReq, setFocusReq] = useState<{ id: string; seq: number } | null>(null)
   // the time filter removes chunks before anything is drawn or counted
   const map = useMemo(() => filterMap(fullMap, range, Date.now()), [fullMap, range])
   const model = useMemo(() => toScatter({ map, failedSources, flags }), [map, failedSources, flags])
-  const chunkRows = useMemo(() => chunkDups(map, dupDocs), [map, dupDocs])
+  const ownChunkRows = useMemo(() => chunkDups(map, dupDocs), [map, dupDocs])
+  const chunkRows = chunkRowsProp ?? ownChunkRows
   const flagsOf = useMemo(() => flagsByChunk(map.points, flags), [map, flags])
   const flagged = flags.length
   const [selFlag, setSelFlag] = useState<ChunkFlag | null>(null)
@@ -120,6 +131,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
     <button type="button" className="dc-btn dc-btn--sm dc-btn--danger" disabled={busy || !onRemoveDuplicate} aria-label={`Remove duplicate ${d.docName}`} onClick={() => onRemoveDuplicate?.(d)}>Remove duplicate</button>
   )
   const duplicates = model.points.filter((p) => p.status === 'duplicate').length
+  const withCopyCount = useMemo(() => duplicateChunkIds(map).size, [map])
 
   return (
     <section ref={cardRef} className="dc-card" aria-label="Data map" data-assist-id="ingest-map">
@@ -170,7 +182,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
       {showFlagged && <FlaggedList flags={flags} selectedKey={selFlag ? flagKey(selFlag) : null} onSelect={selectFlag} busy={busy} onAct={onFlagAct} />}
       <div className="md-suggest">
         <Callout tone={duplicates ? 'warn' : 'info'} compact role="status">
-          {duplicates ? `${duplicates} chunk${duplicates === 1 ? '' : 's'} near-duplicate a chunk of another document.` : 'No near-duplicates across documents.'}
+          {duplicates ? withCopy(withCopyCount, chunkRows.length, dupDocs.length > 0) : 'No near-duplicates across documents.'}
         </Callout>
         {(dupDocs.length > 0 || chunkRows.length > 0 || progress) && <DuplicateList dupDocs={dupDocs} chunkDups={chunkRows} lookup={docRef} busy={busy} busyReason={busyReason} removedDocIds={removedDocIds} removedChunkIds={removedChunkIds} progress={progress} onApply={(docs, chunks) => onApply?.(docs, chunks)} onMerge={(d) => onMerge?.(d)} />}
       </div>

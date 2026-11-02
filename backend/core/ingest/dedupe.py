@@ -5,7 +5,7 @@ A pair is (keep, drop), two chunk ids whose cosine is >= DUP_THRESHOLD.
   merge:  the keep chunk gets both texts (keep text, blank line, drop text) and the mean of both unit vectors,
           then the drop chunk is deleted.
 A pair is skipped when a chunk is gone (an earlier pair of the same call took it), when the ids are equal, or when
-the cosine is below the threshold. Original files on disk are never touched, so re-indexing restores a chunk.
+the cosine of the two stored vectors is below the threshold (a keep chunk that earlier merges of the call changed still counts with its stored vector). Original files on disk are never touched, so re-indexing restores a chunk.
 
 Write order (a crash leaves extra copies, never a missing one; running it again finishes): changed keep chunks are
 written to the vector and keyword stores, the drop chunks are deleted from both, then the documents' chunk counts follow.
@@ -36,7 +36,7 @@ def _load(ids: Sequence[str], vector: Any) -> dict[str, dict[str, Any]]:
     for start in range(0, len(unique), _FETCH):
         res = vector.chunks_by_ids(unique[start : start + _FETCH])
         for i, text, meta, vec in zip(res["ids"], res["documents"], res["metadatas"], res["embeddings"]):
-            out[i] = {"text": text or "", "meta": dict(meta or {}), "vec": np.asarray(vec, dtype=np.float64), "changed": False}
+            out[i] = {"text": text or "", "meta": dict(meta or {}), "vec": np.asarray(vec, dtype=np.float64), "vec0": np.asarray(vec, dtype=np.float64), "changed": False}
     return out
 
 
@@ -53,7 +53,9 @@ def dedupe_chunks(action: str, pairs: Sequence[tuple[str, str]], records: Any, v
         if keep == drop or keep in gone or drop in gone or keep not in rows or drop not in rows:
             continue
         k, d = rows[keep], rows[drop]
-        if float(_unit(k["vec"][None, :])[0] @ _unit(d["vec"][None, :])[0]) < threshold:
+        # judged on the vectors as stored, not on a keep chunk that earlier merges of this call already moved: the map listed
+        # every pair against the stored vectors, so a second close copy of the same keep must not fall out of the batch
+        if float(_unit(k["vec0"][None, :])[0] @ _unit(d["vec0"][None, :])[0]) < threshold:
             continue
         if action == "merge":
             k["text"] = f"{k['text']}\n\n{d['text']}"

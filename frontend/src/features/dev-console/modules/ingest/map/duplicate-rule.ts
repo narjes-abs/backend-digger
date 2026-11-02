@@ -19,7 +19,7 @@ export const DUP_DOC_SHARE = 0.8
 /**
  * Documents that are at least `minShare` near-duplicates of ONE other document.
  * A map point belongs to the document whose name equals `point.source`.
- * A name shared by two documents is ambiguous and never offered. Biggest share first.
+ * A name shared by two documents is ambiguous and never offered. One row per pair of documents, even when each copies the other. Biggest share first.
  */
 export function duplicateDocs(
   points: VectorPoint[],
@@ -63,7 +63,18 @@ export function duplicateDocs(
     const share = best.count / n
     if (share >= minShare) out.push({ docId: idOf.get(doc)!, docName: doc, dupShare: share, of: best.of, ofId: idOf.get(best.of)!, chunks: n })
   }
-  return out.sort((x, y) => y.dupShare - x.dupShare || x.docName.localeCompare(y.docName))
+  return onePerPair(out).sort((x, y) => y.dupShare - x.dupShare || x.docName.localeCompare(y.docName))
+}
+
+/** Two documents that copy each other (both over the share) are one pair, so one row: the one that is more of a copy, then the smaller document (a merge keeps the larger), then the name. */
+function onePerPair(rows: DupDoc[]): DupDoc[] {
+  const best = new Map<string, DupDoc>()
+  for (const r of rows) {
+    const key = [r.docId, r.ofId].sort().join('|')
+    const cur = best.get(key)
+    if (!cur || r.dupShare > cur.dupShare || (r.dupShare === cur.dupShare && (r.chunks < cur.chunks || (r.chunks === cur.chunks && r.docName < cur.docName)))) best.set(key, r)
+  }
+  return [...best.values()]
 }
 
 /** Chunks of the document that have no near-duplicate partner in the other document (lost when it is removed). */

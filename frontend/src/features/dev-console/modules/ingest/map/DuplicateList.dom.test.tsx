@@ -5,7 +5,9 @@ import { DuplicateList } from './DuplicateList'
 import { JobProgress } from '../../../../../design-system'
 import type { DupDoc } from './duplicate-rule'
 import type { DocRef } from './dup-list'
+import { chunkDups } from './chunk-dups'
 import type { ChunkDup } from './chunk-dups'
+import type { VectorPoint } from '../../../../../api/dev-real'
 
 const d = (id: string, of: string, share: number, dir = 'dir/'): DupDoc => ({ docId: id, docName: `${dir}${id}.md`, dupShare: share, of: `${dir}${of}.md`, ofId: of, chunks: 10 })
 const docs = [d('b', 'a', 1), d('a', 'b', 1), d('m', 'n', 0.9)]
@@ -78,6 +80,22 @@ describe('DuplicateList', () => {
     fireEvent.click(screen.getByText('Apply suggested (3)'))
     expect(onApply.mock.calls[0][0]).toHaveLength(1)
     expect(onApply.mock.calls[0][1]).toHaveLength(2)
+  })
+  it('a chunk with 3 copies: heading, switch, rows and Apply all say 2', () => {
+    const pt = (id: string, source: string, at: string): VectorPoint => ({ id, x: 0, y: 0, source, type: null, team: null, status: null, api_key: null, indexed_at: at, snippet: '', chunk_index: 0 })
+    const rows = chunkDups({ points: [pt('x', 'a/x.md', '2026-01-01'), pt('y', 'b/x.md', '2026-01-02'), pt('z', 'c/x.md', '2026-01-03')],
+      duplicates: [{ a: 'x', b: 'y', cosine: 1 }, { a: 'x', b: 'z', cosine: 1 }, { a: 'y', b: 'z', cosine: 1 }, { a: 'z', b: 'y', cosine: 1 }] })
+    render(<DuplicateList dupDocs={[]} chunkDups={rows} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
+    expect(screen.getByText('Duplicates (2)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Chunks (2)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'All (2)' })).toBeTruthy()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3) // 2 rows + select all
+    fireEvent.click(screen.getByLabelText('Select all'))
+    expect(screen.getByText('Apply suggested (2)')).toBeTruthy()
+  })
+  it('says in one line what a row is', () => {
+    render(<DuplicateList dupDocs={docs} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
+    expect(screen.getByText(/Each row is one thing to clean up/)).toBeTruthy()
   })
   it('the Chunks filter hides the documents', () => {
     const c: ChunkDup = { key: 'k|d', keepId: 'k', dropId: 'd', keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine: 1 }

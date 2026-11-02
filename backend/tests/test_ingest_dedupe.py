@@ -46,6 +46,17 @@ def test_pairs_below_the_threshold_or_with_a_gone_chunk_are_skipped(stores):
     assert "D:1" in vector.rows
 
 
+def test_two_close_copies_of_one_keep_both_merge(stores):
+    """Merging the first copy moves the keep chunk's vector; the second copy is still judged on the stored vector,
+    so a row the list offered (cosine >= threshold on the map) is not skipped by the call before it."""
+    records, keyword, vector, doc = stores
+    doc("K", "k.md", [("alpha", [1.0, 0, 0])])
+    doc("D", "d.md", [("copy one", [0.975, 0.222, 0]), ("copy two", [0.975, -0.222, 0])])
+    out = dedupe_chunks("merge", [("K:0", "D:0"), ("K:0", "D:1")], records, vector, keyword, dry_run=False)
+    assert (out["chunks_removed"], out["skipped"]) == (2, 0)
+    assert vector.rows["K:0"][0] == "alpha\n\ncopy one\n\ncopy two"
+
+
 def test_bad_action_is_refused(stores):
     records, keyword, vector = two_docs(stores)
     with pytest.raises(DedupeError):
