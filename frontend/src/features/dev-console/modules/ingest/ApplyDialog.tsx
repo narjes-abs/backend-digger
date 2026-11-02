@@ -79,8 +79,8 @@ export function ApplyDialog({ plan, previews, previewErrors, chunkOps = [], onCl
   const failed = results.filter((r) => !r.ok).length
   return (
     <ConfirmDialog open title={phase === 'confirm' ? 'Apply the suggested actions?' : phase === 'running' ? `Working… ${results.length} of ${steps}` : 'Finished'}
-      danger confirmLabel={phase === 'confirm' ? 'Apply' : 'Close'} cancelLabel={phase === 'confirm' ? 'Cancel' : 'Close'}
-      confirmDisabled={phase !== 'confirm' || steps === 0}
+      danger confirmLabel="Apply" cancelLabel={phase === 'confirm' ? 'Cancel' : 'Close'} hideConfirm={phase !== 'confirm'}
+      confirmDisabled={steps === 0}
       onCancel={() => { if (phase !== 'running') onClose() }} onConfirm={() => void run()}>
       {phase === 'confirm' && (
         <>
