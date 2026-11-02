@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { backendLive, backendOfflineFallback } from '../../../../api/backend-status'
+import { backendLive, backendOfflineFallback, backendStartHint } from '../../../../api/backend-status'
 import { useBackendStatus } from '../../useBackendStatus'
 import type { PipelineSchema, Profile } from '../../../../api/dev-types'
 import { Callout, ConfirmDialog, DeleteLink, SchemaForm, Tile, TileGrid, applyDefaults, diffValues, isSliceLocked } from '../../../../design-system'
@@ -37,7 +37,7 @@ export default function Module() {
     <ModulePage title="Pipeline config" subtitle="One card per pipeline step. The active profile is used by search, the chat agent and evaluation runs.">
       {backendOfflineFallback(status) && (
         <p className="dc-card dc-error" role="status">
-          Backend offline: these are demo profiles that only live in this browser. <button type="button" className="dc-btn dc-btn--sm" onClick={recheck}>Check again</button>
+          {backendStartHint() ? 'Backend offline' : 'Backend not reachable. Try again in a moment'}: these are demo profiles that only live in this browser. <button type="button" className="dc-btn dc-btn--sm" onClick={recheck}>Check again</button>
         </p>
       )}
       <AsyncView state={state}>{(d) => <Editor key={api.real ? 'real' : 'mock'} api={api} schema={d.schema} initialProfiles={d.profiles} />}</AsyncView>

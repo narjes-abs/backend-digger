@@ -2,7 +2,8 @@
 import type { AssistantEvent, PageSnapshot } from './assistant-types'
 import { readSse } from './client'
 import { authFetch } from './auth'
-import { BACKEND_START_HINT, DEV_API_URL } from './dev-real'
+import { backendStartHint } from './backend-status'
+import { DEV_API_URL } from './dev-real'
 
 /** Friendly text for a failed request; `status` is the HTTP status when the server answered at all. */
 export function offlineMessage(error: unknown, status?: number): string {
@@ -58,6 +59,6 @@ export async function getStatus(signal?: AbortSignal): Promise<AssistantStatus> 
     return { online: false, detail: r.status === 404 ? 'The assistant endpoint is not on this backend yet.' : `The assistant answered with HTTP ${r.status}.` }
   } catch {
     if (signal?.aborted) return { online: true, detail: '' }
-    return { online: false, detail: `The backend is not reachable. Start it with: ${BACKEND_START_HINT}` }
+    return { online: false, detail: `The backend is not reachable.${backendStartHint() ? ` Start it with: ${backendStartHint()}` : ' Try again in a moment.'}` }
   }
 }

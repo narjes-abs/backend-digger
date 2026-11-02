@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from api.auth import AuthUser, require_developer, require_user
@@ -23,6 +23,7 @@ from api.routers.logs import router as logs_router
 from api.routers.mockgen import router as mockgen_router
 from api.routers.profiles import router as profiles_router
 from api.routers.vectors import router as vectors_router
+from api.wake import wake_target
 from core.agent.chat import chat
 from core.config import get_settings
 from core.contracts.chat_events import ChatRequest
@@ -116,6 +117,14 @@ def create_app() -> FastAPI:
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/wake", include_in_schema=False)
+    def wake(return_: str | None = Query(None, alias="return")):
+        """A scaled-to-zero backend is up once this runs: send the browser back to the page with woke=1 added."""
+        target = wake_target(return_, CORS_ORIGINS)  # read at call time: the allowed frontend origins
+        if target is None:
+            raise HTTPException(status_code=400, detail="return must be one of the allowed frontend origins.")
+        return RedirectResponse(target, status_code=302)
 
     @app.get("/retrieval/config", dependencies=DEV)
     def retrieval_config(profile_id: str | None = None):
