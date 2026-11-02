@@ -26,7 +26,7 @@ The Overview of **Data sources** (`/dev/ingest`) now has the vector map on real 
 - Near-duplicate means cosine >= 0.97 to a chunk of **another** document. The map status line counts every such chunk (both copies, pink dots).
 - One duplicates row is one thing to clean up: a whole duplicate document, or one **extra copy** of a chunk (the copy indexed first stays; an exact copy is removed, a close one is merged into it). A chunk with 3 copies is 2 rows, not 3 pairs.
 - `GET /vectors/map` lists only pairs across different documents (up to 20 per chunk), so the list never misses a copy of a chunk that stays. After Apply a few rows can still appear, because a merge changes the kept chunk's vector.
-- The tile "Duplicates to clean up", the list heading, the Docs / Chunks / All switch and "Apply suggested" (everything ticked) are the same count. Chunks with a near-copy = extra copies (rows) + copies that stay.
+- The tile "Duplicate pairs to clean up", the list heading, the Docs / Chunks / All switch and "Apply suggested" (everything ticked) are the same count. Chunks with a near-copy = extra copies (rows) + copies that stay.
 - Flagged chunks are held out of the index by the safety scan, so they have no vector and no dot.
 - Many identical chunks across files (for example one API vendor repeating shared schemas) are real exact copies, not an ingestion bug.
 

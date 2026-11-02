@@ -16,6 +16,8 @@ type Show = 'all' | 'documents' | 'chunks'
 /** A list row: a whole duplicate document or one extra chunk copy, with one selection key. */
 type Row = { kind: 'doc'; key: string; doc: DupDoc } | { kind: 'chunk'; key: string; chunk: ChunkDup }
 
+/** Lowest cosine (as a percent) the backend offers a close copy at: the merge threshold. */
+const CLOSE_FROM = 97
 const percentOf = (r: Row): number => (r.kind === 'doc' ? dupPercent(r.doc) : chunkPercent(r.chunk))
 const sharpness = (r: Row): number => (r.kind === 'doc' ? r.doc.dupShare : r.chunk.cosine)
 
@@ -66,7 +68,9 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
   const counts = { documents: dupDocs.length, chunks: chunkDups.length }
   const shownCount = rows.length // the heading, the switch and the visible rows are always the same number
   const exactCount = rows.filter((r) => percentOf(r) === 100).length // rows that are an identical copy; the others are close copies, so the two numbers add up to the rows
-  const headline = `${exactCount.toLocaleString('en')} = 100%, ${(shownCount - exactCount).toLocaleString('en')} < 100%`
+  const closeCount = shownCount - exactCount
+  const closeFrom = Math.min(CLOSE_FROM, ...rows.map(percentOf)) // 97 unless a whole-document row is lower (its share of copied chunks can be 80 to 96)
+  const headline = `${exactCount.toLocaleString('en')} = 100%${closeCount ? `, ${closeCount.toLocaleString('en')} = ${closeFrom}–99%` : ''}` // a zero close part is left out
 
   async function apply(docs: DupDoc[], chunks: ChunkDup[]) {
     setPreparing(true)

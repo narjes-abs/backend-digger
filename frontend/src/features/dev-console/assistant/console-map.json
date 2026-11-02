@@ -185,8 +185,8 @@
       },
       {
        "id": "ingest-kpi-near-duplicates",
-       "label": "Duplicates to clean up tile",
-       "description": "How many rows the Duplicates list has: duplicate documents plus extra chunk copies (a chunk with cosine similarity of 0.97 or more to a chunk of another document, not the copy that stays). The same number as the list heading and the Apply suggested count when everything is ticked."
+       "label": "Duplicate pairs to clean up tile",
+       "description": "How many rows the Duplicates list has: duplicate documents plus extra chunk copies (each comes from a duplicate pair: two chunks of different documents with cosine similarity of 0.97 or more, and the copy that stays is not counted, so the pink chip counts both chunks of every pair). The same number as the list heading and the Apply suggested count when everything is ticked."
       }
      ],
      "route": "/dev/ingest?tab=overview"

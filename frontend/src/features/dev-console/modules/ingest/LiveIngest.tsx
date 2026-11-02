@@ -333,7 +333,7 @@ export function LiveIngest() {
                 <MetricTile label="Sources" value={summary.sources} />
                 <MetricTile label={`Stale (over ${STALE_DAYS} days)`} value={summary.stale} />
                 <MetricTile label="Failing" value={summary.failing} data-assist-id="ingest-kpi-failing" />
-                <MetricTile label="Duplicates to clean up" value={nearDups ?? '-'} hint={`${dupRows.docs.length} document${dupRows.docs.length === 1 ? '' : 's'} + ${dupRows.chunks.length} extra chunk cop${dupRows.chunks.length === 1 ? 'y' : 'ies'} (cosine ≥ 0.97 to a chunk of another document). The same number as the Duplicates list below.`} tone={nearDups ? 'warn' : undefined} data-assist-id="ingest-kpi-near-duplicates" />
+                <MetricTile label="Duplicate pairs to clean up" value={nearDups ?? '-'} hint={`${dupRows.docs.length} document${dupRows.docs.length === 1 ? '' : 's'} + ${dupRows.chunks.length} extra chunk cop${dupRows.chunks.length === 1 ? 'y' : 'ies'}. They come from duplicate pairs of chunks (cosine ≥ 0.97, in different documents): one chunk of each pair stays, so the pink chip counts both. The same number as the Duplicates list below.`} tone={nearDups ? 'warn' : undefined} data-assist-id="ingest-kpi-near-duplicates" />
               </MetricRow>
             </>
           )}
