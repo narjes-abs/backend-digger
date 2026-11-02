@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { metricLabel } from './metric-catalog'
 import type { CompareManyResult, EvalRun, ManyRun } from './eval-types'
-import { MAX_RUNS, canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText, lineSeries, bestByGroup, hoverCard, minAcceptable, runJudge } from './multi-compare'
+import { MAX_RUNS, canCompare, chartGroups, finishedRuns, lastN, runsForTestset, sortRuns, testsetOptions, toggleId, winnerSummary, pairParams, bestLine, runMetricsText, lineSeries, bestByGroup, hoverCard, minAcceptable, runJudge, runColorIndex } from './multi-compare'
 import { shortModel } from '../../../../api/format'
 
 const run = (id: string, at: string, over: Partial<EvalRun> = {}): EvalRun => ({
@@ -139,5 +139,15 @@ describe('runJudge', () => {
     expect(runJudge({ judge_model: 'openai/gpt-5-mini', judge_mode: 'single' })).toBe('J: sgl · gpt-5-mini')
     expect(runJudge({ judge_model: 'google/gemini-2.5-flash' })).toBe('J: gemini-2.5-flash')
     expect(runJudge({ judge_model: null })).toBe('J: none')
+  })
+})
+
+describe('run colours', () => {
+  it('gives a run one colour slot in every chart, whatever order a chart sorts the runs in', () => {
+    const r = res([many('a', 0.5), many('b', 0.9), many('c', 0.7)], null)
+    const sorted = sortRuns(r).map((x) => x.run_id) // best first: b, c, a
+    expect(sorted).toEqual(['b', 'c', 'a'])
+    expect(['a', 'b', 'c'].map((id) => runColorIndex(r, id))).toEqual([0, 1, 2]) // the comparison's own order
+    expect(sorted.map((id) => runColorIndex(r, id))).toEqual([1, 2, 0]) // not the position in the sorted list
   })
 })

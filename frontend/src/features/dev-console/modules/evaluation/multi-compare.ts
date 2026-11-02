@@ -94,6 +94,11 @@ export function runMetricsText(r: ManyRun, shared: string[]): string {
 
 export interface LineSeries { id: string; values: Array<number | null> }
 /** Line chart data: one value list per run in `runs` order, aligned with `chartGroups` (null = not measured, breaks the line). */
+/** Colour slot of a run: its place in the comparison's full run list, so every chart of one comparison paints the same run the same colour whatever order it sorts the runs in. */
+export function runColorIndex(res: CompareManyResult, runId: string): number {
+  return Math.max(0, res.runs.findIndex((r) => r.run_id === runId))
+}
+
 export function lineSeries(res: CompareManyResult, runs: ManyRun[] = sortRuns(res)): LineSeries[] {
   const groups = chartGroups(res, runs)
   return runs.map((r, i) => ({ id: r.run_id, values: groups.map((g) => g.values[i]) }))

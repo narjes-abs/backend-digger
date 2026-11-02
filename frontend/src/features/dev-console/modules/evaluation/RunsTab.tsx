@@ -109,7 +109,7 @@ export function RunsTab() {
         )}
       </section>
 
-      {done.length > 0 && <Fold title="Quality trends" open strong data-assist-id="eval-quality-trends"><QualityTrends runs={done} /></Fold>}
+      {done.length > 0 && <div style={{ marginBottom: 16 }}><Fold title="Quality trends" open strong data-assist-id="eval-quality-trends"><QualityTrends runs={done} /></Fold></div>}
 
       {selected && <RunDetail key={selected} id={selected} />}
       <ConfirmDialog open={removeId !== null} title="Delete this run?" danger confirmLabel="Delete" onCancel={() => setRemoveId(null)} onConfirm={() => { const id = removeId; setRemoveId(null); if (id) void remove(id) }}>

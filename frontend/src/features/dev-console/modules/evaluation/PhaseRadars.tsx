@@ -8,7 +8,7 @@ import { ChartBoard, MetricChart, MetricChartGrid, ValuesTable as DsValuesTable,
 import type { MetricAxis } from '../../../../design-system'
 import { winnerIn, resultFor } from './compare-engine'
 import type { PhasePlan } from './compare-rules'
-import { bestByGroup, minAcceptable, runName } from './multi-compare'
+import { bestByGroup, minAcceptable, runColorIndex, runName } from './multi-compare'
 import type { WinMode } from './compare-engine'
 
 /** Axes of a chart over `metrics`: label, minimum (metrics without a target use the chart's 60%), lower-is-better flag, best run. */
@@ -27,7 +27,7 @@ function Box({ plan, res, mode, hidden, hot }: { plan: PhasePlan; res: Res; mode
   const title = `${plan.label}: ${plan.axes.length} metric${plan.axes.length === 1 ? '' : 's'} compared across ${sub.runs.length} runs`
   return (
     <MetricChart heading={plan.label} title={title} chipsLabel={`${plan.label} score per run`} rowLabel="Run" axes={axesOf(plan.axes, best)} winner={sub.winner} hidden={hidden} hot={hot} format={formatRatio}
-      series={sub.runs.map((r) => ({ id: r.run_id, label: runName(r), style: seriesStyle(res.runs.findIndex((x) => x.run_id === r.run_id)), values: plan.axes.map((m) => r.metrics[m] ?? null), total: r.overall }))} />
+      series={sub.runs.map((r) => ({ id: r.run_id, label: runName(r), style: seriesStyle(runColorIndex(res, r.run_id)), values: plan.axes.map((m) => r.metrics[m] ?? null), total: r.overall }))} />
   )
 }
 

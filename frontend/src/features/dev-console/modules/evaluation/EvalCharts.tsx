@@ -5,7 +5,7 @@ import type { WinMode } from './compare-engine'
 import { ChartBoard, LegendKeys, LegendPanel, MultiLineChart, seriesStyle, useSeriesVisibility } from '../../../../design-system'
 import { useWinMode } from './useWinMode'
 import { winnerIn, winnerNote } from './compare-engine'
-import { runJudge, bestByGroup, chartGroups, hoverCard, lineSeries, runMetricsText, runName, minAcceptable } from './multi-compare'
+import { runColorIndex, runJudge, bestByGroup, chartGroups, hoverCard, lineSeries, runMetricsText, runName, minAcceptable } from './multi-compare'
 
 const MIN_ID = '__min__'
 const WIN_MODES = [{ id: 'top', label: 'Top scorer' }, { id: 'balanced', label: 'Balanced' }]
@@ -21,7 +21,7 @@ export function RunLines({ res, runs, title, height = Math.min(460, 316 + runs.l
   const winner = winnerIn(res.runs, res.shared_metrics, mode)
   const groups = chartGroups(res, runs)
   const order = sideOrder(runs, winner)
-  const series = lineSeries(res, runs).map((s, i) => ({ ...s, style: seriesStyle(i) }))
+  const series = lineSeries(res, runs).map((s) => ({ ...s, style: seriesStyle(runColorIndex(res, s.id)) }))
   return (
     <ChartBoard>
       <MultiLineChart className="chart-board__chart" title={title} height={height} winner={winner} hidden={hidden} hot={hot} onHot={setHot} showMin={!hidden.has(MIN_ID)}
@@ -32,7 +32,7 @@ export function RunLines({ res, runs, title, height = Math.min(460, 316 + runs.l
           const min = minAcceptable(groups[gi].key, res.shared_metrics)
           return {
             title: groups[gi].label, footer: min !== null ? `minimum ${formatRatio(min)}` : undefined,
-            rows: rows.map((row) => ({ id: row.id, style: seriesStyle(runs.findIndex((r) => r.run_id === row.id)), label: row.id === winner ? '🏆' : '', tag: row.isBest ? <span className="dc-tag dc-tag--ok">best</span> : undefined, value: formatRatio(row.value), note: row.deltaToBest ? `${row.deltaToBest > 0 ? '+' : ''}${row.deltaToBest} pts` : '' })),
+            rows: rows.map((row) => ({ id: row.id, style: seriesStyle(runColorIndex(res, row.id)), label: row.id === winner ? '🏆' : '', tag: row.isBest ? <span className="dc-tag dc-tag--ok">best</span> : undefined, value: formatRatio(row.value), note: row.deltaToBest ? `${row.deltaToBest > 0 ? '+' : ''}${row.deltaToBest} pts` : '' })),
           }
         } : undefined} />
       <RunSide res={res} runs={runs} order={order} hidden={hidden} winner={winner} mode={mode} height={height} fill label="Lines (press to hide or show)"
@@ -58,7 +58,7 @@ export interface RunSideProps {
 }
 /** The right-hand section shared by the line and radar charts (a `LegendPanel`): win type, why the winner won, show/hide checkboxes with All / None, runs sorted winner first. */
 export function RunSide({ res, runs, order, hidden, winner, mode, height, label, note, onMode, onToggle, onAll, onNone, onHot, value, children, fill }: RunSideProps) {
-  const items = order.map((i) => { const r = runs[i]; return { id: r.run_id, label: `${r.run_id === winner ? '🏆 ' : ''}${runName(r)}`, sub: runJudge(r), style: seriesStyle(i), value: value?.(r), title: runMetricsText(r, res.shared_metrics) } })
+  const items = order.map((i) => { const r = runs[i]; return { id: r.run_id, label: `${r.run_id === winner ? '🏆 ' : ''}${runName(r)}`, sub: runJudge(r), style: seriesStyle(runColorIndex(res, r.run_id)), value: value?.(r), title: runMetricsText(r, res.shared_metrics) } })
   return (
     <LegendPanel label={label} legendLabel="Runs (tick to show or hide)" modes={WIN_MODES} modesLabel="Win type" mode={mode} onMode={(m) => onMode(m as WinMode)} height={height} fill={fill}
       note={note ?? (winner ? `${runName(runs.find((r) => r.run_id === winner)!)}: ${winnerNote(res, mode, winner)}` : 'No winner: no run is above the minimum on every metric.')}
