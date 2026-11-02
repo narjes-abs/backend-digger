@@ -85,3 +85,9 @@ def test_upsert_with_vectors(store, embeddings):
     assert store.similarity_search("beta", k=1)[0][0].page_content == "beta"
     with pytest.raises(ValueError):
         store.upsert_with_vectors([_doc("x")], ids=["a", "b"], vectors=vecs)
+
+
+def test_ids_of_docs_lists_the_chunks_of_those_documents_in_batches(store):
+    store.upsert_documents([_doc(f"t{i}", doc_id=f"d{i % 3}") for i in range(9)], ids=[f"c{i}" for i in range(9)])
+    assert sorted(store.ids_of_docs(["d0", "d2"], page=1)) == ["c0", "c2", "c3", "c5", "c6", "c8"]
+    assert store.ids_of_docs([]) == [] and store.ids_of_docs(["unknown"]) == []

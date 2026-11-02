@@ -10,3 +10,9 @@
 .ds-swatchlist__meta { flex: none; color: var(--text-muted); font-weight: 300; font-variant-numeric: tabular-nums; }
 .ds-swatchlist__swatch--ring { border: 2px solid; background: transparent; border-radius: 50%; }
 .ds-swatchlist--inline .ds-swatchlist__item { max-width: 100%; }
+
+.ds-swatchlist__row { position: relative; }
+.ds-swatchlist__item--action { padding-right: calc(var(--space-3) + 22px); }
+.ds-swatchlist__action { position: absolute; top: 50%; right: var(--space-2); transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text-faint); cursor: pointer; }
+.ds-swatchlist__action:hover, .ds-swatchlist__action:focus-visible { color: var(--bad-text); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.ds-swatchlist__action:disabled { opacity: 0.4; cursor: not-allowed; background: none; color: var(--text-faint); }

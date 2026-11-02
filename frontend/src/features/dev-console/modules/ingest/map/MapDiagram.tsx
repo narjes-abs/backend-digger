@@ -56,10 +56,14 @@ interface Props {
   flags?: ReadonlyArray<ChunkFlag>
   /** release or delete flagged chunks (already confirmed in the list) */
   onFlagAct?: (action: FlagAction, flags: ChunkFlag[]) => Promise<void> | void
+  /** a folder chip's remove button was clicked (`top-level files` too); without it the chips have no remove button */
+  onRemoveSource?: (folder: string) => void
+  /** switches every chip's remove button off; the text is the reason, shown as its title */
+  removeSourceDisabled?: string
 }
 
 /** The chunk map of the Data sources page: filter panel (type, folder, status), the canvas map, status line, duplicate documents and a detail panel. */
-export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct }: Props) {
+export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docRef = NO_DOC, onApply, onMerge, busy, focus, onSelectUser, running = false, freshIds, newCount = 0, range = 'all', failedSources = NONE, flags = NO_FLAGS, onFlagAct, onRemoveSource, removeSourceDisabled }: Props) {
   const [filter, setFilter] = useState<ScatterFilter>(NO_FILTER)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusReq, setFocusReq] = useState<{ id: string; seq: number } | null>(null)
@@ -119,7 +123,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], onRemoveDuplicate, docR
         <ScatterFilterPanel points={model.points} groups={model.groups} types={model.types} statuses={model.statuses} filter={filter} onChange={setFilter} groupColour={(g) => g.colour ?? ''} />
         <div className="md-main">
           <ScatterMap points={model.points} groups={model.groups} types={model.types} statuses={model.statuses} options={OPTIONS} label="Chunk map"
-            filter={filter} onFilterChange={setFilter} selectedId={selFlag ? FLAG_DOT + flagKey(selFlag) : selectedId} onSelect={select} freshIds={freshIds} focus={focusReq} />
+            filter={filter} onFilterChange={setFilter} selectedId={selFlag ? FLAG_DOT + flagKey(selFlag) : selectedId} onSelect={select} freshIds={freshIds} focus={focusReq} onRemoveGroup={onRemoveSource && ((id) => onRemoveSource(id))} removeGroupDisabled={removeSourceDisabled} />
           {(sel || selFlag) && <DetailPanel title={selFlag ? `${shortPath(selFlag.file)} · chunk ${selFlag.chunk_index ?? '–'}` : sel ? sel.id : 'Chunk detail'} kind={selFlag ? 'flagged chunk' : sel ? 'chunk' : undefined} onClose={sel || selFlag ? () => select(null) : undefined} closeLabel="Clear focus" aria-label="Chunk detail">
             {selFlag ? (
               <>

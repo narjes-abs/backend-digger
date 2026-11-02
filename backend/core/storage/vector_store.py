@@ -82,6 +82,14 @@ class ChromaVectorStore:
         with self._lock:
             self._chroma.delete(where=where)
 
+    def ids_of_docs(self, doc_ids: Sequence[str], page: int = 500) -> list[str]:
+        """The ids of every chunk of these documents (looked up in batches; no ids, no query)."""
+        doc_ids = list(dict.fromkeys(doc_ids))
+        out: list[str] = []
+        for start in range(0, len(doc_ids), page):
+            out += self._chroma._collection.get(where={"doc_id": {"$in": doc_ids[start : start + page]}}, include=[])["ids"]
+        return out
+
     def delete_stale(self, doc_id: str, keep_ids: Sequence[str]) -> int:
         """Delete the chunks of one document whose ids are not in `keep_ids`; returns how many were removed."""
         with self._lock:

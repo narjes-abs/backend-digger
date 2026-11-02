@@ -37,9 +37,13 @@ def discard_jobs(jobs: list[Job]) -> None:
             shutil.rmtree(j.cleanup, ignore_errors=True)
 
 
+def staging_root() -> Path:
+    return get_settings().data_dir / "uploads"
+
+
 def staging_dir(run_id: str) -> Path:
     """Where a run's files wait to be ingested (uploads and re-index copies alike)."""
-    return get_settings().data_dir / "uploads" / run_id
+    return staging_root() / run_id
 
 
 def fail_stale_runs(records: SQLiteRecordStore, active_run_ids: set[str] = frozenset()) -> int:

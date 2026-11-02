@@ -273,6 +273,48 @@ class SQLiteRecordStore:
             params.append(int(limit))
         return [dict(r) for r in self._conn().execute(sql, params).fetchall()]
 
+    def remove_run_share(
+        self,
+        run_id: str,
+        files: Sequence[str],
+        files_delta: int = 0,
+        chunks_delta: int = 0,
+        failed_delta: int = 0,
+        drop_run: bool = False,
+    ) -> None:
+        """Take `files` out of one ingest run in a single transaction: their stage, error and flag rows go, the documents
+        of those files stop pointing at the run (`last_run_id` NULL), and the run row either goes (`drop_run`) or loses
+        the given amounts from files, chunks and failed (never below 0).
+
+        One lock, one commit, rollback on any error: a stop leaves the run either as it was or fully done. Clearing
+        `last_run_id` in the same commit is what makes a second call, planned from the state left behind, find nothing
+        to take off again."""
+        if min(files_delta, chunks_delta, failed_delta) < 0:
+            raise ValueError("deltas must not be negative")
+        for table in ("ingest_stages", "ingest_errors", "ingest_flags", "documents", "ingest_runs"):
+            self._table(table)
+        with self._lock:
+            conn = self._conn()
+            try:
+                for start in range(0, len(files), 500):
+                    part = list(files[start : start + 500])
+                    marks = ",".join("?" * len(part))
+                    for table in ("ingest_stages", "ingest_errors", "ingest_flags"):
+                        conn.execute(f"DELETE FROM {table} WHERE run_id=? AND file IN ({marks})", [run_id, *part])
+                    conn.execute(f"UPDATE documents SET last_run_id=NULL WHERE last_run_id=? AND source IN ({marks})", [run_id, *part])
+                if drop_run:
+                    conn.execute("DELETE FROM ingest_runs WHERE run_id=?", [run_id])
+                elif files_delta or chunks_delta or failed_delta:
+                    conn.execute(
+                        "UPDATE ingest_runs SET files=MAX(COALESCE(files,0)-?,0), chunks=MAX(COALESCE(chunks,0)-?,0), "
+                        "failed=MAX(COALESCE(failed,0)-?,0) WHERE run_id=?",
+                        [files_delta, chunks_delta, failed_delta, run_id],
+                    )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+
     # -- small typed helpers -----------------------------------------------------
     def documents_by_status(self, status: str) -> list[dict[str, Any]]:
         return self.query("documents", {"status": status}, order_by="doc_id")

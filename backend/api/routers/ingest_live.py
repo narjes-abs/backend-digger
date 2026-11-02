@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from core.config import get_settings
 from core.ingest.catalog import (
@@ -30,6 +30,7 @@ from core.ingest.merge import MergeError, merge_documents, plan_merge
 from core.ingest.pipeline import _doc_lock
 from core.retrieval.projection import get_projector
 from core.ingest.reindex import ReindexRejected, discard_jobs, plan_reindex, staging_dir
+from core.ingest.remove_folder import Dirs, check_folder_name, plan_folder_removal, remove_folder
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
@@ -87,7 +88,11 @@ def _live(request: Request) -> LiveRuns:
 def _submit(request: Request, jobs: list[Job]) -> None:
     state = request.app.state
     embeddings = getattr(state, "ingest_embeddings", None) or state.stores.vector._chroma.embeddings
-    _live(request).submit(jobs, embeddings, state.stores.vector, state.stores.keyword, state.records)
+    with state.removals.lock:  # a removal claims its folder under this lock, so no run starts as it begins
+        folder = state.removals.removing(f for j in jobs for f in j.files)
+        if folder is not None:
+            raise HTTPException(409, f"{folder} is being removed right now; try again when the removal has finished.")
+        _live(request).submit(jobs, embeddings, state.stores.vector, state.stores.keyword, state.records)
 
 
 def clean_filename(raw: str | None) -> str:
@@ -335,3 +340,66 @@ def release_flagged(body: FlagRef, request: Request):
 def delete_flagged(body: FlagRef, request: Request):
     """Drop one flagged chunk: its flag is cleared, it stays out of the index."""
     return _flag_action(body, request, lambda state: delete_flag(body.file, body.chunk_index, state.records))
+
+
+class RemovalCounts(BaseModel):
+    documents: int = Field(ge=0)
+    chunks: int = Field(ge=0)
+
+
+class RemoveFolderRequest(BaseModel):
+    name: str
+    confirm_name: str  # the developer types the folder name again
+    expected: RemovalCounts  # the counts of the preview this removal was confirmed on
+
+    @field_validator("name")
+    @classmethod
+    def _valid_name(cls, v: str) -> str:
+        return check_folder_name(v)
+
+
+def _removal_plan(request: Request, name: str):
+    state = request.app.state
+    return plan_folder_removal(name, state.records, state.stores.vector, state.stores.keyword, Dirs.from_settings(),
+                               _live(request).active_files())
+
+
+@router.get("/folders/removal-preview")
+def folder_removal_preview(request: Request, name: str = Query(min_length=1, max_length=200)):
+    """What removing the folder `name` would delete, in counts. Nothing is written."""
+    plan = _removal_plan(request, check_folder_name(name))
+    if plan.empty:
+        raise HTTPException(404, "Nothing is stored for this folder.")
+    return plan.counts()
+
+
+@router.post("/folders/remove", status_code=202)
+def remove_folder_everywhere(body: RemoveFolderRequest, request: Request):
+    """Remove one whole folder from every store as a background job; poll `GET /jobs/{job_id}`. Cannot be undone."""
+    if body.confirm_name != body.name:
+        raise HTTPException(422, "Type the folder name exactly to confirm.")
+    state = request.app.state
+    refused = state.removals.claim(body.name, _live(request).active_files())
+    if refused:
+        raise HTTPException(409, refused)
+    try:
+        plan = _removal_plan(request, body.name)
+        if plan.empty:
+            raise HTTPException(404, "Nothing is stored for this folder.")
+        if plan.blocked:
+            raise HTTPException(409, f"{plan.indexing[0]} is being indexed right now; remove the folder when the run has finished.")
+        if (len(plan.documents), len(plan.chunk_ids)) != (body.expected.documents, body.expected.chunks):
+            raise HTTPException(409, "The folder changed since the preview. Preview again.")
+
+        def work(progress):
+            try:
+                return remove_folder(plan, state.records, state.stores.vector, state.stores.keyword,
+                                     get_projector(state.stores.vector), progress)
+            finally:
+                state.removals.release(body.name)
+
+        job = state.jobs.submit("remove-folder", work)
+    except BaseException:
+        state.removals.release(body.name)
+        raise
+    return {"job_id": job.id}

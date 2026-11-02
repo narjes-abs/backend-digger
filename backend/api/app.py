@@ -19,6 +19,7 @@ from api.routers.analytics import router as analytics_router
 from api.routers.assistant import router as assistant_router
 from api.routers.feedback import router as feedback_router
 from api.routers.ingest_live import router as ingest_live_router
+from api.routers.jobs import router as jobs_router
 from api.routers.logs import router as logs_router
 from api.routers.mockgen import router as mockgen_router
 from api.routers.profiles import router as profiles_router
@@ -34,6 +35,8 @@ from core.eval.testset import TestItem, load_testset, save_testset
 from core.ingest.failed import list_failed
 from core.ingest.feeds import current_flags, list_feeds
 from core.ingest.reindex import fail_stale_runs
+from core.ingest.remove_folder import FolderRemovals
+from core.jobs import JobRegistry
 from core.logs import get_logger, log_event
 from core.logs.run_context import bind_iter
 from core.profiles import ProfileNotFound, resolve_settings
@@ -102,6 +105,8 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Backend Digger API", lifespan=lifespan)
+    app.state.jobs = JobRegistry()
+    app.state.removals = FolderRemovals()
     app.add_middleware(OriginGuardMiddleware, allowed_origins=CORS_ORIGINS)  # added first, so CORS stays outside it
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
 
@@ -240,6 +245,7 @@ def create_app() -> FastAPI:
     app.include_router(vectors_router, dependencies=DEV)
     app.include_router(logs_router, dependencies=DEV)
     app.include_router(ingest_live_router, dependencies=DEV)
+    app.include_router(jobs_router, dependencies=DEV)
     app.include_router(mockgen_router, dependencies=DEV)
     app.include_router(profiles_router, dependencies=DEV)
     app.include_router(analytics_router, dependencies=DEV)

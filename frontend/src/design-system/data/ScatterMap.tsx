@@ -36,6 +36,10 @@ export interface ScatterOptions {
 }
 
 export interface ScatterMapProps {
+  /** shows a small remove button on each legend chip; the chip itself is not toggled. No prop, no button */
+  onRemoveGroup?: (groupId: string, label: string) => void
+  /** switches the remove buttons off; the text is the reason, shown as their title */
+  removeGroupDisabled?: string
   points: ScatterPoint[]
   groups: ScatterGroup[]
   options: ScatterOptions
@@ -60,7 +64,7 @@ const PAD = 24
 const HIT = 7
 
 /** Canvas scatter for tens of thousands of points: zoom (wheel, buttons, double click, box), pan, hover, selection, legend, labels. Colours are tokens. */
-export function ScatterMap({ points, groups, options, label, height = 520, statuses = [], filter: filterProp, onFilterChange, selectedId: selectedProp, onSelect, freshIds, focus }: ScatterMapProps) {
+export function ScatterMap({ points, groups, options, label, height = 520, statuses = [], filter: filterProp, onFilterChange, selectedId: selectedProp, onSelect, freshIds, focus, onRemoveGroup, removeGroupDisabled }: ScatterMapProps) {
   const [boxRef, width] = useElementWidth<HTMLDivElement>(800)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState<View>(IDENTITY)
@@ -379,7 +383,7 @@ export function ScatterMap({ points, groups, options, label, height = 520, statu
     return { x, y: y - 12, title: g?.label ?? p.group, rows: [{ label: 'chunk', value: p.id }, ...(p.type ? [{ label: 'type', value: p.type }] : []), ...(p.status ? [{ label: 'status', value: p.status }] : []), ...(p.snippet ? [{ label: 'text', value: p.snippet.slice(0, 60) }] : [])] }
   }, [hover, points, groups, base, view])
 
-  const items = groups.map((g) => ({ id: g.id, label: g.label, tone: g.tone, color: g.colour, meta: (counts.get(g.id) ?? 0).toLocaleString('en') }))
+  const items = groups.map((g) => ({ id: g.id, label: g.label, tone: g.tone, color: g.colour, meta: (counts.get(g.id) ?? 0).toLocaleString('en'), ...(onRemoveGroup ? { action: { label: `Remove ${g.label}`, onClick: () => onRemoveGroup(g.id, g.label), disabled: removeGroupDisabled } } : {}) }))
   const groupIds = useMemo(() => groups.map((g) => g.id), [groups])
   const legendOn = useMemo<ReadonlySet<string>>(() => filter.groups ?? new Set(groupIds), [filter.groups, groupIds])
   const oneGroup = filter.groups !== null

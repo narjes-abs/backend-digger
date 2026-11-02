@@ -1,0 +1,9 @@
+/* ProgressBar: tokens only; the indeterminate bar stands still with reduced motion. */
+.ds-progress { display: grid; gap: var(--space-1); }
+.ds-progress__label { font-size: var(--fs-sm); font-weight: 600; }
+.ds-progress__track { position: relative; height: 8px; overflow: hidden; border-radius: 4px; background: var(--edge); }
+.ds-progress__fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.3s ease; }
+.ds-progress__track--indeterminate .ds-progress__fill { width: 35%; animation: ds-progress-slide 1.2s ease-in-out infinite; }
+.ds-progress__detail { font-size: var(--fs-xs); color: var(--text-muted); }
+@keyframes ds-progress-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .ds-progress__track--indeterminate .ds-progress__fill { animation: none; } .ds-progress__fill { transition: none; } }

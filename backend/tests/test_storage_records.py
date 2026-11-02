@@ -166,3 +166,65 @@ def test_migrates_version_1_database(tmp_data_dir):
     s2 = SQLiteRecordStore(p)  # reopening a migrated database is a no-op
     assert s2.schema_version() == 3 and len(s2.query("ingest_errors")) == 1
     s2.close()
+
+
+class _FailingConn:
+    """A connection that raises on the first statement matching `needle` and passes everything else through."""
+
+    def __init__(self, conn, needle):
+        self._conn, self._needle = conn, needle
+
+    def execute(self, sql, *args):
+        if self._needle in sql:
+            raise RuntimeError("stopped here")
+        return self._conn.execute(sql, *args)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+def _seed_run(store):
+    store.insert("ingest_runs", {"run_id": "r1", "name": "n", "files": 5, "chunks": 10, "failed": 1, "status": "done"})
+    for f in ("a/x.md", "b/y.md"):
+        store.upsert("ingest_stages", {"run_id": "r1", "file": f, "stage": "saving", "status": "done"})
+        store.insert("ingest_errors", {"run_id": "r1", "file": f, "code": "c"})
+        store.insert("ingest_flags", {"run_id": "r1", "file": f, "chunk_index": 0})
+        store.insert("documents", {"doc_id": f, "source": f, "last_run_id": "r1"})
+
+
+def _state(store):
+    return [store.query(t) for t in ("ingest_runs", "ingest_stages", "ingest_errors", "ingest_flags", "documents")]
+
+
+def test_remove_run_share_shrinks_the_run_and_takes_only_the_given_files(store):
+    _seed_run(store)
+    store.remove_run_share("r1", ["a/x.md"], 1, 4, 1)
+    assert {k: v for k, v in store.get("ingest_runs", "r1").items() if k in ("files", "chunks", "failed")} == {"files": 4, "chunks": 6, "failed": 0}
+    for table in ("ingest_stages", "ingest_errors", "ingest_flags"):
+        assert [r["file"] for r in store.query(table)] == ["b/y.md"]
+    assert {d["doc_id"]: d["last_run_id"] for d in store.query("documents")} == {"a/x.md": None, "b/y.md": "r1"}
+
+
+def test_remove_run_share_never_goes_below_zero_and_can_drop_the_run(store):
+    _seed_run(store)
+    store.remove_run_share("r1", [], 99, 99, 99)
+    assert {k: v for k, v in store.get("ingest_runs", "r1").items() if k in ("files", "chunks", "failed")} == {"files": 0, "chunks": 0, "failed": 0}
+    store.remove_run_share("r1", ["a/x.md", "b/y.md"], drop_run=True)
+    assert store.get("ingest_runs", "r1") is None and not store.query("ingest_stages")
+
+
+@pytest.mark.parametrize("needle", ["DELETE FROM ingest_errors", "UPDATE documents", "UPDATE ingest_runs"])
+def test_remove_run_share_stopped_inside_changes_nothing(store, needle):
+    _seed_run(store)
+    before = _state(store)
+    real = store._conn()
+    store._local.conn = _FailingConn(real, needle)
+    with pytest.raises(RuntimeError):
+        store.remove_run_share("r1", ["a/x.md"], 1, 4, 1)
+    store._local.conn = real
+    assert _state(store) == before
+
+
+def test_remove_run_share_refuses_negative_amounts(store):
+    with pytest.raises(ValueError):
+        store.remove_run_share("r1", [], -1)

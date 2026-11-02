@@ -106,3 +106,7 @@ def test_survives_reopen_and_parallel_writes(tmp_data_dir):
     s2 = SQLiteKeywordStore(p)
     assert s2.count() == 120
     s2.close()
+
+
+def test_chunk_refs_give_id_doc_and_source_of_every_row(store):
+    assert sorted(store.chunk_refs()) == sorted((i, m["doc_id"], m["source"]) for i, (_, m) in CHUNKS.items())

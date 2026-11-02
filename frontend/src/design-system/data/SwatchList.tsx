@@ -16,6 +16,8 @@ export interface SwatchItem {
   tag?: ReactNode
   /** one short number, e.g. "42 chunks" */
   meta?: ReactNode
+  /** small icon button beside the chip, e.g. remove; it never toggles the chip. `label` is its accessible name; `disabled` (the reason, shown as its title) switches it off */
+  action?: { label: string; onClick: () => void; disabled?: string }
 }
 
 export interface SwatchListProps {
@@ -35,14 +37,19 @@ export function SwatchList({ label, items, selected, onToggle, onHover, inline =
   return (
     <ul className={`ds-swatchlist${inline ? ' ds-swatchlist--inline' : ''} ${className}`.trim()} aria-label={label} onPointerLeave={() => onHover?.(null)}>
       {items.map((it) => (
-        <li key={it.id}>
-          <button type="button" className="ds-swatchlist__item" aria-pressed={selected.has(it.id)} onClick={() => onToggle(it.id)}
+        <li key={it.id} className="ds-swatchlist__row">
+          <button type="button" className={`ds-swatchlist__item${it.action ? ' ds-swatchlist__item--action' : ''}`} aria-pressed={selected.has(it.id)} onClick={() => onToggle(it.id)}
             onPointerEnter={() => onHover?.(it.id)} onFocus={() => onHover?.(it.id)} onBlur={() => onHover?.(null)}>
             {it.swatch !== 'none' && <SwatchDot colour={it.color ?? toneVar(it.tone)} ring={it.swatch === 'ring'} />}
             <span className="ds-swatchlist__label">{it.label}</span>
             {it.tag}
             {it.meta !== undefined && <span className="ds-swatchlist__meta">{it.meta}</span>}
           </button>
+          {it.action && (
+            <button type="button" className="ds-swatchlist__action" aria-label={it.action.label} title={it.action.disabled ?? it.action.label} disabled={it.action.disabled !== undefined} onClick={it.action.onClick}>
+              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.5 9h6l.5-9M7 6.5v4M9 6.5v4" /></svg>
+            </button>
+          )}
         </li>
       ))}
     </ul>

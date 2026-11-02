@@ -211,5 +211,11 @@ class SQLiteKeywordStore:
         ).fetchall()
         return [(r[0], r[1], json.loads(r[2]), 0.0) for r in rows]
 
+    def chunk_refs(self) -> list[tuple[str, str | None, str | None]]:
+        """(chunk id, doc id, metadata source) of every row, for scans that must find rows by where they came from."""
+        return [(r[0], r[1], r[2]) for r in self._conn().execute(
+            "SELECT f.id, c.doc_id, json_extract(f.metadata, '$.source') "
+            "FROM chunks_fts AS f LEFT JOIN chunk_rows AS c ON c.fts_rowid = f.rowid").fetchall()]
+
     def count(self) -> int:
         return self._conn().execute("SELECT COUNT(*) FROM chunk_rows").fetchone()[0]

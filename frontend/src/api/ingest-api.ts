@@ -173,3 +173,40 @@ export const previewChunkDedupe = (action: 'remove' | 'merge', pairs: ChunkPairR
 /** The real run; `expectedRemoved` must be `chunks_removed` of the preview the owner confirmed (the backend refuses if the chunks changed since). */
 export const runChunkDedupe = (action: 'remove' | 'merge', pairs: ChunkPairRef[], expectedRemoved: number) =>
   dedupeCall({ action, pairs, dry_run: false, expected_removed: expectedRemoved })
+
+/** What removing a whole source (folder) would delete. `indexing` lists files being indexed right now; `blocked` is true while there are any. */
+export interface FolderRemovalPreview {
+  name: string
+  documents: number
+  chunks: number
+  keyword_rows: number
+  flags: number
+  errors: number
+  raw_files: number
+  failed_folders: number
+  runs: number
+  testset_questions: number
+  indexing: string[]
+  blocked: boolean
+}
+/** Read-only; the backend answers 404 when the folder has nothing. */
+export const previewFolderRemoval = (name: string) => request<FolderRemovalPreview>(`/ingest/folders/removal-preview?name=${enc(name)}`)
+/** Starts the background removal. `expected` must be `documents` and `chunks` of the preview the owner confirmed (the backend refuses with 409 if they changed since). */
+export const removeFolder = (name: string, confirmName: string, expected: Pick<FolderRemovalPreview, 'documents' | 'chunks'>) =>
+  request<{ job_id: string }>('/ingest/folders/remove', { method: 'POST', headers: json, body: JSON.stringify({ name, confirm_name: confirmName, expected: { documents: expected.documents, chunks: expected.chunks } }) })
+
+/** A background job of the backend (`core/jobs.py`). For a folder removal `done` / `total` count documents removed and `message` names the step. */
+export interface Job {
+  id: string
+  kind: string
+  status: 'running' | 'done' | 'failed'
+  done: number
+  total: number
+  message: string
+  result: Record<string, unknown> | null
+  error: string | null
+  started_at: string | number
+  updated_at: string | number
+}
+/** 404 (`ApiError.status`) means the backend does not know the job, e.g. after a restart. */
+export const getJob = (id: string) => request<Job>(`/jobs/${enc(id)}`)

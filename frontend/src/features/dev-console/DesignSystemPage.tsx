@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, Switch, Checkbox, ScrollList, Tile, TileGrid, RowActions } from '../../design-system'
+import { FeatureCard, Hero, AccessPending, AuthCard, ActionLink, AdvancedFold, BarChart, CheckChip, ConfirmDialog, Delta, LineChart, Ring, Sparkline, StackedBar, StageStrip, Callout, ChartBoard, ChartLegend, LegendKeys, LegendPanel, MetricChart, MetricChartGrid, WinnerTile, useSeriesVisibility, CompactRow, DeleteConfirm, DeleteLink, Fold, HoverCard, Legend, MetricRow, MetricTile, MultiLineChart, PairedBars, Radar, TrendChart, SwatchList, StatusTag, RunLabel, DetailPanel, NodeChip, seriesStyle, InfoIcon, NumberField, Segmented, Switch, Checkbox, ScrollList, Tile, TileGrid, RowActions, TypeToConfirmDialog, ProgressBar } from '../../design-system'
 
 const SWATCHES = ['--ground', '--surface', '--surface-glass', '--surface-raised', '--accent', '--ok', '--warn', '--bad', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6']
 const CATEGORIES = [['foundations', 'Foundations'], ['data', 'Data'], ['fields', 'Fields and actions'], ['lists', 'Lists'], ['charts', 'Charts']] as const
@@ -28,6 +28,7 @@ export function DesignSystemPage() {
   const [swatchOn, setSwatchOn] = useState<ReadonlySet<string>>(new Set(['a']))
   const [armed, setArmed] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [typeOpen, setTypeOpen] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const board = useSeriesVisibility()
@@ -107,6 +108,14 @@ export function DesignSystemPage() {
           <div className="dc-stack">
             <SwatchList label="Demo sources" items={SWATCH_ITEMS} selected={swatchOn} onToggle={(id) => setSwatchOn((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })} />
             <SwatchList inline label="Demo sources (inline)" items={SWATCH_ITEMS} selected={swatchOn} onToggle={() => undefined} />
+            <SwatchList inline label="Demo sources (with a remove action)" items={SWATCH_ITEMS.map((it) => ({ ...it, action: { label: `Remove ${it.label}`, onClick: () => undefined } }))} selected={swatchOn} onToggle={() => undefined} />
+            <SwatchList inline label="Demo sources (remove action switched off)" items={SWATCH_ITEMS.map((it) => ({ ...it, action: { label: `Remove ${it.label}`, onClick: () => undefined, disabled: 'A removal is running. Wait until it has finished.' } }))} selected={swatchOn} onToggle={() => undefined} />
+          </div>
+        </Tile>
+        <Tile title="ProgressBar">
+          <div className="dc-stack">
+            <ProgressBar label="Documents removed" value={12} max={40} detail="Deleting documents" />
+            <ProgressBar label="Waiting to start" value={0} max={0} detail="Total not known yet" />
           </div>
         </Tile>
         <Tile title="ScatterMap">
@@ -186,13 +195,15 @@ export function DesignSystemPage() {
               <DeleteLink name={r.name} onConfirm={() => undefined} />
             </>)} />
         </Tile>
-        <Tile title="Delta, CheckChip, ConfirmDialog">
+        <Tile title="Delta, CheckChip, ConfirmDialog, TypeToConfirmDialog">
           <div className="dc-row">
             <Delta current={82} compare={{ prev: 76.5, better: 'higher', unit: 'pp' }} />
             <CheckChip status="pass" />
             <CheckChip status="retried" />
             <button type="button" className="dc-btn dc-btn--sm" onClick={() => setConfirmOpen(true)}>Open dialog</button>
+            <button type="button" className="dc-btn dc-btn--sm dc-btn--danger" onClick={() => setTypeOpen(true)}>Open type-to-confirm</button>
           </div>
+          <TypeToConfirmDialog open={typeOpen} title="Remove demo?" expected="demo" danger confirmLabel="Remove" onConfirm={() => setTypeOpen(false)} onCancel={() => setTypeOpen(false)}>This cannot be undone. The Remove button unlocks when the name matches.</TypeToConfirmDialog>
           <ConfirmDialog open={confirmOpen} title="Demo dialog" onConfirm={() => setConfirmOpen(false)} onCancel={() => setConfirmOpen(false)}>Modal confirm; Escape and the backdrop cancel.</ConfirmDialog>
         </Tile>
         <Tile title="ScrollList: fixed width, no extras">

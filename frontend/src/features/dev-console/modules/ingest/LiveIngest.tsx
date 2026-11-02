@@ -13,6 +13,9 @@ import { RunPanel } from './RunPanel'
 import { MapDiagram } from './map/MapDiagram'
 import { MergeDialog } from './MergeDialog'
 import { ApplyDialog } from './ApplyDialog'
+import { RemoveSourceDialog } from './RemoveSourceDialog'
+import { RemovalStatus } from './RemovalStatus'
+import { useFolderRemoval } from './use-folder-removal'
 import type { ApplyReady, ChunkOp } from './ApplyDialog'
 import { buildApplyPlan } from './map/dup-list'
 import type { DocRef } from './map/dup-list'
@@ -132,6 +135,7 @@ export function LiveIngest() {
       notifyDataChanged()
     }
   }, [follower, refresh])
+  const removal = useFolderRemoval(() => { void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() })
 
   // after a reload, show the latest run again (the backend replays it from its records)
   useEffect(() => {
@@ -319,10 +323,11 @@ export function LiveIngest() {
       </section>
 
       <section className="dc-section" aria-label="Map of chunks">
+        {removal.folder && !removal.open && <RemovalStatus folder={removal.folder} phase={removal.phase} jobView={removal.jobView} onShow={removal.reopen} onDismiss={removal.dismiss} />}
         {mapError && !vmap ? (
           <p className="dc-card dc-error" role="alert">Could not load the map: {mapError} <button type="button" className="dc-btn dc-btn--sm" onClick={() => follower.reloadMap()}>Retry</button></p>
         ) : !vmap ? <p className="dc-card dc-empty" role="status">Loading...</p> : vmap.points.length === 0 ? <p className="dc-card dc-empty">No chunks yet. Add data below.</p> : (
-          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} />
+          <MapDiagram map={vmap} dupDocs={dupDocs} busy={busy || locked} onRemoveDuplicate={askRemoveDuplicate} docRef={docRef} onApply={askApply} onMerge={askMerge} focus={focusParam} onSelectUser={clearFocus} running={running} freshIds={freshIds} newCount={newCount} range={range} failedSources={failedSources} flags={flags} onFlagAct={actOnFlags} onRemoveSource={removal.begin} removeSourceDisabled={removal.busy ? `A removal is running (${removal.folder}). Wait until it has finished.` : undefined} />
         )}
       </section>
 
@@ -425,6 +430,7 @@ export function LiveIngest() {
       </div>
       {merge && <MergeDialog a={merge.a} b={merge.b} onClose={() => setMerge(undefined)} onDone={(m) => { setMerge(undefined); setNotice(m); void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() }} />}
       {apply && <ApplyDialog {...apply} onClose={() => setApply(undefined)} onBusy={setBusy} onFinished={() => { void refresh(); follower.reloadMap(); setFeedsKey((k) => k + 1); notifyDataChanged() }} />}
+      {removal.folder && removal.open && <RemoveSourceDialog folder={removal.folder} phase={removal.phase} jobView={removal.jobView} attempt={removal.attempt} onStart={removal.start} onAgain={removal.again} onClose={removal.close} />}
       <ConfirmDialog
         open={!!pending}
         title={pending?.kind === 'remove' ? (pending.dup ? 'Remove this duplicate?' : 'Remove this document?') : 'Re-index?'}

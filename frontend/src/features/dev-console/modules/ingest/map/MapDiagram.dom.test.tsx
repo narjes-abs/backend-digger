@@ -15,6 +15,25 @@ HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasEl
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 describe('MapDiagram in a browser-like DOM', () => {
+  it('offers a remove button per folder chip only when the page can remove a source, and reports the folder name', () => {
+    const { unmount } = render(<MapDiagram map={map} />)
+    expect(screen.queryByRole('button', { name: /^Remove (paypal|top-level files)$/ })).toBeNull()
+    unmount()
+    const onRemoveSource = vi.fn()
+    render(<MapDiagram map={map} onRemoveSource={onRemoveSource} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove paypal' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove top-level files' }))
+    expect(onRemoveSource.mock.calls).toEqual([['paypal'], ['top-level files']])
+  })
+  it('switches the chip remove buttons off, with the reason, while the page says so', () => {
+    const onRemoveSource = vi.fn()
+    render(<MapDiagram map={map} onRemoveSource={onRemoveSource} removeSourceDisabled="A removal is running." />)
+    const b = screen.getByRole('button', { name: 'Remove paypal' }) as HTMLButtonElement
+    expect(b.disabled).toBe(true)
+    expect(b.title).toBe('A removal is running.')
+    fireEvent.click(b)
+    expect(onRemoveSource).not.toHaveBeenCalled()
+  })
   it('selects the chunk of a ?focus= link, tells the page nothing, and offers the remove button for its duplicate document', () => {
     const onSelectUser = vi.fn()
     const onRemove = vi.fn()

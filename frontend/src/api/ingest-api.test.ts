@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { failedErrorUrl, feedFileHref, feedMock, getMockFile, mockFolderName, openMockFolder, parseSse, rawFileUrl, streamRunEvents, uploadFiles } from './ingest-api'
+import { failedErrorUrl, feedFileHref, feedMock, getJob, getMockFile, mockFolderName, openMockFolder, parseSse, previewFolderRemoval, rawFileUrl, removeFolder, streamRunEvents, uploadFiles } from './ingest-api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -123,5 +123,36 @@ describe('feedFileHref', () => {
     expect(feedFileHref('failed', 'data/failed/x')).toMatch(/\/ingest\/failed\/file\?path=data%2Ffailed%2Fx%2Ferror\.json$/)
     vi.stubEnv('VITE_DEV_API_MODE', 'mock')
     expect(feedFileHref('original', 'a.pdf')).toBeNull()
+  })
+})
+
+describe('folder removal calls', () => {
+  const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+  it('previews by name, URL-encoded', async () => {
+    const f = vi.fn().mockResolvedValue(ok({ name: 'top-level files', documents: 1 }))
+    vi.stubGlobal('fetch', f)
+    await previewFolderRemoval('top-level files')
+    expect(String(f.mock.calls[0][0])).toMatch(/\/ingest\/folders\/removal-preview\?name=top-level%20files$/)
+  })
+  it('starts the removal with the typed name and the expected counts only', async () => {
+    const f = vi.fn().mockResolvedValue(ok({ job_id: 'j1' }, 202))
+    vi.stubGlobal('fetch', f)
+    const r = await removeFolder('paypal', 'paypal', { documents: 3, chunks: 40 })
+    expect(r.job_id).toBe('j1')
+    const [url, init] = f.mock.calls[0]
+    expect(String(url)).toMatch(/\/ingest\/folders\/remove$/)
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toEqual({ name: 'paypal', confirm_name: 'paypal', expected: { documents: 3, chunks: 40 } })
+  })
+  it('turns a 409 into an error with the backend text and keeps the status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ detail: 'A file of this folder is being indexed' }, 409)))
+    await expect(removeFolder('paypal', 'paypal', { documents: 1, chunks: 1 })).rejects.toMatchObject({ message: 'A file of this folder is being indexed', status: 409 })
+  })
+  it('reads a job by id and exposes 404 as a status', async () => {
+    const f = vi.fn().mockResolvedValueOnce(ok({ id: 'a/b', status: 'running' })).mockResolvedValueOnce(ok({ detail: 'unknown job' }, 404))
+    vi.stubGlobal('fetch', f)
+    await getJob('a/b')
+    expect(String(f.mock.calls[0][0])).toMatch(/\/jobs\/a%2Fb$/)
+    await expect(getJob('x')).rejects.toMatchObject({ status: 404 })
   })
 })

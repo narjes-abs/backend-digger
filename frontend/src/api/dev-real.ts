@@ -72,6 +72,15 @@ export interface IngestError extends FailedItemBase { code: string; message: str
 export interface IngestFlag extends FailedItemBase { chunk_index: number; location: string; rule: string; excerpt: string }
 export interface IngestFailed { errors: IngestError[]; flags: IngestFlag[] }
 
+/** A failed call that reached the backend: `status` is the HTTP status, `message` the backend's `detail` text when it sent one. */
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
@@ -85,7 +94,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = (await res.json()) as { detail?: unknown }
       if (typeof body.detail === 'string') detail = body.detail
     } catch { /* keep the status */ }
-    throw new Error(detail)
+    throw new ApiError(detail, res.status)
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
