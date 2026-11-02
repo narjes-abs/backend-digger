@@ -31,7 +31,7 @@ function colours(html: string, kind: 'legend' | 'chip'): Record<string, string> 
 describe('run colours across the compare charts', () => {
   it('paints a run in the same colour in the line chart and in the phase boxes', () => {
     const lines = colours(renderToStaticMarkup(<RunLines res={res} runs={sortRuns(res)} title="t" />), 'legend')
-    const phases = colours(renderToStaticMarkup(<PhaseRadars res={res} plans={[{ id: 'p', label: 'Retrieval', axes: ['faithfulness', 'recall', 'precision'] }]} />), 'chip')
+    const phases = colours(renderToStaticMarkup(<PhaseRadars res={res} plans={[{ id: 'p', label: 'Retrieval', axes: ['faithfulness', 'recall', 'precision'], ladder: 'phase', chart: 'radar' }]} />), 'chip')
     expect(Object.keys(lines).sort()).toEqual(['a', 'b', 'c'])
     expect(phases).toEqual(lines)
     expect(new Set(Object.values(lines)).size).toBe(3)
