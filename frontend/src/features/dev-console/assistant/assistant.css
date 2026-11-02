@@ -12,7 +12,7 @@
 
 .da-panel { position: fixed; z-index: 31; right: var(--da-right); bottom: calc(var(--da-bottom) + var(--da-fab) + 12px); width: min(400px, calc(100vw - 2 * var(--da-gap))); height: min(560px, calc(100dvh - var(--da-bottom) - var(--da-fab) - 12px - 76px)); min-height: 280px;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; color: var(--text); border: 1px solid var(--glass-edge); border-radius: var(--radius-panel);
-  background: linear-gradient(var(--surface-glass), var(--surface-glass)), color-mix(in srgb, var(--ground) 28%, transparent); backdrop-filter: blur(8px) saturate(var(--glass-saturate)); -webkit-backdrop-filter: blur(8px) saturate(var(--glass-saturate)); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); transform-origin: bottom right; animation: da-in 0.16s ease-out; }
+  background: linear-gradient(var(--surface-glass), var(--surface-glass)), var(--ground); /* solid: the page behind must not show through */ box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow); transform-origin: bottom right; animation: da-in 0.16s ease-out; }
 .da-panel[hidden] { display: none; }
 @keyframes da-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .da-panel { animation: none; } .da-fab { transition: none; } .da-fab__badge { animation: none; } }
