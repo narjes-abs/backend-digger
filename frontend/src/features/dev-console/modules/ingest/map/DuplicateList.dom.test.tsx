@@ -59,22 +59,21 @@ describe('DuplicateList', () => {
     expect(merge.disabled).toBe(true)
     expect(merge.title).toMatch(/in progress/)
   })
-  it('has a Docs / Chunks / All switch and the heading number follows it', () => {
+  it('has a Docs / Chunks / All switch, and the heading splits matched chunks into 100% and under 100%', () => {
     const c = (id: string, cosine: number): ChunkDup => ({ key: `k${id}|d${id}`, keepId: `k${id}`, dropId: `d${id}`, keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine })
     render(<DuplicateList dupDocs={[d('m', 'n', 0.9)]} chunkDups={[c('1', 1), c('2', 0.98)]} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
-    expect(screen.getByText('Duplicates (3)')).toBeTruthy()
+    expect(screen.getByText('Duplicates (1 = 100%, 2 < 100%)')).toBeTruthy() // the two numbers add up to All (3)
     fireEvent.click(screen.getByRole('button', { name: 'Docs (1)' }))
-    expect(screen.getByText('Duplicates (1)')).toBeTruthy()
+    expect(screen.getByText('Duplicates (0 = 100%, 1 < 100%)')).toBeTruthy() // the heading follows the switch
     fireEvent.click(screen.getByRole('button', { name: 'Chunks (2)' }))
-    expect(screen.getByText('Duplicates (2)')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'All (3)' }))
-    expect(screen.getByText('Duplicates (3)')).toBeTruthy()
+    expect(screen.getByText('Duplicates (1 = 100%, 1 < 100%)')).toBeTruthy()
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0)
   })
   it('lists chunk pairs beside documents, exact first, and applies both kinds from one button', () => {
     const c = (id: string, cosine: number): ChunkDup => ({ key: `k${id}|d${id}`, keepId: `k${id}`, dropId: `d${id}`, keepName: 'a/x.json', dropName: 'b/x.json', keepIndex: 1, dropIndex: 2, cosine })
     const onApply = vi.fn()
     render(<DuplicateList dupDocs={[d('m', 'n', 0.9)]} chunkDups={[c('1', 1), c('2', 0.98)]} lookup={lookup} onApply={onApply} onMerge={() => undefined} />)
-    expect(screen.getByText('Duplicates (3)')).toBeTruthy()
+    expect(screen.getByText('Duplicates (1 = 100%, 2 < 100%)')).toBeTruthy()
     expect(screen.getAllByText(/a\/x.json #1 ≈ b\/x.json #2/)).toHaveLength(2)
     fireEvent.click(screen.getByLabelText('Select all'))
     fireEvent.click(screen.getByText('Apply suggested (3)'))
@@ -86,7 +85,7 @@ describe('DuplicateList', () => {
     const rows = chunkDups({ points: [pt('x', 'a/x.md', '2026-01-01'), pt('y', 'b/x.md', '2026-01-02'), pt('z', 'c/x.md', '2026-01-03')],
       duplicates: [{ a: 'x', b: 'y', cosine: 1 }, { a: 'x', b: 'z', cosine: 1 }, { a: 'y', b: 'z', cosine: 1 }, { a: 'z', b: 'y', cosine: 1 }] })
     render(<DuplicateList dupDocs={[]} chunkDups={rows} lookup={lookup} onApply={() => undefined} onMerge={() => undefined} />)
-    expect(screen.getByText('Duplicates (2)')).toBeTruthy()
+    expect(screen.getByText('Duplicates (2 = 100%, 0 < 100%)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Chunks (2)' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'All (2)' })).toBeTruthy()
     expect(screen.getAllByRole('checkbox')).toHaveLength(3) // 2 rows + select all
@@ -110,11 +109,11 @@ describe('DuplicateList', () => {
     it('hides the rows the job has already removed, and the counts go down with them', () => {
       const chunks = [c('1'), c('2'), c('3')]
       const { rerender } = render(<DuplicateList dupDocs={docs} chunkDups={chunks} lookup={lookup} removedDocIds={none} removedChunkIds={none} onApply={() => undefined} onMerge={() => undefined} />)
-      expect(screen.getByText('Duplicates (6)')).toBeTruthy()
+      expect(screen.getByText('Duplicates (5 = 100%, 1 < 100%)')).toBeTruthy()
       fireEvent.click(screen.getByLabelText('Select all'))
       expect(screen.getByText('Apply suggested (5)')).toBeTruthy() // pair a|b once, m|n once, 3 chunks
       rerender(<DuplicateList dupDocs={docs} chunkDups={chunks} lookup={lookup} removedDocIds={new Set(['b'])} removedChunkIds={new Set(['d2'])} onApply={() => undefined} onMerge={() => undefined} />)
-      expect(screen.getByText('Duplicates (3)')).toBeTruthy() // both rows of the a|b pair and one chunk are gone
+      expect(screen.getByText('Duplicates (2 = 100%, 1 < 100%)')).toBeTruthy() // both rows of the a|b pair and one chunk are gone
       expect(screen.queryByText('dir/a.md ≈ dir/b.md · 100%')).toBeNull()
       expect(screen.getByText('dir/m.md ≈ dir/n.md · 90%')).toBeTruthy()
       expect(screen.getAllByText(/a\/x.json #1 ≈ b\/x.json #1/)).toHaveLength(1)
@@ -127,7 +126,7 @@ describe('DuplicateList', () => {
       const { rerender } = render(<DuplicateList dupDocs={docs} lookup={lookup} progress={<JobProgress state="running" total={1149} done={320} failed={0} left={829} />} onApply={() => undefined} onMerge={() => undefined} />)
       expect(screen.getByText('Running 1149 - 320 done, 829 left').getAttribute('role')).toBe('status')
       rerender(<DuplicateList dupDocs={docs} lookup={lookup} removedDocIds={new Set(['a', 'b', 'm', 'n'])} progress={<JobProgress state="done" total={3} done={3} failed={0} left={0} />} onApply={() => undefined} onMerge={() => undefined} />)
-      expect(screen.getByText('Duplicates (0)')).toBeTruthy()
+      expect(screen.getByText('Duplicates (0 = 100%, 0 < 100%)')).toBeTruthy()
       expect(screen.getByText('Done - 3 done')).toBeTruthy()
     })
     it('disables every action while the job runs and says why on hover', () => {

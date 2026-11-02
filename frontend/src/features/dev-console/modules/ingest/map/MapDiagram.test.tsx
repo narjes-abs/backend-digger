@@ -19,7 +19,7 @@ describe('MapDiagram (mocked payload)', () => {
     expect(h).toContain('aria-label="Map filters"')
     expect(h).toContain('paypal (2)')
     expect(h).toContain('top-level files (1)')
-    expect(h).toContain('duplicate (2)')
+    expect(h).toContain('duplicate ≥97% (2)')
     expect(h).toContain('flagged (1)')
     expect(h).toContain('failed (0)')
     expect(h).toContain('Chunk map: 4 points')

@@ -135,7 +135,7 @@ export function MapDiagram({ map: fullMap, dupDocs = [], chunkRows: chunkRowsPro
 
   return (
     <section ref={cardRef} className="dc-card" aria-label="Data map" data-assist-id="ingest-map">
-      <p className="md-caption">One dot per chunk, coloured by folder. Hollow red = failed document, amber = flagged by the safety scan (held out of the index; the dot sits beside a neighbour chunk of the same file and the chunk is listed under the flagged chip), pink = near-duplicate of another document. Filter on the left, click a dot for details.</p>
+      <p className="md-caption">One dot per chunk, coloured by folder. Hollow red = failed document, amber = flagged by the safety scan (held out of the index; the dot sits beside a neighbour chunk of the same file and the chunk is listed under the flagged chip), pink = 97% or more match with a chunk of another document. Filter on the left, click a dot for details.</p>
       <p className={`md-live${running ? ' md-live--on' : ''}`} role="status" data-testid="map-live-status">{status}</p>
       {sampled && <Callout compact role="note">Showing {model.shown.toLocaleString('en')} of {model.total.toLocaleString('en')} chunks: every duplicate, flagged and failed chunk, plus a fair share of each document.</Callout>}
       {flagged > 0 && <p className="md-caption" role="note">{flagged} flagged chunk{flagged === 1 ? ' is' : 's are'} held out of the index, see the flagged list.</p>}

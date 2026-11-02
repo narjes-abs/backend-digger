@@ -65,6 +65,8 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
   const why = busy ? busyReason ?? 'A run or another change is in progress.' : undefined
   const counts = { documents: dupDocs.length, chunks: chunkDups.length }
   const shownCount = rows.length // the heading, the switch and the visible rows are always the same number
+  const exactCount = rows.filter((r) => percentOf(r) === 100).length // rows that are an identical copy; the others are close copies, so the two numbers add up to the rows
+  const headline = `${exactCount.toLocaleString('en')} = 100%, ${(shownCount - exactCount).toLocaleString('en')} < 100%`
 
   async function apply(docs: DupDoc[], chunks: ChunkDup[]) {
     setPreparing(true)
@@ -90,7 +92,7 @@ export function DuplicateList({ dupDocs: allDocs, chunkDups: allChunks = NO_CHUN
   return (
     <div className="md-dups">
       <div className="md-dups__bar">
-        <strong>Duplicates ({shownCount})</strong>
+        <strong>Duplicates ({headline})</strong>
         <Segmented label="Show" value={show} onChange={setShow}
           options={[{ value: 'documents', label: `Docs (${counts.documents})` }, { value: 'chunks', label: `Chunks (${counts.chunks})` }, { value: 'all', label: `All (${counts.documents + counts.chunks})` }]} />
         <button type="button" className="dc-btn dc-btn--sm dc-btn--primary" disabled={busy || preparing || actionCount === 0} title={why ?? (chosen.length > actionCount ? `${chosen.length} rows ticked; some run together or are covered by another row.` : undefined)} onClick={() => void apply(chosenDocs, chosenChunks)}>{preparing ? 'Checking…' : `Apply suggested (${actionCount})`}</button>

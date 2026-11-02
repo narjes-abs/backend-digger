@@ -16,7 +16,7 @@ const slotOf = (i: number) => (i < SLOTS.length ? SLOTS[i] : 11 + (i - SLOTS.len
 export const SCATTER_STATUSES: ScatterStatus[] = [
   { id: 'failed', label: 'failed', colour: 'var(--status-failed)', hollow: true },
   { id: 'flagged', label: 'flagged', colour: 'var(--status-flagged)' }, // held-out chunks have no vector: each gets a stand-in dot beside a neighbour (see flagDots)
-  { id: 'duplicate', label: 'duplicate', colour: 'var(--status-duplicate)' },
+  { id: 'duplicate', label: 'duplicate ≥97%', colour: 'var(--status-duplicate)' },
 ]
 
 /** Folder of a source: its first path segment, else "top-level files". */
