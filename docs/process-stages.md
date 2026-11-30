@@ -10,13 +10,13 @@ Only skills that are installed are listed. "Try" means we run it in that stage a
 
 | # | Stage | Question it answers | Candidate skills (provider) |
 | --- | --- | --- | --- |
-| 1 | Explore | What does the project need? What are its leaves (the details under the main idea)? | `bmad-brainstorming`, `bmad-forge-idea`, `bmad-party-mode` (BMAD); `superpowers:brainstorming`; `mattpocock-skills:grilling`; `graphify` (concept graph of the course material) |
-| 2 | Research | What do the course parts and outside sources say about each leaf? | `bmad-deep-recon` (BMAD); `mattpocock-skills:research`; `context7` docs lookup (LangChain, Streamlit) |
+| 1 | Explore | What does the project need? What are its leaves (the details under the main idea)? | `bmad-brainstorming`, `bmad-forge-idea`, `bmad-party-mode` (BMAD); `superpowers:brainstorming`; `mattpocock-skills:grilling`; `graphify` (concept graph of the notes) |
+| 2 | Research | What do the docs and outside sources say about each leaf? | `bmad-deep-recon` (BMAD); `mattpocock-skills:research`; `context7` docs lookup (LangChain, Streamlit) |
 | 3 | Define | What exactly do we build, and what is out of scope? | `bmad-product-brief`, `bmad-prd`, `bmad-prfaq` (BMAD); `mattpocock-skills:domain-modeling` |
 | 4 | Design | Architecture, data flow, UI | `bmad-architecture`, `bmad-ux` (BMAD); `mattpocock-skills:codebase-design`; `design-taste-frontend` (UI) |
 | 5 | Plan | Ordered tasks sized for 20-25 hours | `bmad-agent-po` (BMAD, disabled) |
 | 6 | Build | Working code with tests | `bmad-build` (BMAD); `superpowers:test-driven-development` |
-| 7 | Review | Does it meet the course checklist? | `bmad-review`, `bmad-code-review` (BMAD); `superpowers:requesting-code-review`; `mattpocock-skills:code-review` |
+| 7 | Review | Does it meet the acceptance checklist? | `bmad-review`, `bmad-code-review` (BMAD); `superpowers:requesting-code-review`; `mattpocock-skills:code-review` |
 
 ## Gate between stages
 

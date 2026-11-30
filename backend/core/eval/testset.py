@@ -133,7 +133,7 @@ STARTER_SET: list[dict] = [
      "expected_apis": [], "reference": NO_ANSWER_REFERENCE, "tags": ["no-answer"]},
 ]
 
-# Tool-call cases (course rules: tool selection and arguments are checked deterministically; always include
+# Tool-call cases (rules: tool selection and arguments are checked deterministically; always include
 # no-tool cases, because calling a tool when none is needed is as wrong as missing one). Arguments are partial and
 # lenient: a string means "the called value contains it". No `reference`, so only retrieval and answer metrics apply.
 def _t(id_, question, tools, tags, apis=()):

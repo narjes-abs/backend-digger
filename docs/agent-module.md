@@ -1,6 +1,6 @@
 # Agent module: build spec (slice A + C)
 
-Status: built (2026-10-25): agent, `chat()` event mapping, `POST /chat` (SSE), tools fixes and tests are in; real check on 4 questions passed (all streams valid against the models, no errors). Not yet done: a tool-call limit per answer beyond `recursion_limit` 16, results kept per session in memory only (a server restart forgets what `focus_id` points to; the answer then continues without focus). Course fit in `project-plan.md` ("Course fit: Sprint 2 brief"). Events: `contract.md`.
+Status: built (2026-10-25): agent, `chat()` event mapping, `POST /chat` (SSE), tools fixes and tests are in; real check on 4 questions passed (all streams valid against the models, no errors). Not yet done: a tool-call limit per answer beyond `recursion_limit` 16, results kept per session in memory only (a server restart forgets what `focus_id` points to; the answer then continues without focus). Events: `contract.md`.
 
 ## Flow of one question
 
@@ -18,7 +18,7 @@ to the UI (`status`, `tool_call`, `tool_result`, `source`, `result`, `token`, `d
 | `who_owns(api_or_topic)` | team from chunk metadata `team`; for an exact API also chunks whose `apis_mentioned` lists it | team(s) with evidence (chunk id, score) |
 | `suggest_missing_api(feature, proposed_endpoint=None)` | nearest existing APIs + what is missing (retrieval, no invention); a proposed new endpoint is accepted only when `enough_info` | near APIs, gaps, `enough_info` (>= 2 non-weak near APIs, or one with score >= 0.6), `proposal` |
 
-Registry: `core/tools/__init__.py` `ALL_TOOLS`. Clear descriptions and parameter docs (course 4.2.2, 4.3.2).
+Registry: `core/tools/__init__.py` `ALL_TOOLS`. Clear descriptions and parameter docs.
 
 ## Files
 

@@ -4,7 +4,7 @@ Status: backend built (2026-10-22), UI built; agent answerer and `tools` group a
 "measure it" (new **Evaluation** module: Test set, Runs, Compare A/B); Evaluation → Runs → Quality trends shows trends. Comparing is a
 must; analytics principle in `design-dev-console.md` (summary first, best by metric named, details folded).
 
-## Metric groups (course levels)
+## Metric groups
 
 | Group | Metrics | Needs | Cost |
 | --- | --- | --- | --- |
@@ -14,12 +14,12 @@ must; analytics principle in `design-dev-console.md` (summary first, best by met
 | `ragas` (optional) | semantic_similarity, factual_correctness | generated answer + `reference` answer (null for a question without one) | answer calls; factual_correctness also a judge call, semantic_similarity only 2 embeddings |
 | `tools` | tool selection, argument match, no-tool cases, calls per question | the `agent` answerer + `expected_tools` per question | free, deterministic |
 
-Targets (course 3.6.3): faithfulness >= 0.8 good, < 0.6 problem; context metrics < 0.7 = fix retrieval first.
+Targets (common RAGAs guidance): faithfulness >= 0.8 good, < 0.6 problem; context metrics < 0.7 = fix retrieval first.
 Status per value: `good` / `warn` / `bad` by these targets (retrieval: hit@k >= 0.8 good, < 0.6 bad).
 
 ## Answerers
 
-- `simple_rag`: course Part 3.5 chain: retrieve (profile's modes/k) → prompt "answer only from the context, cite
+- `simple_rag`: baseline chain: retrieve (profile's modes/k) → prompt "answer only from the context, cite
   sources" → the `eval_answer` model (backup on provider errors). Baseline for A/B.
 - `agent`: runs `chat()` (docs/agent-module.md) per question in a fresh session (`eval-<run_id>-<question id>`, in-memory
   checkpointer, so eval sessions never touch the chat history database). From the events it collects the tool calls
@@ -43,7 +43,7 @@ Starter set: 12 questions on `data/raw/sample` (incl. one with no answer in the 
 question. The older single `expected_tool` string is still read when `expected_tools` is null. Args are partial and
 lenient: a string value passes when the called value contains it (case-insensitive), other values must be equal.
 
-Tool cases follow the course rules: easy / medium (misleading wording) / hard (blended intents, several calls) /
+Tool cases cover these levels: easy / medium (misleading wording) / hard (blended intents, several calls) /
 edge (jokes, "delete my account", off-domain), and always include no-tool cases, because calling a tool when none
 is needed is as wrong as missing one. The 14 cases: t01-t03 easy (find_api, who_owns, search), t04-t06 medium
 ("look up how an order gets cancelled" lures find_api; "who do I page when POST /v2/checkout is down" names an endpoint
@@ -140,7 +140,7 @@ backend/core/eval/
   testset.py            load/validate/save test set; starter set writer
   retrieval_metrics.py  hit@k, recall@k, MRR (pure)
   ragas_metrics.py      RAGAs wrapper (LangChain LLM/embeddings via OpenRouter); per-row scores + judge notes
-  simple_rag.py         course Part 3.5 chain (LangChain), returns answer + contexts + usage
+  simple_rag.py         baseline chain (LangChain), returns answer + contexts + usage
   tool_metrics.py       tool selection / argument match / no-tool accuracy (pure)
   runner.py             run_eval(config) -> run; progress callback; cost from usage; agent answerer
   run_store.py          SQLite + JSON export

@@ -1,4 +1,4 @@
-"""Simple RAG chain (course Part 3.5): retrieve -> prompt "answer only from the context, cite sources" -> chat model."""
+"""Simple baseline RAG chain: retrieve -> prompt "answer only from the context, cite sources" -> chat model."""
 
 import dataclasses
 from collections.abc import Sequence

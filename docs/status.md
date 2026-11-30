@@ -1,7 +1,7 @@
 # Status and handoff (2026-10-26)
 
 **Backend Digger**: a RAG assistant over backend docs (and later git repos) that says which APIs a feature uses and
-which APIs a new feature needs. Also the Sprint 2 Part 5 course project (LangChain, RAG, 3+ tools).
+which APIs a new feature needs.
 
 **Now (2026-10-26): whole product live on real data**, plus:
 - Structured answers (`answer` event; contract in `contract.md`), corrective RAG = weak results dropped before
@@ -19,7 +19,7 @@ loaders -> splitter -> OpenRouter embeddings -> Chroma (`data/db/chroma/`), SQLi
 logs in `data/logs/<area>.log` (same format as the console mocks). Retrieval built: semantic, keyword
 (SQLite FTS5/BM25) and hybrid (RRF), default hybrid, weak-match cut-off, exact API boost (`docs/retrieval-module.md`);
 thin FastAPI in `backend/api/app.py` (`uv run --directory backend uvicorn api.app:app --port 8000`); console Playground
-"Search compare" and Data sources "Failed and flagged files" use it. Course mapping in `project-plan.md`. Evaluation module built
+"Search compare" and Data sources "Failed and flagged files" use it. Evaluation module built
 (`docs/evaluation-module.md`): test set in `data/eval/testset.json`, retrieval metrics + RAGAs (0.4.3) + simple RAG
 chain, runs and A/B compare in the console (Evaluation), trends in Evaluation → Quality trends. Agent built (`docs/agent-module.md`):
 input guards, query translation, 4 tools, create_agent + SQLite checkpointer + tool budget (4), `POST /chat` SSE; chat
@@ -70,7 +70,6 @@ changed files, and wait for a yes.
 - PDF extraction, LaTeX markup, which JSON fields are text.
 - Guards as their own area (current) or inside the agent; the retry loop only exists from S4.
 - Graph-library choice for the product's own graph view (see `docs/design-graph-view.md`).
-- Plan is 30 h against the course's 20-25 h.
 
 ## Tools set up on this machine
 

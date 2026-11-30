@@ -6,7 +6,7 @@ import type { MetricGroup, Status } from './eval-types'
 /** `good`/`bad` are absent for a metric without a target (avg_calls); `lower` marks lower-is-better metrics. */
 export interface MetricInfo { name: string; label: string; group: MetricGroup; good?: number; bad?: number; lower?: boolean; hint: string }
 
-/** good: value >= good; bad: value < bad; warn in between. Faithfulness and the context metrics come from course 3.6.3; the rest are our call. */
+/** good: value >= good; bad: value < bad; warn in between. Faithfulness and the context metrics follow common RAGAs guidance; the rest are our call. */
 export const METRICS: MetricInfo[] = [
   { name: 'hit_at_k', label: 'hit@k', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'share of questions where an expected API is in the top k' },
   { name: 'recall_at_k', label: 'recall@k', group: 'retrieval', good: 0.8, bad: 0.6, hint: 'share of expected APIs found in the top k' },
