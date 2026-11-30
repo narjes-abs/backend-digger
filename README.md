@@ -1,5 +1,7 @@
 # Backend Digger
 
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white) ![LangChain](https://img.shields.io/badge/LangChain-agent-1C3C3C?logo=langchain&logoColor=white) ![Chroma](https://img.shields.io/badge/Chroma-vectors-FF6446) ![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white) ![RAGAs](https://img.shields.io/badge/RAGAs-evaluation-5B3FD9) ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Cloud Run](https://img.shields.io/badge/Cloud_Run-backend-4285F4?logo=googlecloud&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-frontend-000000?logo=vercel&logoColor=white)
+
 ![How it works](docs/images/how-it-works.png)
 
 *The interactive map: open `docs/diagrams/views/how-it-works.html`, or the Diagrams page in the console.*
@@ -63,7 +65,7 @@ RETRIEVAL_FAKE=1 ./scripts/start.sh
 
 ## How it works
 
-Ingest chunks files, scans them for prompt injection, embeds them and stores them in Chroma (vectors) and SQLite FTS5 (keywords). Chat checks and rewrites the question, then a LangChain agent calls up to 4 tools in one round. The tools run hybrid search (semantic plus BM25, merged with RRF). The model writes a structured answer, code checks it, and one corrective retry runs if the check fails. Every model call has a backup model.
+Ingest chunks files, scans them for prompt injection, embeds them and stores them in Chroma (vectors) and SQLite FTS5 (keywords). Chat checks and rewrites the question, then a LangChain agent calls up to 4 tools in one round. The tools run hybrid search (semantic plus BM25, merged with RRF). The model writes a structured answer, code checks it, and one corrective retry runs if the check fails. Every model call has a backup model. Models come through OpenRouter (GPT-5 mini, GPT-4.1 mini, Claude Haiku, Gemini Flash); embeddings use `text-embedding-3-small` (1536 dimensions). SQLite also holds records, feedback, profiles and eval runs.
 
 ```mermaid
 flowchart LR
@@ -141,17 +143,6 @@ FORCE_IPV4=1 ./scripts/start.sh
 ```
 
 **"The AI service isn't responding":** the model and its backup both failed. Wait a minute and ask again, or pick another backup in Pipeline.
-
-## Tech stack
-
-| Layer | What we use |
-| --- | --- |
-| Backend | Python 3.12+, FastAPI, uvicorn, Pydantic, uv |
-| Models | LangChain agent, OpenRouter: GPT-5 mini, GPT-4.1 mini, Claude Haiku, Gemini Flash; embeddings `text-embedding-3-small` (1536 dimensions) |
-| Storage | Chroma (vectors), SQLite FTS5 (keywords), SQLite (records, feedback, profiles, eval) |
-| Evaluation | RAGAs plus own retrieval and tool metrics |
-| Frontend | React 19, React Router 7, TypeScript 6, Vite 8 (chosen instead of Streamlit or Next.js) |
-| Tests and lint | pytest, ruff; Vitest, oxlint |
 
 ## Docs
 
