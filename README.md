@@ -8,21 +8,6 @@ A RAG chatbot over backend API documentation. It answers which APIs a feature us
 
 **Live demo:** [backend-digger.vercel.app](https://backend-digger.vercel.app) (sign-in with owner approval; the backend may need a few seconds to wake up).
 
-## Highlights
-
-- **Corrective RAG (CRAG):** weak hits are dropped before the model sees them, and a rule-based answer check triggers one bounded retry on a separate CRAG model within a time budget.
-- **Hybrid search with Reciprocal Rank Fusion:** Chroma vectors (HNSW) plus SQLite FTS5 BM25, merged with weighted RRF; every hit shows its rank contributions.
-- **Query translation:** follow-ups are rewritten into standalone questions and complex questions are decomposed into up to 3 sub-queries.
-- **Tool-calling agent:** a LangChain agent with 6 domain tools (search, find_api, who_owns, suggest_missing_api, list_sources, ask_llm) and a structured final answer.
-- **RAGAs evaluation (LLM-as-a-judge):** a test set with expected tools, run comparison and quality trends, and a cost cap that stops a run.
-- **Prompt-injection defence:** flagged chunks are quarantined at ingest, and the same scanner guards every question.
-- **Model failover:** every LLM use has a backup model, with a cooldown circuit breaker and per-model token and cost accounting.
-- **Near-duplicate cleanup and vector map:** chunks at cosine 0.97 or more are removed or merged without re-embedding; a PCA map shows chunks, duplicates and the query.
-- **Production deploy:** FastAPI on Cloud Run, React on Vercel, Clerk sign-in with roles and owner approval, background jobs with progress.
-- **Feedback capture:** thumbs up/down on every answer feeds the Overview analytics (not yet fed back into retrieval).
-
-*Built as the Sprint 2 project of the Turing College AI Engineering course (October to November 2026).*
-
 ```bash
 export OPENROUTER_API_KEY=YOUR_API_KEY
 ./scripts/start.sh
@@ -48,6 +33,19 @@ RETRIEVAL_FAKE=1 ./scripts/start.sh
 ```bash
 (cd backend && uv run pytest && uv run ruff check .) && (cd frontend && npm test && npm run lint)
 ```
+
+## Highlights
+
+- **Corrective RAG (CRAG):** weak hits are dropped before the model sees them, and a rule-based answer check triggers one bounded retry on a separate CRAG model within a time budget.
+- **Hybrid search with Reciprocal Rank Fusion:** Chroma vectors (HNSW) plus SQLite FTS5 BM25, merged with weighted RRF; every hit shows its rank contributions.
+- **Query translation:** follow-ups are rewritten into standalone questions and complex questions are decomposed into up to 3 sub-queries.
+- **Tool-calling agent:** a LangChain agent with 6 domain tools (search, find_api, who_owns, suggest_missing_api, list_sources, ask_llm) and a structured final answer.
+- **RAGAs evaluation (LLM-as-a-judge):** a test set with expected tools, run comparison and quality trends, and a cost cap that stops a run.
+- **Prompt-injection defence:** flagged chunks are quarantined at ingest, and the same scanner guards every question.
+- **Model failover:** every LLM use has a backup model, with a cooldown circuit breaker and per-model token and cost accounting.
+- **Near-duplicate cleanup and vector map:** chunks at cosine 0.97 or more are removed or merged without re-embedding; a PCA map shows chunks, duplicates and the query.
+- **Production deploy:** FastAPI on Cloud Run, React on Vercel, Clerk sign-in with roles and owner approval, background jobs with progress.
+- **Feedback capture:** thumbs up/down on every answer feeds the Overview analytics (not yet fed back into retrieval).
 
 ## Use
 
