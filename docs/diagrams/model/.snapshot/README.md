@@ -117,7 +117,7 @@ Highlighted nodes call a chat model through OpenRouter. Embeddings are a separat
 
 ## How it maps to the assignment
 
-The brief (`125.md`) asks for a domain chatbot with advanced RAG, query translation, at least 3 tools and a UI. Domain: backend API documentation.
+The course brief asks for a domain chatbot with advanced RAG, query translation, at least 3 tools and a UI. Domain: backend API documentation.
 
 The brief names a set of tools. This is what the app really uses, and where it deliberately uses something else:
 
